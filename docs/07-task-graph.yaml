@@ -91,7 +91,7 @@ features:
     verification_command: cd backend && uv sync --frozen && uv run python -c "import
       scanner_core, api" && uv run ruff check . && uv run mypy --strict packages/scanner-core/src
       apps/api/src
-    status: todo
+    status: done
   - id: F01-T03
     title: Scaffold Vite React 18 TypeScript SPA with Tailwind and Vitest
     type: infra
