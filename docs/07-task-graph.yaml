@@ -162,7 +162,7 @@ features:
         verification_command:
           cd backend && uv run pytest packages/scanner-core/tests/test_schemas.py
           -v && uv run mypy --strict packages/scanner-core/src
-        status: todo
+        status: done
       - id: F01-T05
         title: Implement typed Pydantic v2 SSE event and error models in scanner-core
         type: domain
