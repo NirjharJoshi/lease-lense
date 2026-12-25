@@ -1,0 +1,33 @@
+.PHONY: setup dev dev-be dev-fe sync-contracts test lint stress-512m
+
+setup:
+	test -f .env || cp .env.example .env
+	uv sync --directory backend --all-packages
+	npm --prefix frontend ci
+
+dev:
+	$(MAKE) --jobs=2 dev-be dev-fe
+
+dev-be:
+	uv run --directory backend uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+
+dev-fe:
+	npm --prefix frontend run dev -- --host 127.0.0.1
+
+sync-contracts:
+	uv run --directory backend python scripts/export_contracts.py
+
+test:
+	python -m unittest discover -s tests -v
+	uv run --directory backend pytest
+	npm --prefix frontend test -- --run
+
+lint:
+	uv run --directory backend ruff check .
+	uv run --directory backend ruff format --check .
+	uv run --directory backend mypy --strict packages/scanner-core/src apps/api/src
+	npm --prefix frontend run lint
+	npm --prefix frontend run typecheck
+
+stress-512m:
+	uv run --directory backend python scripts/stress_512m.py

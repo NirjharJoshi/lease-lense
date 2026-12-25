@@ -46,7 +46,7 @@ features:
       and stress-512m phony targets, and contracts/ directory is initialized.
     verification_command: test -f LICENSE && test -f .env.example && test -f Makefile
       && make -n setup dev-be dev-fe sync-contracts test lint
-    status: todo
+    status: done
   - id: F01-T02
     title: Configure Python 3.12+ uv workspace for scanner-core and api packages
     type: infra
