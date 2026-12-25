@@ -2,26 +2,27 @@
 
 # Execution Board — Rent Agreement Red-Flag Scanner
 
-**Last Synced:** `2026-12-26 02:54`  
+**Last Synced:** `2026-12-26 03:16`  
 **Overall Progress:** `[#-------------------] 4% (3/75)`
 
 | Done | In Progress | Ready Now (Unblocked) | Waiting / Blocked | Total |
 | :--: | :---------: | :-------------------: | :---------------: | :---: |
-|  3   |      0      |           3           |        69         |  75   |
+|  3   |      1      |           2           |        69         |  75   |
 
 ---
 
 ## In Progress (Active Now)
 
-_Koi task abhi in-progress nahi hai._
-
-## Ready to Pick Up (All Dependencies Done)
-
 | Task ID   | Wave | Type     | Title                                                                    | Unblocks                                                                                          |
 | :-------- | :--: | :------- | :----------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
 | `F01-T04` |  W2  | `domain` | Implement canonical Pydantic v2 ScanReport v1.0.0 models in scanner-core | F01-T05, F01-T06, F02-T01, F03-T01, F03-T02, F03-T04, F03-T05, F03-T06, F03-T07, F04-T09, F05-T02 |
-| `F01-T07` |  W2  | `api`    | Define edge RateLimiter Protocol port and RateLimitResult in apps/api    | F01-T08, F04-T06, F04-T07, F05-T03                                                                |
-| `F04-T01` |  W2  | `infra`  | Implement ApiSettings and fail-fast production boot guard                | F04-T03, F04-T04, F04-T05, F04-T06, F04-T07, F04-T08, F05-T01, F09-T03                            |
+
+## Ready to Pick Up (All Dependencies Done)
+
+| Task ID   | Wave | Type    | Title                                                                 | Unblocks                                                               |
+| :-------- | :--: | :------ | :-------------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| `F01-T07` |  W2  | `api`   | Define edge RateLimiter Protocol port and RateLimitResult in apps/api | F01-T08, F04-T06, F04-T07, F05-T03                                     |
+| `F04-T01` |  W2  | `infra` | Implement ApiSettings and fail-fast production boot guard             | F04-T03, F04-T04, F04-T05, F04-T06, F04-T07, F04-T08, F05-T01, F09-T03 |
 
 ---
 
@@ -58,11 +59,11 @@ _Koi task abhi in-progress nahi hai._
 
 ### Wave 2 (`0/3` done)
 
-| Status    | Task ID   | Title                                                                    | Waiting On / Depends On |
-| :-------- | :-------- | :----------------------------------------------------------------------- | :---------------------- |
-| **READY** | `F01-T04` | Implement canonical Pydantic v2 ScanReport v1.0.0 models in scanner-core | Unblocked               |
-| **READY** | `F01-T07` | Define edge RateLimiter Protocol port and RateLimitResult in apps/api    | Unblocked               |
-| **READY** | `F04-T01` | Implement ApiSettings and fail-fast production boot guard                | Unblocked               |
+| Status          | Task ID   | Title                                                                    | Waiting On / Depends On |
+| :-------------- | :-------- | :----------------------------------------------------------------------- | :---------------------- |
+| **IN PROGRESS** | `F01-T04` | Implement canonical Pydantic v2 ScanReport v1.0.0 models in scanner-core | Active                  |
+| **READY**       | `F01-T07` | Define edge RateLimiter Protocol port and RateLimitResult in apps/api    | Unblocked               |
+| **READY**       | `F04-T01` | Implement ApiSettings and fail-fast production boot guard                | Unblocked               |
 
 ### Wave 3 (`0/3` done)
 
@@ -202,4 +203,4 @@ _Koi task abhi in-progress nahi hai._
 
 ## Critical Path (`2/16` done)
 
-`F01-T01`(done) -> `F01-T02`(done) -> `F01-T04`(todo) -> `F01-T05`(todo) -> `F01-T08`(todo) -> `F02-T03`(todo) -> `F02-T04`(todo) -> `F02-T07`(todo) -> `F03-T08`(todo) -> `F05-T04`(todo) -> `F05-T05`(todo) -> `F05-T06`(todo) -> `F08-T06`(todo) -> `F08-T07`(todo) -> `F09-T06`(todo) -> `F09-T07`(todo)
+`F01-T01`(done) -> `F01-T02`(done) -> `F01-T04`(in_progress) -> `F01-T05`(todo) -> `F01-T08`(todo) -> `F02-T03`(todo) -> `F02-T04`(todo) -> `F02-T07`(todo) -> `F03-T08`(todo) -> `F05-T04`(todo) -> `F05-T05`(todo) -> `F05-T06`(todo) -> `F08-T06`(todo) -> `F08-T07`(todo) -> `F09-T06`(todo) -> `F09-T07`(todo)
