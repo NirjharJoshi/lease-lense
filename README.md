@@ -60,13 +60,13 @@ Use the task's `verification_command` in `docs/07-task-graph.yaml` as the requir
 
 Use the script to validate dependencies, update task states, recompute graph metadata, and regenerate `docs/08-execution-board.md` together.
 
-| Command | What it does |
-| :--- | :--- |
-| `uv run scripts/sync_dag.py` | Validates the graph and refreshes computed fields and the execution board. |
-| `uv run scripts/sync_dag.py --start F02-T01` | Starts a task after checking that its dependencies are done. Multiple task IDs can be supplied. |
+| Command                                              | What it does                                                                                                      |
+| :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| `uv run scripts/sync_dag.py`                         | Validates the graph and refreshes computed fields and the execution board.                                        |
+| `uv run scripts/sync_dag.py --start F02-T01`         | Starts a task after checking that its dependencies are done. Multiple task IDs can be supplied.                   |
 | `uv run scripts/sync_dag.py --start F02-T01 --force` | Starts a task even when its dependencies are not done. Use only when deliberately overriding the dependency gate. |
-| `uv run scripts/sync_dag.py --done F02-T01` | Marks one or more tasks done and refreshes the board. |
-| `uv run scripts/sync_dag.py --todo F02-T01` | Resets one or more tasks to todo and refreshes the board. |
+| `uv run scripts/sync_dag.py --done F02-T01`          | Marks one or more tasks done and refreshes the board.                                                             |
+| `uv run scripts/sync_dag.py --todo F02-T01`          | Resets one or more tasks to todo and refreshes the board.                                                         |
 
 Replace the example task IDs above with IDs that actually exist in the current graph.
 
@@ -88,10 +88,10 @@ Open `docs/08-execution-board.md` and review the **Ready to Pick Up (All Depende
 
 ### Step 2: Choose sequential or parallel execution
 
-| Stage | Mode | When to use |
-| :--- | :--- | :--- |
-| Wave 0 and Wave 1 | Sequential | Repository setup, dependencies, shared configuration, test harness, and core interfaces. These are conflict-prone foundations. |
-| Wave 2 and later | Parallel with Git worktrees | Independent tasks in the same wave that touch separate modules or files. Do not parallelize tasks that edit the same central files. |
+| Stage             | Mode                        | When to use                                                                                                                         |
+| :---------------- | :-------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
+| Wave 0 and Wave 1 | Sequential                  | Repository setup, dependencies, shared configuration, test harness, and core interfaces. These are conflict-prone foundations.      |
+| Wave 2 and later  | Parallel with Git worktrees | Independent tasks in the same wave that touch separate modules or files. Do not parallelize tasks that edit the same central files. |
 
 ### Mode A: Sequential execution
 
@@ -140,6 +140,7 @@ Never run two coding agents in the same working directory. Give each parallel ta
    git merge --no-ff task/F03-T01
    ```
 5. Mark the tasks done, refresh the board, and clean up the worktrees and branches:
+
    ```bash
    uv run scripts/sync_dag.py --done F02-T01 F03-T01
    git add docs/07-task-graph.yaml docs/08-execution-board.md
