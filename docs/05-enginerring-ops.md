@@ -158,7 +158,7 @@ services:
       - key: RATE_LIMIT_BACKEND
         value: upstash
       - key: MAX_CONCURRENT_SCANS
-        value: "2"
+        value: '2'
       - key: STAGE1_MODEL_PRIMARY
         sync: false
       - key: STAGE1_MODEL_FALLBACK
