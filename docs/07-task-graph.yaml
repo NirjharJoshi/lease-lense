@@ -1,0 +1,2939 @@
+project: Rent Agreement Red-Flag Scanner
+dag_version: '1.0'
+features:
+- id: F01
+  name: Project Foundation & Core Interfaces
+  goal: Establish the MIT monorepo, uv workspace, Vite React/TS scaffold, canonical
+    Pydantic/Zod contracts, hexagonal ports, and automated boundary guards.
+  depends_on_features: []
+  blocks_features:
+  - F02
+  - F03
+  - F04
+  - F05
+  - F06
+  - F07
+  - F08
+  - F09
+  tasks:
+  - id: F01-T01
+    title: Initialize MIT monorepo root, .env.example, and Makefile DX targets
+    type: infra
+    depends_on: []
+    blocks:
+    - F01-T02
+    - F01-T03
+    - F08-T06
+    - F09-T02
+    - F09-T03
+    wave: 0
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#3. Library-First Tech Stack & Licensing
+    - docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Keep the repository strictly MIT-licensed and maintain
+      path-isolated frontend/, backend/, and contracts/ directories so Cloudflare
+      Pages and Render path filters stay decoupled.
+    acceptance_criteria:
+    - Root LICENSE contains the standard MIT License text, and .gitignore ignores
+      .env, .venv, node_modules, dist, and pytest/mypy caches.
+    - .env.example ships with zero real secrets and sets APP_ENV=development, LLM_MODE=mock,
+      RATE_LIMIT_BACKEND=memory, Cloudflare always-pass Turnstile test keys (1x00000000000000000000AA
+      / 1x0000000000000000000000000000000AA), ALLOWED_ORIGINS=http://localhost:5173,
+      and IP_HASH_SALT=local-dev-salt-change-in-prod.
+    - Root Makefile defines setup, dev, dev-be, dev-fe, sync-contracts, test, lint,
+      and stress-512m phony targets, and contracts/ directory is initialized.
+    verification_command: test -f LICENSE && test -f .env.example && test -f Makefile
+      && make -n setup dev-be dev-fe sync-contracts test lint
+    status: todo
+  - id: F01-T02
+    title: Configure Python 3.12+ uv workspace for scanner-core and api packages
+    type: infra
+    depends_on:
+    - F01-T01
+    blocks:
+    - F01-T04
+    - F01-T07
+    - F02-T03
+    - F02-T05
+    - F02-T06
+    - F03-T02
+    - F03-T03
+    - F03-T06
+    - F04-T01
+    - F04-T02
+    - F08-T01
+    - F08-T03
+    - F09-T01
+    - F09-T04
+    wave: 1
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#3. Library-First Tech Stack & Licensing
+    - docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology
+    - docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails
+      (ADR-026)
+    extensibility_guardrail: Isolate transport-agnostic dependencies in backend/packages/scanner-core/pyproject.toml
+      and HTTP/edge dependencies in backend/apps/api/pyproject.toml; never add AGPL/GPL/LGPL
+      packages such as PyMuPDF.
+    acceptance_criteria:
+    - backend/pyproject.toml configures a uv workspace with members packages/scanner-core
+      and apps/api, Python >=3.12, ruff lint rules, pytest config, and mypy --strict
+      settings.
+    - backend/packages/scanner-core/pyproject.toml declares only permissive core dependencies
+      (pydantic>=2, pdfplumber, pypdfium2, openai, rapidfuzz) and creates src/scanner_core/__init__.py
+      with py.typed.
+    - backend/apps/api/pyproject.toml declares scanner-core as a workspace dependency
+      alongside fastapi, uvicorn, sse-starlette, upstash-redis, httpx, and python-multipart,
+      creating src/api/__init__.py with py.typed.
+    - A deterministic backend/uv.lock file is generated and resolves cleanly via uv
+      sync.
+    verification_command: cd backend && uv sync --frozen && uv run python -c "import
+      scanner_core, api" && uv run ruff check . && uv run mypy --strict packages/scanner-core/src
+      apps/api/src
+    status: todo
+  - id: F01-T03
+    title: Scaffold Vite React 18 TypeScript SPA with Tailwind and Vitest
+    type: infra
+    depends_on:
+    - F01-T01
+    blocks:
+    - F01-T10
+    - F06-T01
+    - F08-T06
+    - F09-T04
+    wave: 1
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#3. Library-First Tech Stack & Licensing
+    - docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology
+    extensibility_guardrail: Maintain a pure static SPA under frontend/ with permissive
+      MIT/Apache/ISC dependencies only, ready for Cloudflare Pages deployment and
+      future V1.1 client-side Diff routes.
+    acceptance_criteria:
+    - frontend/package.json pins React 18+, TypeScript, Vite, react-router-dom, Tailwind
+      CSS, lucide-react, zod, react-dropzone, pdfjs-dist, @marsidev/react-turnstile,
+      ESLint, Vitest, and React Testing Library.
+    - frontend/tsconfig.json enables strict mode and path aliases, and package scripts
+      expose dev, build, typecheck, lint, and test.
+    - Minimal frontend/src/main.tsx, frontend/src/App.tsx, and a smoke Vitest test
+      compile and pass cleanly.
+    verification_command: cd frontend && npm ci && npm run typecheck && npm run lint
+      && npm test -- --run && npm run build
+    status: todo
+  - id: F01-T04
+    title: Implement canonical Pydantic v2 ScanReport v1.0.0 models in scanner-core
+    type: domain
+    depends_on:
+    - F01-T02
+    blocks:
+    - F01-T05
+    - F01-T06
+    - F02-T01
+    - F03-T01
+    - F03-T02
+    - F03-T04
+    - F03-T05
+    - F03-T06
+    - F03-T07
+    - F04-T09
+    - F05-T02
+    wave: 2
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#2. Canonical Data Structures (V1.1 Diff
+      Ready)
+    - docs/04-lld-and-contracts.md#3.1 Backend Pydantic v2 Models (scanner-core/schemas.py)
+    extensibility_guardrail: Every model in scanner-core/schemas.py must enforce ConfigDict(extra='forbid')
+      and versioned schema_version='1.0.0' so LLM hallucinations fail fast and future
+      V1.1 Diff compatibility stays intact.
+    acceptance_criteria:
+    - backend/packages/scanner-core/src/scanner_core/schemas.py defines Severity,
+      FindingType, QuoteStatus, ClauseCategory (all 12 values), and SkipReason StrEnums.
+    - SkippedPage, HandwritingWarning, SourceReference, Finding, NegotiationEdit,
+      EmailDraft, ToneDraftPair, EmailTonePair, OutreachDrafts, PageSummary, and ScanReport
+      match Section 3.1 field bounds (findings max_length=12, negotiation_edits max_length=4,
+      nullable outreach_drafts, default legal_disclaimer).
+    - Finding.validate_reference_consistency enforces quote_status='not_applicable'
+      for missing_clause and requires both page_number and verbatim_quote for red_flag.
+    - Unit tests in backend/packages/scanner-core/tests/test_schemas.py verify 0-finding
+      and multi-finding payloads, extra='forbid' rejection, and cross-field validation
+      errors.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_schemas.py
+      -v && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F01-T05
+    title: Implement typed Pydantic v2 SSE event and error models in scanner-core
+    type: domain
+    depends_on:
+    - F01-T04
+    blocks:
+    - F01-T08
+    - F01-T09
+    - F03-T04
+    - F03-T08
+    - F04-T02
+    - F05-T04
+    - F05-T05
+    wave: 3
+    spec_refs:
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod)
+      (ADR-025)
+    extensibility_guardrail: Define SSE event payloads as pure transport-agnostic
+      Pydantic models in scanner-core without importing sse_starlette or FastAPI so
+      CLI, Bot, or HTTP transports can reuse identical progress events.
+    acceptance_criteria:
+    - backend/packages/scanner-core/src/scanner_core/sse_events.py defines SseErrorCode
+      covering QUEUE_TIMEOUT, PDF_CORRUPT_OR_ENCRYPTED, NO_VALID_ENGLISH_LEASE_PAGES,
+      ZDR_PROVIDER_UNAVAILABLE, ANALYSIS_SCHEMA_ERROR, and INTERNAL_ERROR.
+    - 'Strict ConfigDict(extra=''forbid'') models exist for all 8 SSE events: queued,
+      validating, extracting, triaging_pages, analyzing_clauses, verifying_quotes,
+      done (embedding ScanReport), and error (including optional skipped_pages list).'
+    - A typed SseEventPayload union / TypeAdapter enables deterministic JSON Schema
+      export and round-trip serialization.
+    - Unit tests in backend/packages/scanner-core/tests/test_sse_events.py verify
+      serialization and extra-key rejection for every event type.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_sse_events.py
+      -v && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F01-T06
+    title: Define hexagonal Protocol ports and NoOpReportStore in scanner-core
+    type: domain
+    depends_on:
+    - F01-T04
+    blocks:
+    - F01-T08
+    - F02-T01
+    - F02-T03
+    - F02-T07
+    - F03-T01
+    - F03-T02
+    - F03-T03
+    - F03-T04
+    - F03-T05
+    - F03-T06
+    - F03-T07
+    - F03-T08
+    wave: 3
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#2. Canonical Data Structures (V1.1 Diff
+      Ready)
+    - docs/02-data-anatomy-and-storage.md#4. Day-1 Extensibility Seams (scanner-core
+      Hexagonal Architecture)
+    - docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)
+    extensibility_guardrail: Preserve all five Day-1 Protocol seams (DocumentExtractor,
+      PiiSanitizer, RulebookRegistry, LlmKeyResolver, ReportStore) with zero concrete
+      vendor or HTTP coupling in their signatures.
+    acceptance_criteria:
+    - backend/packages/scanner-core/src/scanner_core/ports.py defines slotted dataclasses
+      ExtractedPage and NormalizedDocument, typed stubs/contracts for RulebookSpec
+      and LlmProviderConfig, and Protocols for DocumentExtractor, PiiSanitizer, RulebookRegistry,
+      LlmKeyResolver, and ReportStore.
+    - backend/packages/scanner-core/src/scanner_core/adapters/noop_store.py implements
+      NoOpReportStore satisfying ReportStore with an async save(report) method that
+      performs no disk or network persistence.
+    - Unit tests in backend/packages/scanner-core/tests/test_ports.py verify structural
+      typing compliance under mypy --strict and NoOpReportStore zero-retention behavior.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_ports.py
+      -v && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F01-T07
+    title: Define edge RateLimiter Protocol port and RateLimitResult in apps/api
+    type: api
+    depends_on:
+    - F01-T02
+    blocks:
+    - F01-T08
+    - F04-T06
+    - F04-T07
+    - F05-T03
+    wave: 2
+    spec_refs:
+    - docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)
+    extensibility_guardrail: Keep IP rate-limiting strictly inside the HTTP edge package
+      (backend/apps/api) so Upstash Redis and in-memory fallback adapters can swap
+      without touching scanner-core.
+    acceptance_criteria:
+    - 'backend/apps/api/src/api/ports/rate_limiter.py defines frozen dataclass RateLimitResult(allowed,
+      remaining, retry_after_seconds, degraded_mode) and async RateLimiter Protocol
+      with check_and_increment(ip_hash: str) -> RateLimitResult.'
+    - Unit tests in backend/apps/api/tests/test_rate_limiter_port.py verify dummy
+      adapter conformance and RateLimitResult immutability.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_rate_limiter_port.py
+      -v && uv run mypy --strict apps/api/src
+    status: todo
+  - id: F01-T08
+    title: Add AST hexagonal import boundary guard test for scanner-core
+    type: test
+    depends_on:
+    - F01-T05
+    - F01-T06
+    - F01-T07
+    blocks:
+    - F02-T01
+    - F02-T03
+    - F02-T05
+    - F02-T06
+    - F02-T08
+    - F03-T09
+    - F04-T09
+    - F09-T05
+    - F09-T07
+    wave: 4
+    spec_refs:
+    - docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)
+    - docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails
+      (ADR-026)
+    extensibility_guardrail: Fail CI immediately if any module under backend/packages/scanner-core/src/
+      imports fastapi, starlette, uvicorn, sse_starlette, upstash_redis, or apps,
+      regardless of shared uv workspace virtualenvs.
+    acceptance_criteria:
+    - backend/tests/test_architecture_boundaries.py recursively parses ASTs of all
+      .py files under backend/packages/scanner-core/src/ and inspects both ast.Import
+      and ast.ImportFrom root module names against FORBIDDEN_CORE_IMPORTS.
+    - The test passes against the current scanner-core codebase and includes unit
+      tests proving synthetic forbidden imports (both import X and from X.y import
+      Z) are caught.
+    verification_command: cd backend && uv run pytest tests/test_architecture_boundaries.py
+      -v
+    status: todo
+  - id: F01-T09
+    title: Build Pydantic-to-JSON-Schema contract exporter and golden fixtures
+    type: infra
+    depends_on:
+    - F01-T05
+    blocks:
+    - F01-T10
+    - F07-T09
+    - F09-T05
+    - F09-T07
+    wave: 4
+    spec_refs:
+    - docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod)
+      (ADR-025)
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Backend Pydantic v2 models remain the single source of
+      truth; contract files in contracts/ must be deterministically generated and
+      verified in CI via --check to prevent silent SSE drift.
+    acceptance_criteria:
+    - backend/scripts/export_contracts.py writes sorted-key JSON Schemas to contracts/scan-report.v1.schema.json
+      and contracts/sse-events.v1.schema.json and validates/writes four canonical
+      golden payloads under contracts/golden/ (zero_findings.json, multi_findings.json,
+      skipped_pages.json, handwriting_warnings.json).
+    - Passing --check to export_contracts.py exits 0 when committed files match current
+      Pydantic models and exits non-zero on any diff.
+    - Makefile sync-contracts target invokes backend/scripts/export_contracts.py cleanly.
+    verification_command: make sync-contracts && cd backend && uv run python scripts/export_contracts.py
+      --check
+    status: todo
+  - id: F01-T10
+    title: Implement Frontend Zod contract mirrors and golden fixture parity tests
+    type: ui
+    depends_on:
+    - F01-T03
+    - F01-T09
+    blocks:
+    - F06-T01
+    - F07-T01
+    - F07-T03
+    - F07-T04
+    - F07-T05
+    - F07-T06
+    - F07-T07
+    - F07-T09
+    - F09-T05
+    wave: 5
+    spec_refs:
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract
+    - docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod)
+      (ADR-025)
+    extensibility_guardrail: Mirror backend ScanReport v1.0.0 and SSE payloads 1:1
+      with strict Zod schemas so runtime SSE parsing and future V1.1 JSON report imports
+      cannot silently accept drifted contracts.
+    acceptance_criteria:
+    - frontend/src/schemas/scanReport.ts exports strict Zod schemas mirroring ScanReport
+      v1.0.0 (including Finding missing_clause vs red_flag refinement), inferred TypeScript
+      types, and SESSION_STORAGE_REPORT_KEY='rrs_active_report_v1'.
+    - frontend/src/schemas/sseEvents.ts exports strict Zod schemas and TypeScript
+      union types for all 8 SSE event payloads and 6 terminal error codes.
+    - frontend/src/schemas/__tests__/contractsParity.test.ts parses all four contracts/golden/*.json
+      fixtures successfully and verifies strict rejection of unknown fields and invalid
+      quote_status/finding_type combinations.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/schemas/__tests__/contractsParity.test.ts
+    status: todo
+- id: F02
+  name: Hybrid Document Extraction & Indian PII Sanitizer
+  goal: Implement in-memory per-page hybrid PDF/image extraction with BBox table de-duplication,
+    strikethrough routing, and context-aware Indian PII scrubbing.
+  depends_on_features:
+  - F01
+  blocks_features:
+  - F03
+  - F05
+  - F08
+  tasks:
+  - id: F02-T01
+    title: Implement Verhoeff validator and IndianRegexPiiSanitizer in scanner-core
+    type: domain
+    depends_on:
+    - F01-T04
+    - F01-T06
+    - F01-T08
+    blocks:
+    - F02-T02
+    - F02-T07
+    - F03-T07
+    - F03-T08
+    - F08-T01
+    wave: 5
+    spec_refs:
+    - docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)
+    - docs/04-lld-and-contracts.md#5.3 Context-Aware Indian PII Sanitizer (IndianRegexPiiSanitizer)
+    extensibility_guardrail: Implement the PiiSanitizer Protocol strictly inside scanner-core
+      with zero imports from fastapi, starlette, sse_starlette, or upstash_redis so
+      future locale-specific or NER-based sanitizers can swap behind the same port.
+    acceptance_criteria:
+    - Implements Verhoeff checksum validation (is_valid_verhoeff) and redacts only
+      checksum-valid 12-digit Aadhaar matches to [REDACTED_AADHAAR] in scanner_core/pii/verhoeff.py
+      and scanner_core/pii/indian_regex.py.
+    - Redacts PAN (4th-char entity code whitelist [PCHFATBLJG]) to [REDACTED_PAN],
+      bounded Indian mobile numbers to [REDACTED_PHONE], emails to [REDACTED_EMAIL],
+      PSP-scoped UPI IDs (case-insensitive whitelist) to [REDACTED_UPI], and context-gated
+      Bank A/C digits only to [REDACTED_BANK_AC].
+    - scrub_text(text) returns (scrubbed_text, total_redactions_count) deterministically
+      without mutating callers.
+    - scrub_report(report) returns a validated copy of ScanReport plus total redactions
+      count after scrubbing verbatim_quote, plain_english_impact, original_clause,
+      suggested_clause, and all outreach_drafts string fields.
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_verhoeff.py
+      tests/test_architecture_boundaries.py
+    status: todo
+  - id: F02-T02
+    title: Add PII false-positive shielding and post-LLM report scrubbing unit tests
+    type: test
+    depends_on:
+    - F02-T01
+    blocks: []
+    wave: 6
+    spec_refs:
+    - docs/04-lld-and-contracts.md#5.3 Context-Aware Indian PII Sanitizer (IndianRegexPiiSanitizer)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Never store real personal identifiers in test fixtures;
+      generate all Verhoeff-valid and Verhoeff-invalid 12-digit test vectors programmatically
+      at runtime and keep assertions pinned to the PiiSanitizer Protocol contract.
+    acceptance_criteria:
+    - Programmatically generates Verhoeff-valid and Verhoeff-invalid 12-digit vectors
+      at runtime, proving valid vectors redact to [REDACTED_AADHAAR] while non-checksum
+      12-digit Indian e-stamp certificate/serial numbers remain untouched.
+    - Verifies bare rent amounts, security deposits, dates, plot numbers, 6-digit
+      PIN codes, and non-whitelisted alphanumeric IDs produce zero false-positive
+      redactions.
+    - Verifies mobile negative lookaround boundaries do not corrupt 12+ digit certificate
+      or account numbers, PSP-scoped UPI handles match case-insensitively without
+      redacting unknown domains, and Bank A/C regex preserves the keyword prefix while
+      redacting only captured digits.
+    - Verifies scrub_report catches Vision-transcribed PII across findings, negotiation
+      edits, and soft/firm WhatsApp and Email drafts while preserving valid ScanReport
+      schema constraints.
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_indian_pii_sanitizer.py
+    status: todo
+  - id: F02-T03
+    title: Implement in-memory magic-byte, encrypted-PDF, pixel-bomb, and page-limit
+      validators
+    type: domain
+    depends_on:
+    - F01-T02
+    - F01-T06
+    - F01-T08
+    blocks:
+    - F02-T04
+    - F02-T07
+    - F05-T03
+    - F08-T02
+    wave: 5
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path
+      Pipeline (In-Memory Only)
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    extensibility_guardrail: Keep all validation strictly in-memory using io.BytesIO
+      with zero temporary file writes and raise transport-agnostic scanner-core domain
+      exceptions (never HTTPException) so F05 API adapters map them cleanly to HTTP
+      400/415/422.
+    acceptance_criteria:
+    - Creates typed domain errors (InvalidFileTypeError, EncryptedPdfError, PageLimitExceededError,
+      InvalidPageOverrideError, CorruptDocumentError, PixelBombError) and validation
+      helpers in scanner_core/extraction/validators.py.
+    - 'Validates magic bytes strictly in memory: PDF (%PDF-), JPEG (FF D8 FF), and
+      PNG (89 50 4E 47), rejecting mismatched or unsupported binary payloads.'
+    - Detects password-protected/encrypted PDFs and enforces 1 <= page_count <= max_pages
+      (default 15), plus validates override_page_<n> keys satisfy 1 <= n <= page_count
+      with valid JPEG/PNG magic bytes.
+    - Enforces Pillow pixel-bomb / decompression bounds before decoding image buffers
+      and includes unit tests covering valid, spoofed, encrypted, oversized-page-count,
+      and invalid-override inputs.
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_document_validators.py
+      tests/test_architecture_boundaries.py
+    status: todo
+  - id: F02-T04
+    title: Implement in-memory image normalizer and pypdfium2 150 DPI page renderer
+    type: domain
+    depends_on:
+    - F02-T03
+    blocks:
+    - F02-T07
+    - F08-T02
+    wave: 6
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path
+      Pipeline (In-Memory Only)
+    - docs/04-lld-and-contracts.md#5.1 Per-Page Hybrid Routing Algorithm (HybridPdfImageExtractor)
+    extensibility_guardrail: Use only MIT/Apache/BSD-compatible libraries (pypdfium2
+      and Pillow), avoid local OCR dependencies, and close every pdfium page/bitmap
+      and PIL image handle per page inside finally blocks to protect the 512 MB RAM
+      budget.
+    acceptance_criteria:
+    - Implements normalize_image_for_vision(raw_bytes) in scanner_core/extraction/image_renderer.py
+      applying EXIF orientation transpose, RGB conversion, downscaling longest edge
+      to <= 1600px (JPEG quality 85), and generating a Stage-1 triage thumbnail <=
+      512px (JPEG quality 70).
+    - Implements render_pdf_page_to_jpegs(pdf_doc, page_index) rendering a single
+      PDF page via pypdfium2 at 150 DPI (scale = 150 / 72), downscaling if longest
+      edge > 1600px, and returning (image_jpeg_bytes, triage_thumb_bytes).
+    - Explicitly closes pypdfium2 page and bitmap handles and PIL image objects inside
+      finally blocks after rendering each single page.
+    - Unit tests verify output dimensions (<= 1600px full-res and <= 512px thumb),
+      valid JPEG magic bytes, EXIF transpose handling, and handle closure.
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_image_renderer.py
+      tests/test_architecture_boundaries.py
+    status: todo
+  - id: F02-T05
+    title: Implement pdfplumber BBox table de-duplication and text-quality gate
+    type: domain
+    depends_on:
+    - F01-T02
+    - F01-T08
+    blocks:
+    - F02-T07
+    wave: 5
+    spec_refs:
+    - docs/04-lld-and-contracts.md#5.1 Per-Page Hybrid Routing Algorithm (HybridPdfImageExtractor)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Encapsulate pdfplumber layout filtering and Markdown
+      table formatting in an isolated helper module so future multilingual or structural
+      extractors can reuse or replace the digital text stage without coupling to the
+      router.
+    acceptance_criteria:
+    - Implements extract_deduped_page_text(page) in scanner_core/extraction/pdf_text_tables.py
+      using page.find_tables() bounding boxes to filter out prose objects inside any
+      table BBox before calling prose_page.extract_text(layout=False).
+    - Converts each table.extract() matrix into a compact GitHub-flavored Markdown
+      table (escaping pipes and normalizing internal newlines) appended below prose
+      in top-to-bottom reading order with zero duplicate cell text.
+    - Implements compute_text_quality(text) returning non_ws_len and printable_ratio
+      matching the exact spec formula (ASCII printable plus newline/tab over max(len(text),
+      1)).
+    - Unit tests verify zero duplicate text between extracted prose and rendered Markdown
+      tables, multi-table top-to-bottom ordering, and text-quality threshold edge
+      cases (< 120 non-ws chars and < 0.75 printable ratio).
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_pdf_text_tables.py
+      tests/test_architecture_boundaries.py
+    status: todo
+  - id: F02-T06
+    title: Implement PDF annotation and 35%-65% mid-band strikethrough vector detector
+    type: domain
+    depends_on:
+    - F01-T02
+    - F01-T08
+    blocks:
+    - F02-T07
+    wave: 5
+    spec_refs:
+    - docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix
+    - docs/04-lld-and-contracts.md#5.1 Per-Page Hybrid Routing Algorithm (HybridPdfImageExtractor)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Keep geometric vector heuristics pure and side-effect-free
+      on pdfplumber page primitives so routing thresholds remain tunable without touching
+      DocumentExtractor orchestration.
+    acceptance_criteria:
+    - Implements detect_pdf_annotations(page) returning bool(page.annots) and detect_strikethrough_vectors(page)
+      in scanner_core/extraction/strikethrough.py.
+    - Inspects horizontal segments from page.lines (abs(y0 - y1) <= 1.5 and width
+      >= 12pt) and thin filled page.rects (height <= 2.0 and width >= 12pt) against
+      words from page.extract_words().
+    - Returns True only when a horizontal segment intersects the vertical mid-band
+      (35% to 65% of character height) spanning at least 3 consecutive word characters.
+    - Unit tests prove true positives for mid-band line and thin-rect strikethroughs
+      while avoiding false positives on underlines, table borders, and short (< 12pt)
+      dashes.
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_strikethrough.py
+      tests/test_architecture_boundaries.py
+    status: todo
+  - id: F02-T07
+    title: Implement HybridPdfImageExtractor conforming to DocumentExtractor Protocol
+    type: domain
+    depends_on:
+    - F01-T06
+    - F02-T01
+    - F02-T03
+    - F02-T04
+    - F02-T05
+    - F02-T06
+    blocks:
+    - F02-T08
+    - F03-T08
+    - F05-T04
+    - F08-T01
+    - F08-T02
+    wave: 7
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path
+      Pipeline (In-Memory Only)
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    - docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)
+    - docs/04-lld-and-contracts.md#5.1 Per-Page Hybrid Routing Algorithm (HybridPdfImageExtractor)
+    extensibility_guardrail: Conform strictly to the DocumentExtractor Protocol with
+      constructor-injected PiiSanitizer, zero web/framework imports, zero disk writes,
+      and strict per-page flush_cache() and document handle cleanup.
+    acceptance_criteria:
+    - 'Implements HybridPdfImageExtractor(pii_sanitizer: PiiSanitizer) in scanner_core/extraction/hybrid_extractor.py
+      exposing extract_pdf(pdf_bytes, page_overrides, max_pages=15) and extract_images(images,
+      max_pages=15).'
+    - 'Enforces override_page_<n> highest-priority bypass: when page n is in page_overrides,
+      never inspects page n with pdfplumber or renders it with pypdfium2; normalizes
+      the override blob directly into ExtractedPage(mode=''vision_image'', is_client_redacted=True).'
+    - Routes non-overridden PDF pages to vision_image (150 DPI pypdfium2 render) if
+      any of has_pdf_annotations, has_strikethrough_vectors, non_ws_len < 120, or
+      printable_ratio < 0.75 is true; otherwise scrubs extracted text via injected
+      PiiSanitizer and returns mode='digital_text' with pii_redactions_count.
+    - Calls page.flush_cache() immediately after each pdfplumber page, lazily opens
+      pypdfium2 only if at least one non-overridden page needs vision rendering, and
+      closes all PDF handles in finally blocks.
+    - extract_images validates 1..max_pages JPEG/PNG buffers in memory and emits ordered
+      ExtractedPage items in vision_image mode.
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_hybrid_extractor.py
+      tests/test_architecture_boundaries.py
+    status: todo
+  - id: F02-T08
+    title: Add end-to-end hybrid routing, BBox de-dup, override bypass, and memory-hygiene
+      tests
+    type: test
+    depends_on:
+    - F02-T07
+    - F01-T08
+    blocks:
+    - F03-T09
+    wave: 8
+    spec_refs:
+    - docs/04-lld-and-contracts.md#5.1 Per-Page Hybrid Routing Algorithm (HybridPdfImageExtractor)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Construct all test PDFs and images synthetically in memory
+      (zero committed third-party leases or non-MIT test dependencies) and assert
+      only against public DocumentExtractor and ExtractedPage contracts.
+    acceptance_criteria:
+    - 'Tests a multi-page synthetic PDF exercising all routing branches in one document:
+      clean digital prose+table page (digital_text, zero duplicate table text, PII
+      scrubbed), annotated page (vision_image, has_pdf_annotations=True), strikethrough
+      vector page (vision_image, has_strikethrough_vectors=True), low-text scanned
+      page (< 120 non-ws chars), and garbled text page (printable_ratio < 0.75).'
+    - Verifies override_page_<n> bypasses pdfplumber text extraction and pypdfium2
+      rendering for the overridden page while preserving digital_text routing on unaffected
+      sibling pages.
+    - Verifies extract_images preserves page ordering across mixed JPEG/PNG uploads
+      and produces bounded <= 1600px full-res and <= 512px triage thumbnails.
+    - Asserts page.flush_cache() is invoked on every inspected pdfplumber page and
+      the full scanner-core unit suite plus AST hexagonal boundary guard pass cleanly.
+    verification_command: uv run --directory backend pytest packages/scanner-core/tests/
+      tests/test_architecture_boundaries.py
+    status: todo
+- id: F03
+  name: Indian 11-Month Rulebook, Two-Stage ZDR LLM Pipeline & Quote Verifier
+  goal: Build the typed 12-category rulebook, strict-ZDR OpenRouter two-stage analysis
+    pipeline with mock mode, prompt-injection isolation, and rapidfuzz quote verification.
+  depends_on_features:
+  - F01
+  - F02
+  blocks_features:
+  - F05
+  - F08
+  - F09
+  tasks:
+  - id: F03-T01
+    title: Implement typed in_residential_11m_v1 rulebook and InMemoryRulebookRegistry
+    type: domain
+    depends_on:
+    - F01-T04
+    - F01-T06
+    blocks:
+    - F03-T05
+    - F03-T08
+    - F05-T02
+    - F05-T03
+    - F05-T06
+    wave: 4
+    spec_refs:
+    - docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix
+    - docs/04-lld-and-contracts.md#3.3 in_residential_11m_v1 Rulebook Specification
+    extensibility_guardrail: Preserve the RulebookRegistry Protocol seam in scanner-core
+      so Future Horizon rulebooks (PG agreements, commercial leases, employment offer
+      letters, regional leases) plug in by rulebook_id without changing Stage 2 or
+      pipeline code.
+    acceptance_criteria:
+    - Defines typed RuleCategorySpec and RulebookDefinition models covering all 12
+      ClauseCategory values from docs/04-lld-and-contracts.md#3.3 with exact red-flag
+      triggers, missing-clause triggers, safeguard tier (mandatory, recommended, none),
+      and typical severities.
+    - Marks deposit_refund_terms, notice_period_asymmetry, and fixture_inventory_gap
+      as mandatory missing-clause safeguards; painting_repair_deductions, landlord_entry_privacy,
+      society_maintenance_passthrough, and major_structural_repairs as recommended
+      safeguards; and lock_in_trap, rent_escalation, subletting_guest_restrictions,
+      and unilateral_eviction_forfeiture as not flagged when absent.
+    - Implements InMemoryRulebookRegistry conforming to RulebookRegistry, registering
+      in_residential_11m_v1 by default, rendering deterministic rulebook prompt instructions,
+      and raising a typed UnknownRulebookError for unregistered IDs.
+    - Unit tests in backend/packages/scanner-core/tests/test_rulebook_registry.py
+      verify 100% ClauseCategory coverage, deterministic prompt rendering, and unknown-ID
+      error handling.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_rulebook_registry.py
+      -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T02
+    title: Implement EnvOwnerKeyResolver, LlmClient protocol, and MockLlmClient (LLM_MODE=mock)
+    type: domain
+    depends_on:
+    - F01-T02
+    - F01-T04
+    - F01-T06
+    blocks:
+    - F03-T03
+    - F03-T04
+    - F03-T05
+    - F03-T08
+    - F09-T03
+    wave: 4
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#4. LLM Provider, Model Routing & ZDR Governance
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Keep LLM credentials strictly behind the LlmKeyResolver
+      Protocol (Future Horizon BYOK seam) and isolate provider implementations behind
+      an internal LlmClient Protocol inside scanner-core with zero FastAPI/HTTP framework
+      imports.
+    acceptance_criteria:
+    - Implements EnvOwnerKeyResolver conforming to LlmKeyResolver, resolving OPENROUTER_API_KEY
+      from injected configuration/environment and failing cleanly when unset in live
+      mode.
+    - Defines an internal async LlmClient Protocol plus immutable ModelRoutingConfig
+      (STAGE1_MODEL_PRIMARY, STAGE1_MODEL_FALLBACK, STAGE2_MODEL_PRIMARY, STAGE2_MODEL_FALLBACK,
+      per-stage timeouts).
+    - Implements MockLlmClient for LLM_MODE=mock that returns valid Stage 1 triage
+      decisions and a schema-valid ScanReport v1.0.0 aligned with input page numbers,
+      with configurable async stage delay (0s default in tests) and zero network calls.
+    - Unit tests in backend/packages/scanner-core/tests/test_llm_mock_and_keys.py
+      verify key resolution, missing-key failure, and MockLlmClient Pydantic v2 validity.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_llm_mock_and_keys.py
+      -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T03
+    title: Implement strict-ZDR OpenRouterLlmClient with JSON-schema fallback and
+      1-retry boundary
+    type: domain
+    depends_on:
+    - F01-T02
+    - F01-T06
+    - F03-T02
+    blocks:
+    - F03-T08
+    - F05-T04
+    wave: 5
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#4. LLM Provider, Model Routing & ZDR Governance
+    - docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security
+      Guardrails
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Enforce fail-closed Zero-Data-Retention in a single hardened
+      adapter method so no caller, ENV flag, or future model override can ever strip
+      provider.zdr=True or provider.data_collection='deny'.
+    acceptance_criteria:
+    - 'Implements OpenRouterLlmClient using openai.AsyncOpenAI with keys resolved
+      via LlmKeyResolver and hard-coded extra_body={''provider'': {''zdr'': True,
+      ''data_collection'': ''deny'', ''allow_fallbacks'': True}} and temperature=0.1
+      on every outbound request.'
+    - 'Requests response_format={''type'': ''json_schema'', ...} by default and falls
+      back cleanly to strict JSON mode ({''type'': ''json_object''}) plus Pydantic
+      v2 validation when a configured model rejects native json_schema mode.'
+    - Enforces per-call timeouts (25s Stage 1, 65s Stage 2) and retries at most once
+      using the stage fallback model strictly on network/timeout errors, HTTP 429/5xx,
+      malformed JSON, or Pydantic ValidationError — never retrying on HTTP 4xx (other
+      than 429) or valid responses.
+    - Raises typed LlmUpstreamError / LlmSchemaValidationError without embedding raw
+      prompts, lease text, or raw LLM completion bodies in error messages.
+    - Unit tests in backend/packages/scanner-core/tests/test_openrouter_client.py
+      mock the OpenAI client to assert exact ZDR extra_body lock, json_schema fallback,
+      max-1-retry boundary, non-retry on 400/401/403, and zero raw-text leakage in
+      exceptions.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_openrouter_client.py
+      -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T04
+    title: Implement Stage 1 batched page triage, payload builder, and zero-valid-page
+      gate
+    type: domain
+    depends_on:
+    - F01-T04
+    - F01-T05
+    - F01-T06
+    - F03-T02
+    blocks:
+    - F03-T08
+    - F05-T04
+    wave: 5
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path
+      Pipeline (In-Memory Only)
+    - docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security
+      Guardrails
+    extensibility_guardrail: Keep Stage 1 triage decoupled from HTTP/SSE transport
+      by raising a typed NoValidLeasePagesError carrying SseErrorCode.NO_VALID_ENGLISH_LEASE_PAGES
+      and skipped_pages so any caller (API, CLI, eval runner) can handle aborts cleanly.
+    acceptance_criteria:
+    - Defines Stage1TriageResult and PageTriageDecision Pydantic v2 models with extra='forbid'
+      and statuses valid_english_lease, non_english, irrelevant_junk, and unreadable_blurry.
+    - 'Builds a single batched multimodal request per document: digital pages truncated
+      to <= 600 characters with literal untrusted_page_snippet tags stripped and wrapped
+      in <untrusted_page_snippet page="N">...</untrusted_page_snippet>; vision pages
+      encoded from triage_thumb_bytes (<= 512px) as data:image/jpeg;base64 with detail=''low''.'
+    - Filters out all non-valid_english_lease pages into list[SkippedPage] in ascending
+      page_number order and aborts with NoValidLeasePagesError(error_code=SseErrorCode.NO_VALID_ENGLISH_LEASE_PAGES,
+      skipped_pages=...) if zero valid pages remain.
+    - Unit tests in backend/packages/scanner-core/tests/test_stage1_triage.py verify
+      600-char snippet truncation, delimiter injection stripping, low-res vision thumbnail
+      encoding, mixed valid/skipped filtering, and zero-valid-page abort.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_stage1_triage.py
+      -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T05
+    title: Implement Stage 2 single-call multimodal whole-doc analyzer and prompt-injection
+      defenses
+    type: domain
+    depends_on:
+    - F01-T04
+    - F01-T06
+    - F03-T01
+    - F03-T02
+    blocks:
+    - F03-T08
+    wave: 5
+    spec_refs:
+    - docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix
+    - docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path
+      Pipeline (In-Memory Only)
+    - docs/04-lld-and-contracts.md#3.3 in_residential_11m_v1 Rulebook Specification
+    - docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security
+      Guardrails
+    extensibility_guardrail: Generate the Stage 2 system prompt dynamically from the
+      active RulebookDefinition so adding future rulebooks or V1.1 diff prompts requires
+      no rewrite of multimodal message assembly or prompt-injection sanitization.
+    acceptance_criteria:
+    - 'Constructs a single user message with an ordered mixed content[] array in ascending
+      page_number order: vision pages emit ''--- PAGE N (IMAGE) ---'' plus base64
+      JPEG from image_bytes; digital pages strip any literal ''<untrusted_lease_document''
+      or ''</untrusted_lease_document>'' substrings (case-insensitive) before wrapping
+      in <untrusted_lease_document page="N">...</untrusted_lease_document>.'
+    - 'Builds a Stage 2 system prompt from the active rulebook explicitly enforcing:
+      Data-vs-Instruction boundary, Honesty & Zero-Finding rule (findings=[], negotiation_edits=[],
+      outreach_drafts=None on fair leases), Handwriting/Strikethrough detection with
+      overall_confidence=''low'', PII non-reproduction ([REDACTED]), and dual-tone
+      (soft/firm) WhatsApp & Email outreach drafts plus 3-4 prioritized redlines.'
+    - Validates Stage 2 structured output against the strict Pydantic v2 Stage 2 report
+      contract (extra='forbid') via LlmClient with 65s timeout and confirms valid
+      0-finding outputs return cleanly without triggering fallback retry.
+    - Unit tests in backend/packages/scanner-core/tests/test_stage2_analyzer.py verify
+      ascending mixed digital+vision content ordering, tag-escape sanitization, rulebook
+      prompt injection, 0-finding acceptance without retry, and 1-retry delegation
+      on schema validation failure.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_stage2_analyzer.py
+      -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T06
+    title: Implement normalized rapidfuzz quote verifier with cross-page digital fallback
+    type: domain
+    depends_on:
+    - F01-T02
+    - F01-T04
+    - F01-T06
+    blocks:
+    - F03-T07
+    - F03-T08
+    wave: 4
+    spec_refs:
+    - docs/04-lld-and-contracts.md#5.2 rapidfuzz Quote Verification Algorithm
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Implement quote verification as a pure, stateless function
+      over Finding[] and ExtractedPage[] so it can be reused identically across single-lease
+      scans and V1.1 original-vs-revised diff verification.
+    acceptance_criteria:
+    - Normalizes both verbatim_quote and digital page text by converting curly quotes/dashes
+      to ASCII, lowercasing, collapsing all whitespace to a single space, and stripping
+      leading/trailing punctuation.
+    - Sets quote_status='not_applicable' and match_score=None for missing_clause findings,
+      and sets quote_status='visual_unverified' and match_score=None when the cited
+      page is a vision_image page.
+    - Computes int(round(rapidfuzz.fuzz.partial_ratio(norm_quote, norm_page_text)))
+      for digital_text pages; marks score >= 88 as verified; when score < 88, scans
+      all other digital_text pages and updates source_ref.page_number + marks verified
+      if another digital page scores >= 88; otherwise marks unverified with match_score
+      and never drops the finding.
+    - Unit tests in backend/packages/scanner-core/tests/test_quote_verifier.py cover
+      line-wrap/curly-quote normalization, threshold boundary (87 vs 88), cross-page
+      digital fallback, vision_image tagging, missing_clause handling, and preservation
+      of unverified findings.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_quote_verifier.py
+      -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T07
+    title: Implement deterministic report post-processor (sort, 12-cap, handwriting
+      merge, PII scrub)
+    type: domain
+    depends_on:
+    - F01-T04
+    - F01-T06
+    - F02-T01
+    - F03-T06
+    blocks:
+    - F03-T08
+    wave: 6
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path
+      Pipeline (In-Memory Only)
+    - docs/04-lld-and-contracts.md#3.3 in_residential_11m_v1 Rulebook Specification
+    - docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security
+      Guardrails
+    extensibility_guardrail: Keep all deterministic invariants (severity sorting,
+      12-finding cap, referential integrity, handwriting confidence downgrade, final
+      PII scrub) in a pure post-processing stage independent of whichever LLM provider
+      or model generated the raw report.
+    acceptance_criteria:
+    - Validates every finding.source_ref.page_number against valid_page_numbers (and
+      discards/flags invalid out-of-range page citations deterministically).
+    - Merges deterministic ExtractedPage.has_pdf_annotations and has_strikethrough_vectors
+      flags into handwriting_warnings[] without duplicating existing page warnings,
+      and forces overall_confidence='low' whenever len(handwriting_warnings) > 0.
+    - Sorts findings deterministically by Severity (High -> Medium -> Low), then finding_type
+      (red_flag before missing_clause), then page_number; truncates to max 12 findings;
+      re-indexes finding_id cleanly as F01-F12; remaps negotiation_edits[].finding_id
+      strictly to surviving findings (0-4 items, prioritizing High findings first,
+      empty list + outreach_drafts=None when 0 findings).
+    - Executes a final PiiSanitizer.scrub_report(report) pass over the finalized ScanReport
+      so PII echoed from image pages or LLM drafts never leaves scanner-core.
+    - Unit tests in backend/packages/scanner-core/tests/test_post_processor.py cover
+      >12 finding truncation and F01-F12 re-indexing, negotiation_edit referential
+      cleanup, deterministic annotation/strikethrough merge + confidence downgrade,
+      0-finding normalization, and final PII scrubbing.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_post_processor.py
+      -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T08
+    title: Implement transport-agnostic ScanPipeline orchestrator with typed stage
+      callbacks
+    type: domain
+    depends_on:
+    - F01-T05
+    - F01-T06
+    - F02-T01
+    - F02-T07
+    - F03-T01
+    - F03-T02
+    - F03-T03
+    - F03-T04
+    - F03-T05
+    - F03-T06
+    - F03-T07
+    blocks:
+    - F03-T09
+    - F05-T04
+    - F05-T06
+    - F08-T03
+    - F08-T04
+    - F08-T05
+    wave: 8
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path
+      Pipeline (In-Memory Only)
+    - docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security
+      Guardrails
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Accept all dependencies via Protocol ports (DocumentExtractor,
+      PiiSanitizer, RulebookRegistry, LlmClient, ReportStore with NoOpReportStore
+      default) and emit typed progress callbacks from sse_events.py with zero FastAPI/Starlette/web
+      imports so CLI, bot, and API transports share one engine.
+    acceptance_criteria:
+    - Implements ScanPipeline in backend/packages/scanner-core/src/scanner_core/pipeline/orchestrator.py
+      executing extraction -> pre-LLM digital PII scrub -> Stage 1 triage -> Stage
+      2 whole-doc analysis -> rapidfuzz quote verification -> deterministic post-processing
+      -> ReportStore hook.
+    - Emits ordered typed stage progress callbacks matching scanner_core/sse_events.py
+      across extraction, triage, analysis, verification, and completion without coupling
+      to HTTP or SSE framing.
+    - Provides a build_scan_pipeline(...) factory wiring LLM_MODE=mock (MockLlmClient)
+      vs LLM_MODE=openrouter (OpenRouterLlmClient + EnvOwnerKeyResolver) cleanly.
+    - Clears intermediate NormalizedDocument page text, image_bytes, and triage_thumb_bytes
+      buffers inside a finally block on normal completion, error, or asyncio.CancelledError
+      for strict zero-retention RAM hygiene.
+    verification_command: cd backend && uv run ruff check packages/scanner-core &&
+      uv run mypy --strict packages/scanner-core/src
+    status: todo
+  - id: F03-T09
+    title: Add end-to-end ScanPipeline test suite and hexagonal boundary verification
+    type: test
+    depends_on:
+    - F01-T08
+    - F02-T08
+    - F03-T08
+    blocks: []
+    wave: 9
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Verify that all new F03 modules inside scanner-core pass
+      the AST hexagonal import boundary guard (zero imports of fastapi, starlette,
+      api, redis, or web-layer modules).
+    acceptance_criteria:
+    - Tests full ScanPipeline execution in LLM_MODE=mock and with scripted fake LlmClient
+      covering mixed digital+vision documents, skipped non-lease pages, NO_VALID_ENGLISH_LEASE_PAGES
+      abort, clean 0-finding lease, handwriting/strikethrough confidence cap, and
+      Stage 2 single-retry fallback recovery.
+    - 'Asserts end-to-end PII non-leakage: runtime-generated Verhoeff-valid Aadhaar,
+      PAN, phone, and UPI test vectors injected into both digital text and simulated
+      Stage 2 vision quotes are redacted before LLM invocation and absent from the
+      final ScanReport.'
+    - Asserts ordered progress callback emissions and verifies intermediate NormalizedDocument
+      page buffers are cleared in finally even when Stage 2 raises or is cancelled.
+    - Passes backend/tests/test_architecture_boundaries.py and the full scanner-core
+      pytest suite under 15s with zero live network calls.
+    verification_command: cd backend && uv run pytest packages/scanner-core/tests
+      tests/test_architecture_boundaries.py -v && uv run ruff check packages/scanner-core
+      && uv run mypy --strict packages/scanner-core/src
+    status: todo
+- id: F04
+  name: Edge Trust Boundary, Rate Limiting & Zero-PII Observability
+  goal: Protect the public FastAPI backend with production boot guards, strict CORS,
+    15 MB streaming body limits, Turnstile verification, Upstash/fallback rate limiting,
+    and allowlist JSON logging.
+  depends_on_features:
+  - F01
+  blocks_features:
+  - F05
+  - F09
+  tasks:
+  - id: F04-T01
+    title: Implement ApiSettings and fail-fast production boot guard
+    type: infra
+    depends_on:
+    - F01-T02
+    blocks:
+    - F04-T03
+    - F04-T04
+    - F04-T05
+    - F04-T06
+    - F04-T07
+    - F04-T08
+    - F05-T01
+    - F09-T03
+    wave: 2
+    spec_refs:
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    - docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security
+      Runbook (ADR-029)
+    extensibility_guardrail: Keep all runtime configuration inside backend/apps/api/src/api/config.py
+      (never imported by scanner-core) so future hosting/provider extensions stay
+      isolated at the edge.
+    acceptance_criteria:
+    - ApiSettings (Pydantic BaseSettings) parses APP_ENV, LLM_MODE, RATE_LIMIT_BACKEND,
+      ALLOWED_ORIGINS, MAX_UPLOAD_BYTES (default 15_728_640), TURNSTILE_SECRET_KEY,
+      OPENROUTER_API_KEY, IP_HASH_SALT, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN,
+      RATE_LIMIT_DAILY_MAX, EMERGENCY_RATE_LIMIT_HOURLY_MAX, MAX_CONCURRENT_SCANS,
+      and QUEUE_TIMEOUT_SECONDS with safe local dev defaults matching .env.example.
+    - 'validate_production_boot_guard(settings) raises RuntimeError when APP_ENV ==
+      ''production'' and any of the following hold: LLM_MODE != ''openrouter''; TURNSTILE_SECRET_KEY
+      is empty or starts with Cloudflare test prefixes (''1x0000'', ''2x0000'', ''3x0000'');
+      OPENROUTER_API_KEY is empty; IP_HASH_SALT is empty or equals ''local-dev-salt-change-in-prod'';
+      or ALLOWED_ORIGINS is empty or contains ''*''.'
+    - validate_production_boot_guard(settings) permits local mock mode, memory rate
+      limiting, and Cloudflare test Turnstile keys when APP_ENV != 'production'.
+    - Unit tests in backend/apps/api/tests/test_config_and_boot_guard.py cover every
+      production fail-fast rejection case and valid development/production configurations.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_config_and_boot_guard.py
+      && uv run ruff check apps/api/src/api/config.py apps/api/src/api/boot_guard.py
+      && uv run mypy --strict apps/api/src/api/config.py apps/api/src/api/boot_guard.py
+    status: todo
+  - id: F04-T02
+    title: Implement strict allowlist structured JSON stdout logger
+    type: infra
+    depends_on:
+    - F01-T02
+    - F01-T05
+    blocks:
+    - F04-T03
+    - F04-T04
+    - F04-T05
+    - F04-T07
+    - F04-T08
+    - F05-T01
+    - F05-T04
+    - F05-T05
+    wave: 4
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#8. Zero-PII Observability & Cost Controls
+    - docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security
+      Runbook (ADR-029)
+    extensibility_guardrail: Enforce a centralized frozen ALLOWED_LOG_KEYS allowlist
+      inside backend/apps/api/src/api/observability/logger.py so new endpoints or
+      adapters cannot accidentally log unvetted kwargs, raw IPs, filenames, tokens,
+      or lease text.
+    acceptance_criteria:
+    - AllowlistJsonFormatter writes single-line JSON records to stdout containing
+      only explicitly whitelisted keys (ts, level, event, scan_id, stage, duration_ms,
+      input_mode, page_count, digital_pages, vision_pages, skipped_pages, findings_count,
+      http_status, error_code, model_used, rate_limit_backend, error_class, validation_locs)
+      and silently drops any arbitrary extra kwargs.
+    - Formatter generates ISO-8601 UTC timestamps for 'ts', never serializes raw exception
+      messages, stack traces, input_value payloads, or free-form log message strings
+      containing untrusted input.
+    - Helper log_event(level, event, **fields) emits structured records via the configured
+      stdout logger and enforces enum-safe levels ('INFO', 'WARNING', 'ERROR').
+    - Unit tests in backend/apps/api/tests/test_zero_pii_logger.py verify arbitrary
+      forbidden kwargs (ip, filename, lease_text, turnstile_token, quote) are stripped
+      and every emitted line parses as valid JSON with only whitelisted keys.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_zero_pii_logger.py
+      && uv run ruff check apps/api/src/api/observability/ && uv run mypy --strict
+      apps/api/src/api/observability/
+    status: todo
+  - id: F04-T03
+    title: Implement pre-stream HTTP error taxonomy and sanitized exception handlers
+    type: api
+    depends_on:
+    - F04-T01
+    - F04-T02
+    blocks:
+    - F04-T04
+    - F04-T05
+    - F04-T08
+    - F05-T03
+    wave: 5
+    spec_refs:
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    - docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security
+      Runbook (ADR-029)
+    extensibility_guardrail: Centralize HTTP error serialization and Pydantic ValidationError
+      redaction in backend/apps/api/src/api/errors.py so all current and future FastAPI
+      routes inherit zero-PII error handling automatically.
+    acceptance_criteria:
+    - Defines HttpErrorCode enum covering INVALID_REQUEST (400), TURNSTILE_FAILED
+      (403), PAYLOAD_TOO_LARGE (413), UNSUPPORTED_MEDIA_TYPE (415), PAGE_LIMIT_EXCEEDED
+      (422), PDF_PASSWORD_PROTECTED (422), RATE_LIMIT_EXCEEDED (429), and INTERNAL_ERROR
+      (500).
+    - 'ApiHttpError renders JSON matching {''error_code'': ..., ''message'': ...,
+      ''retry_after_seconds'': ...} (omitting retry_after_seconds when None) and sets
+      the ''Retry-After'' response header when retry_after_seconds is provided.'
+    - 'Custom FastAPI handlers for RequestValidationError and pydantic.ValidationError
+      extract only exception class name and ''loc: type'' pairs via sanitize_validation_errors(),
+      strictly stripping ''input''/''input_value'' and raw tracebacks from both HTTP
+      responses and stdout JSON logs.'
+    - Fallback Exception handler returns HTTP 500 INTERNAL_ERROR with a generic message
+      and logs only error_class and http_status=500 without raw exception text.
+    - Unit tests in backend/apps/api/tests/test_error_handlers.py verify every status/error_code
+      mapping, Retry-After header, and complete stripping of injected PII from ValidationError
+      and unhandled Exception outputs.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_error_handlers.py
+      && uv run ruff check apps/api/src/api/errors.py && uv run mypy --strict apps/api/src/api/errors.py
+    status: todo
+  - id: F04-T04
+    title: Implement streaming ASGI 15 MB body-size guard middleware and strict CORS
+    type: api
+    depends_on:
+    - F04-T01
+    - F04-T02
+    - F04-T03
+    blocks:
+    - F04-T08
+    - F05-T07
+    wave: 6
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#6. Edge Trust Boundary & Dependency Failure Matrix
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Implement MaxBodySizeMiddleware as a pure ASGI middleware
+      (not Starlette BaseHTTPMiddleware) so SSE streaming responses are never buffered
+      and oversized uploads abort before multipart parsing allocates RAM.
+    acceptance_criteria:
+    - 'MaxBodySizeMiddleware rejects requests whose Content-Length header exceeds
+      MAX_UPLOAD_BYTES (15 MB) immediately with HTTP 413 and JSON {''error_code'':
+      ''PAYLOAD_TOO_LARGE'', ''message'': ...}.'
+    - MaxBodySizeMiddleware wraps the ASGI receive callable to count incoming body
+      chunk bytes for chunked or spoofed-Content-Length requests, aborting mid-stream
+      with HTTP 413 PAYLOAD_TOO_LARGE as soon as cumulative bytes exceed MAX_UPLOAD_BYTES
+      without buffering the body.
+    - configure_cors(app, settings) attaches CORSMiddleware restricted strictly to
+      settings.allowed_origins with explicit allowed methods ('GET', 'POST', 'OPTIONS')
+      and safe headers.
+    - ASGI tests in backend/apps/api/tests/test_body_limit_and_cors.py verify Content-Length
+      rejection, chunked mid-stream 413 abort, <=15 MB pass-through, allowed-origin
+      CORS preflight success, and disallowed-origin rejection.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_body_limit_and_cors.py
+      && uv run ruff check apps/api/src/api/middleware/ && uv run mypy --strict apps/api/src/api/middleware/
+    status: todo
+  - id: F04-T05
+    title: Implement async Cloudflare Turnstile siteverify verifier
+    type: api
+    depends_on:
+    - F04-T01
+    - F04-T02
+    - F04-T03
+    blocks:
+    - F04-T08
+    - F05-T03
+    - F05-T06
+    wave: 6
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict
+      Zero-Retention)
+    - docs/03-hld-and-tech-stack.md#6. Edge Trust Boundary & Dependency Failure Matrix
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    extensibility_guardrail: Expose a TurnstileVerifier Protocol in backend/apps/api/src/api/security/turnstile.py
+      with an injectable httpx.AsyncClient so future bot-protection providers or test
+      doubles swap cleanly without altering route handlers.
+    acceptance_criteria:
+    - CloudflareTurnstileVerifier.verify(token) immediately raises ApiHttpError(403,
+      TURNSTILE_FAILED) on missing, empty, or whitespace-only tokens without making
+      an outbound network call.
+    - Posts form-encoded secret and response token to Cloudflare's siteverify endpoint
+      using an async httpx.AsyncClient with a strict bounded timeout (<= 5s).
+    - 'Fails closed with ApiHttpError(403, TURNSTILE_FAILED) on HTTP non-200 responses,
+      network timeouts, malformed JSON, or {''success'': false}, and never logs the
+      Turnstile token or client IP.'
+    - Unit tests in backend/apps/api/tests/test_turnstile.py using httpx.MockTransport
+      verify valid token pass, missing/replayed/rejected token 403, upstream 5xx/timeout
+      fail-closed behavior, and zero token leakage in captured logs.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_turnstile.py
+      && uv run ruff check apps/api/src/api/security/turnstile.py && uv run mypy --strict
+      apps/api/src/api/security/turnstile.py
+    status: todo
+  - id: F04-T06
+    title: Implement salted IP hashing and in-memory / emergency rate limiters
+    type: storage
+    depends_on:
+    - F01-T07
+    - F04-T01
+    blocks:
+    - F04-T07
+    - F05-T03
+    wave: 3
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict
+      Zero-Retention)
+    - docs/03-hld-and-tech-stack.md#6. Edge Trust Boundary & Dependency Failure Matrix
+    - docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)
+    extensibility_guardrail: Both InMemoryRateLimiter and InMemoryEmergencyRateLimiter
+      must strictly implement the RateLimiter Protocol from backend/apps/api/src/api/ports/rate_limiter.py
+      and accept only pre-hashed ip_hash keys (never raw IP addresses).
+    acceptance_criteria:
+    - hash_client_ip(raw_ip, salt) computes hex SHA256(f'{raw_ip}:{salt}') deterministically,
+      and extract_and_hash_client_ip(headers, client_host, salt) derives the client
+      IP from trusted proxy headers/socket without persisting or logging the raw IP.
+    - InMemoryRateLimiter implements RateLimiter with configurable daily quota and
+      24h TTL window, returning RateLimitResult(allowed, remaining, retry_after_seconds,
+      degraded_mode=False) and bounded bucket eviction to prevent unbounded RAM growth.
+    - InMemoryEmergencyRateLimiter implements RateLimiter with a stricter emergency
+      cap (default 1 scan / hashed-IP / hour) and always returns degraded_mode=True.
+    - Unit tests in backend/apps/api/tests/test_memory_rate_limiter.py verify deterministic
+      salted hashing, quota enforcement, window reset with injectable clock, retry_after_seconds
+      accuracy, bounded entry eviction, and degraded_mode flags.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_memory_rate_limiter.py
+      && uv run ruff check apps/api/src/api/security/ip_hash.py apps/api/src/api/adapters/memory_rate_limiter.py
+      && uv run mypy --strict apps/api/src/api/security/ip_hash.py apps/api/src/api/adapters/memory_rate_limiter.py
+    status: todo
+  - id: F04-T07
+    title: Implement UpstashRateLimiter with automatic fail-closed emergency fallback
+    type: storage
+    depends_on:
+    - F01-T07
+    - F04-T01
+    - F04-T02
+    - F04-T06
+    blocks:
+    - F04-T08
+    - F05-T03
+    - F05-T06
+    wave: 5
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict
+      Zero-Retention)
+    - docs/03-hld-and-tech-stack.md#6. Edge Trust Boundary & Dependency Failure Matrix
+    - docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security
+      Runbook (ADR-029)
+    extensibility_guardrail: Preserve the RateLimiter Protocol boundary so Upstash
+      Redis can be swapped for any future KV/Redis store via build_rate_limiter(settings)
+      while guaranteeing fail-closed degradation on external store outages.
+    acceptance_criteria:
+    - UpstashRateLimiter stores only key 'rl:<ip_hash>' with an atomic increment and
+      24h TTL (86400s), returning RateLimitResult(allowed, remaining, retry_after_seconds,
+      degraded_mode=False) under normal operation.
+    - On Upstash REST timeout, connection error, 5xx, or quota error, UpstashRateLimiter
+      logs a structured WARNING with event='rate_limit_fallback' and rate_limit_backend='memory_fallback'
+      and delegates to InMemoryEmergencyRateLimiter (returning degraded_mode=True,
+      never failing open).
+    - build_rate_limiter(settings) selects InMemoryRateLimiter when RATE_LIMIT_BACKEND
+      == 'memory' and UpstashRateLimiter backed by InMemoryEmergencyRateLimiter when
+      RATE_LIMIT_BACKEND == 'upstash'.
+    - Unit tests in backend/apps/api/tests/test_upstash_rate_limiter.py verify normal
+      allow/deny with TTL, automatic failover on simulated Upstash timeout and HTTP
+      503, strict emergency cap enforcement during outage, and factory selection.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_upstash_rate_limiter.py
+      && uv run ruff check apps/api/src/api/adapters/upstash_rate_limiter.py apps/api/src/api/adapters/rate_limiter_factory.py
+      && uv run mypy --strict apps/api/src/api/adapters/upstash_rate_limiter.py apps/api/src/api/adapters/rate_limiter_factory.py
+    status: todo
+  - id: F04-T08
+    title: Wire FastAPI app factory, lifespan boot guard, middleware, and edge dependencies
+    type: api
+    depends_on:
+    - F04-T01
+    - F04-T02
+    - F04-T03
+    - F04-T04
+    - F04-T05
+    - F04-T07
+    blocks:
+    - F04-T09
+    - F05-T02
+    - F05-T05
+    - F05-T06
+    - F09-T01
+    wave: 7
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#6. Edge Trust Boundary & Dependency Failure Matrix
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Keep create_app(settings=None) side-effect-free at import
+      time and attach adapters via app.state inside lifespan so F05 route modules
+      and ASGI tests can inject settings and test doubles cleanly.
+    acceptance_criteria:
+    - 'backend/apps/api/src/api/main.py exports create_app(settings: ApiSettings |
+      None = None) -> FastAPI and module-level app instance.'
+    - FastAPI lifespan executes validate_production_boot_guard(settings) at startup,
+      initializes shared httpx.AsyncClient, TurnstileVerifier, and RateLimiter onto
+      app.state, and closes the HTTP client cleanly on shutdown.
+    - create_app registers strict CORSMiddleware, MaxBodySizeMiddleware (15 MB cap),
+      sanitized exception handlers, and configures root/app logging to use AllowlistJsonFormatter.
+    - ASGI tests in backend/apps/api/tests/test_app_bootstrap.py verify lifespan boots
+      in development mock mode, aborts startup with RuntimeError in production misconfiguration,
+      and applies body-size, CORS, and exception-handler wiring.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_app_bootstrap.py
+      && uv run ruff check apps/api/src/api/main.py && uv run mypy --strict apps/api/src/api/main.py
+    status: todo
+  - id: F04-T09
+    title: Add automated zero-PII log-leak proof test suite
+    type: test
+    depends_on:
+    - F01-T04
+    - F01-T08
+    - F04-T08
+    blocks:
+    - F05-T07
+    - F09-T05
+    - F09-T07
+    wave: 8
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#8. Zero-PII Observability & Cost Controls
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security
+      Runbook (ADR-029)
+    extensibility_guardrail: Keep backend/tests/test_zero_pii_log_leak.py deterministic,
+      offline, and free of real personal identifiers (programmatically generating
+      Verhoeff-valid test vectors at runtime) so it executes as a mandatory gate on
+      every backend PR.
+    acceptance_criteria:
+    - Generates synthetic canary markers at test runtime including a programmatically
+      computed Verhoeff-valid 12-digit test vector, synthetic tenant name, synthetic
+      street address, synthetic PAN pattern, uploaded filename, raw client IP, and
+      Turnstile token.
+    - Exercises successful scan telemetry logging, a forced pydantic.ValidationError
+      on ScanReport embedding canary PII in malformed fields, a simulated upstream
+      failure raising an exception with canary lease text, and failed Turnstile/rate-limit
+      requests carrying canary headers.
+    - Captures stdout, stderr, and HTTP JSON error bodies and asserts zero canary
+      substrings appear anywhere in any captured output.
+    - Asserts every emitted stdout log line parses as valid JSON whose keys are a
+      strict subset of ALLOWED_LOG_KEYS, and re-runs backend/tests/test_architecture_boundaries.py
+      to confirm scanner-core remains free of edge/web imports.
+    verification_command: cd backend && uv run pytest tests/test_zero_pii_log_leak.py
+      tests/test_architecture_boundaries.py && uv run ruff check tests/test_zero_pii_log_leak.py
+    status: todo
+- id: F05
+  name: Stateless SSE Scan API & 512 MB Concurrency Bulkhead
+  goal: Expose GET /api/health and streaming POST /api/scan with strict upload-mode
+    validation, bounded semaphore queuing, offloaded sync work, disconnect cancellation,
+    and guaranteed RAM cleanup.
+  depends_on_features:
+  - F01
+  - F02
+  - F03
+  - F04
+  blocks_features:
+  - F08
+  - F09
+  tasks:
+  - id: F05-T01
+    title: Implement ScanConcurrencyBulkhead semaphore manager with bounded wait queue
+    type: api
+    depends_on:
+    - F04-T01
+    - F04-T02
+    blocks:
+    - F05-T02
+    - F05-T04
+    - F05-T05
+    - F05-T06
+    wave: 5
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#5.1 512 MB RAM Concurrency Bulkhead
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory
+      Stress Verification (ADR-029)
+    extensibility_guardrail: Encapsulate concurrency admission in a single process-wide
+      ScanConcurrencyBulkhead class in apps/api (never inside scanner-core) driven
+      by ApiSettings so single-worker 512 MB RAM caps remain enforced without leaking
+      transport concerns into domain code.
+    acceptance_criteria:
+    - ScanConcurrencyBulkhead wraps asyncio.Semaphore(max_concurrent_scans) defaulting
+      to 2 from ApiSettings and exposes snapshot() returning max_concurrent_scans
+      and active_scans.
+    - Exposes is_saturated() and an async context manager acquire(timeout_seconds)
+      that uses asyncio.wait_for against SCAN_QUEUE_TIMEOUT_SECONDS (default 20s)
+      and raises QueueTimeoutError when no slot opens in time.
+    - Guarantees active_scans decrement and single semaphore release in finally blocks
+      on normal exit, unhandled exceptions, and asyncio.CancelledError without double-release.
+    - Logs queue wait duration and saturation state exclusively via allowlist-filtered
+      log_event calls with zero document or IP data.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_concurrency_bulkhead.py
+      -v
+    status: todo
+  - id: F05-T02
+    title: Implement GET /api/health endpoint reporting versions and active concurrency
+    type: api
+    depends_on:
+    - F01-T04
+    - F03-T01
+    - F04-T08
+    - F05-T01
+    blocks:
+    - F05-T06
+    wave: 8
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)
+    - docs/04-lld-and-contracts.md#2.1 GET /api/health
+    extensibility_guardrail: Keep GET /api/health strictly unauthenticated, excluded
+      from Turnstile and RateLimiter checks, and free of external network I/O so SPA
+      cold-start warm-up pings and Render health probes remain deterministic.
+    acceptance_criteria:
+    - 'GET /api/health returns 200 OK JSON matching the exact contract: status (''ok''),
+      service (''rent-redflag-scanner-api''), schema_version (''1.0.0''), rulebook_id
+      (''in_residential_11m_v1''), rulebook_version (''1.0.0''), and concurrency ({max_concurrent_scans,
+      active_scans}).'
+    - Reads live active_scans and max_concurrent_scans from ScanConcurrencyBulkhead
+      and active rulebook metadata from RulebookRegistry via FastAPI dependency injection.
+    - Does not invoke TurnstileVerifier, RateLimiter, Upstash, or OpenRouter during
+      health checks.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_health_route.py
+      -v
+    status: todo
+  - id: F05-T03
+    title: Implement strict multipart admission parser and pre-stream validators for
+      POST /api/scan
+    type: api
+    depends_on:
+    - F01-T07
+    - F02-T03
+    - F03-T01
+    - F04-T03
+    - F04-T05
+    - F04-T06
+    - F04-T07
+    blocks:
+    - F05-T05
+    wave: 7
+    spec_refs:
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    extensibility_guardrail: Keep all uploaded binary parts (file, files, override_page_<n>)
+      strictly in RAM inside ValidatedScanRequest with an explicit clear_buffers()
+      method; never persist uploads to disk or tempfile and enforce all synchronous
+      400/403/415/422/429 rejections before opening EventSourceResponse.
+    acceptance_criteria:
+    - 'Enforces strict pdf vs images mode split (ADR-019): pdf mode requires 1 PDF
+      in ''file'' with optional ''override_page_<n>'' (1..page_count) and rejects
+      ''files''; images mode requires 1..15 JPEG/PNG parts in ''files'' and rejects
+      PDFs, ''file'', and ''override_page_<n>''.'
+    - Returns 400 INVALID_REQUEST for missing required fields, invalid upload_mode,
+      unknown rulebook_id, malformed override_page_<n> keys, or mixed PDF and image
+      payloads.
+    - Verifies turnstile_token via TurnstileVerifier (raising 403 TURNSTILE_FAILED
+      on failure) and validates magic bytes via scanner_core.extraction.validators
+      (raising 415 UNSUPPORTED_MEDIA_TYPE on spoofed extensions or unsupported types).
+    - Offloads synchronous PDF structure/page-count/encryption validation via asyncio.to_thread,
+      raising 422 PAGE_LIMIT_EXCEEDED for >15 photos, >15 PDF pages, out-of-bounds
+      override_page_<n>, or password-protected PDFs.
+    - Checks and atomically increments RateLimiter using extract_and_hash_client_ip
+      before returning ValidatedScanRequest, raising 429 RATE_LIMIT_EXCEEDED with
+      Retry-After header when exhausted, and wipes RAM buffers on any pre-stream error.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_scan_admission.py
+      -v
+    status: todo
+  - id: F05-T04
+    title: Implement SSE event bridge, domain error mapper, and asyncio.to_thread
+      scan runner
+    type: api
+    depends_on:
+    - F01-T05
+    - F02-T07
+    - F03-T03
+    - F03-T04
+    - F03-T08
+    - F04-T02
+    - F05-T01
+    blocks:
+    - F05-T05
+    wave: 9
+    spec_refs:
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory
+      Stress Verification (ADR-029)
+    extensibility_guardrail: Keep ScanPipeline transport-agnostic by adapting its
+      progress callbacks to SSE payloads solely inside apps/api/src/api/streaming/sse_bridge.py;
+      never import sse-starlette or FastAPI into scanner-core.
+    acceptance_criteria:
+    - OffloadedScanRunner executes blocking synchronous extraction and rapidfuzz verification
+      stages via asyncio.to_thread so the FastAPI event loop remains responsive during
+      heavy PDF/vision processing.
+    - Streams validated JSON payloads for validating, extracting, triaging_pages,
+      analyzing_clauses, verifying_quotes, and terminal done (ScanReport v1.0.0) matching
+      scanner_core.sse_events.
+    - Maps QueueTimeoutError to QUEUE_TIMEOUT (retryable=true), corrupt/encrypted
+      PDF errors to PDF_CORRUPT_OR_ENCRYPTED (retryable=false), NoValidLeasePagesError
+      to NO_VALID_ENGLISH_LEASE_PAGES (retryable=false, preserving skipped_pages[]),
+      LlmUpstreamError to ZDR_PROVIDER_UNAVAILABLE (retryable=true), LlmSchemaValidationError
+      to ANALYSIS_SCHEMA_ERROR (retryable=true), and unexpected exceptions to INTERNAL_ERROR
+      (retryable=true).
+    - Sanitizes all terminal SSE error payloads so raw stack traces, exception internals,
+      and lease document text are never serialized to clients.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_sse_bridge.py
+      -v
+    status: todo
+  - id: F05-T05
+    title: Implement POST /api/scan SSE streaming endpoint with keepalive, disconnect
+      cancellation, and RAM wipe
+    type: api
+    depends_on:
+    - F01-T05
+    - F04-T02
+    - F04-T08
+    - F05-T01
+    - F05-T03
+    - F05-T04
+    blocks:
+    - F05-T06
+    wave: 10
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)
+    - docs/03-hld-and-tech-stack.md#5.1 512 MB RAM Concurrency Bulkhead
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory
+      Stress Verification (ADR-029)
+    extensibility_guardrail: 'Enforce the single-worker 512 MB zero-retention contract
+      in one atomic try/finally lifecycle: semaphore acquisition, disconnect cancellation,
+      explicit byte-buffer dereferencing, and gc.collect() must never be bypassed
+      by downstream pipeline extensions.'
+    acceptance_criteria:
+    - 'POST /api/scan runs parse_and_validate_scan_request synchronously first, then
+      returns EventSourceResponse (200 OK, text/event-stream) with Cache-Control:
+      no-cache, no-transform, X-Accel-Buffering: no, and a 15-second '': keepalive''
+      comment heartbeat.'
+    - Emits an immediate queued SSE event with wait_timeout_seconds when ScanConcurrencyBulkhead
+      is saturated, awaits bounded acquisition, and emits terminal QUEUE_TIMEOUT SSE
+      error if the wait expires.
+    - Checks await request.is_disconnected() at every stage boundary and cancels in-flight
+      async LLM/pipeline tasks immediately upon client disconnect without refunding
+      rate-limit quota.
+    - Always executes a finally block that releases the semaphore slot, clears ValidatedScanRequest
+      buffers and intermediate page payloads, calls gc.collect(), and logs allowlist-only
+      completion metadata.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_scan_sse_stream.py
+      -v
+    status: todo
+  - id: F05-T06
+    title: Wire health and scan routers, bulkhead, and pipeline dependencies into
+      FastAPI app lifespan
+    type: api
+    depends_on:
+    - F03-T01
+    - F03-T08
+    - F04-T05
+    - F04-T07
+    - F04-T08
+    - F05-T01
+    - F05-T02
+    - F05-T05
+    blocks:
+    - F05-T07
+    - F08-T06
+    - F09-T01
+    - F09-T03
+    - F09-T04
+    wave: 11
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)
+    - docs/04-lld-and-contracts.md#2.1 GET /api/health
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    extensibility_guardrail: Wire concrete adapters (RulebookRegistry, TurnstileVerifier,
+      RateLimiter, ScanConcurrencyBulkhead, ScanPipeline) strictly in apps/api/src/api/dependencies.py
+      and main.py lifespan so future adapters (e.g., BYOK or durable stores) swap
+      in via composition root without modifying route handlers.
+    acceptance_criteria:
+    - FastAPI lifespan initializes and attaches singleton ScanConcurrencyBulkhead,
+      InMemoryRulebookRegistry, CloudflareTurnstileVerifier, build_rate_limiter(),
+      and build_scan_pipeline() to app.state and cleanly closes shared httpx.AsyncClient
+      instances on shutdown.
+    - Mounts GET /api/health and POST /api/scan routers onto create_app() under MaxBodySizeMiddleware
+      (15 MB cap), strict CORS, production boot guard, and sanitized exception handlers.
+    - Exposes clean FastAPI dependency getters in dependencies.py supporting app.dependency_overrides
+      in tests.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_app_wiring.py
+      -v
+    status: todo
+  - id: F05-T07
+    title: Add FastAPI ASGI integration test suite for upload modes, bulkhead queuing,
+      and disconnect cancellation
+    type: test
+    depends_on:
+    - F04-T04
+    - F04-T09
+    - F05-T06
+    blocks:
+    - F09-T03
+    - F09-T05
+    wave: 12
+    spec_refs:
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Run all integration tests in-process via httpx.AsyncClient
+      with ASGITransport and LLM_MODE=mock (zero external network calls, zero OpenRouter
+      spend) so every PR verifies full edge-to-pipeline invariants deterministically
+      in under 15 seconds.
+    acceptance_criteria:
+    - Verifies happy-path PDF mode (with override_page_1) and Photo mode SSE streams
+      emit validating -> extracting -> triaging_pages -> analyzing_clauses -> verifying_quotes
+      -> done with valid ScanReport v1.0.0 JSON and required SSE headers.
+    - Verifies all synchronous pre-stream errors (400 INVALID_REQUEST, 403 TURNSTILE_FAILED,
+      413 PAYLOAD_TOO_LARGE, 415 UNSUPPORTED_MEDIA_TYPE, 422 PAGE_LIMIT_EXCEEDED,
+      429 RATE_LIMIT_EXCEEDED with Retry-After) and Upstash outage failover to InMemoryEmergencyRateLimiter.
+    - Simulates 2 active scans plus a 3rd queued scan (asserting queued SSE event
+      and eventual completion), a 4th scan hitting QUEUE_TIMEOUT, and a concurrent
+      GET /api/health response reporting active_scans == 2 without event-loop blocking.
+    - Simulates mid-stream client disconnect and asserts downstream pipeline cancellation,
+      semaphore slot release back to active_scans == 0, no rate-limit quota refund,
+      and zero PII/stack-trace leakage across SSE payloads and stdout JSON logs.
+    verification_command: cd backend && uv run pytest apps/api/tests/test_scan_api_integration.py
+      -v
+    status: todo
+- id: F06
+  name: Frontend App Shell, Upload Flow & Client-Side Canvas Redaction
+  goal: Deliver the mobile-responsive SPA shell, cold-start health pre-warm, strict
+    PDF/photo upload flow, lazy pdf.js thumbnails, and single-active-canvas solid
+    blackout redaction.
+  depends_on_features:
+  - F01
+  blocks_features:
+  - F07
+  - F08
+  tasks:
+  - id: F06-T01
+    title: Install F06 frontend dependencies, API env config, and PreparedUploadPayload
+      FormData contracts
+    type: infra
+    depends_on:
+    - F01-T03
+    - F01-T10
+    blocks:
+    - F06-T02
+    - F06-T03
+    - F06-T04
+    - F06-T05
+    - F06-T06
+    - F06-T07
+    - F06-T08
+    - F07-T01
+    - F07-T03
+    - F07-T06
+    - F07-T07
+    wave: 6
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#3.1 Frontend (SPA — Cloudflare Pages)
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    - docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol
+      (ADR-024)
+    extensibility_guardrail: Keep PreparedUploadPayload and buildScanFormData decoupled
+      from Turnstile and SSE transport so F07 and future V1.1 diff uploads reuse the
+      exact POST /api/scan multipart contract without modifying upload internals.
+    acceptance_criteria:
+    - frontend/package.json includes only MIT/ISC/Apache-2.0 runtime libraries for
+      F06 (react-router-dom, lucide-react, react-dropzone, pdfjs-dist) and Tailwind/shadcn
+      utility helper frontend/src/lib/utils.ts.
+    - frontend/src/config/env.ts resolves VITE_API_BASE_URL with a clean local development
+      default and strips trailing slashes.
+    - frontend/src/types/upload.ts exports strict constants (MAX_PAGES=15, MAX_TOTAL_BYTES=15728640,
+      THUMBNAIL_MAX_WIDTH=240, EDITOR_MAX_EDGE=1600, PHOTO_MAX_EDGE=1800, JPEG_QUALITY=0.85,
+      THUMBNAIL_JPEG_QUALITY=0.72), RedactionBox (normalized 0.0..1.0 x,y,w,h), StagedPageItem,
+      PreparedUploadPayload, calculatePreparedPayloadBytes(), and buildScanFormData().
+    - Unit tests verify PDF Mode FormData emits upload_mode='pdf', file, and 1-based
+      override_page_<n> entries only for redacted pages, while Photo Mode emits upload_mode='images'
+      and ordered files entries with zero cross-mode leakage.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/types/__tests__/upload.test.ts
+    status: todo
+  - id: F06-T02
+    title: Implement GET /api/health cold-start pre-warm hook and non-blocking warmup
+      status pill
+    type: ui
+    depends_on:
+    - F06-T01
+    blocks:
+    - F06-T03
+    wave: 7
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)
+    - docs/04-lld-and-contracts.md#2.1 GET /api/health
+    extensibility_guardrail: Health pre-warming must remain unauthenticated, non-blocking,
+      and independent of Turnstile so cold-start wakeups never block client-side file
+      selection or redaction.
+    acceptance_criteria:
+    - frontend/src/services/healthApi.ts performs GET ${API_BASE_URL}/api/health without
+      credentials or Turnstile headers and validates the response via Zod (status,
+      service, schema_version, rulebook_id, rulebook_version, concurrency).
+    - 'frontend/src/hooks/useBackendWarmup.ts dispatches a single silent non-blocking
+      warm-up request on mount with AbortController cleanup, exposing { status: ''waking''
+      | ''ready'' | ''unavailable'', health, retryWarmup }.'
+    - frontend/src/components/WarmupStatusPill.tsx renders a subtle 'Waking up scanner...'
+      pill when requested during cold start and stays visually unobtrusive once ready.
+    - Unit tests cover silent mount fetch, transition from 'waking' to 'ready', graceful
+      fallback to 'unavailable' on network error, and abort on unmount.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/hooks/__tests__/useBackendWarmup.test.ts
+    status: todo
+  - id: F06-T03
+    title: Build responsive React Router SPA shell, navigation layout, and legal/privacy
+      views
+    type: ui
+    depends_on:
+    - F06-T01
+    - F06-T02
+    blocks:
+    - F06-T09
+    - F07-T08
+    wave: 8
+    spec_refs:
+    - docs/01-prd-and-horizon.md#2. Target Personas & Primary Surface
+    - docs/01-prd-and-horizon.md#3. Core User Flows
+    - docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)
+    - docs/03-hld-and-tech-stack.md#3.1 Frontend (SPA — Cloudflare Pages)
+    extensibility_guardrail: Structure react-router-dom routes in frontend/src/router.tsx
+      with clean layout outlets so F07 (results workspace) and future V1.1 diff routes
+      plug in without refactoring the shell.
+    acceptance_criteria:
+    - frontend/src/components/layout/AppShell.tsx renders a mobile-first responsive
+      header, zero-retention privacy badge, persistent non-intrusive legal disclaimer
+      ('Informational review, not legal advice'), and main <Outlet />.
+    - Mounting the SPA invokes useBackendWarmup() once at the root shell and exposes
+      warmup state via context/outlet props so child pages can display WarmupStatusPill
+      if the user submits early.
+    - frontend/src/pages/PrivacyPage.tsx documents zero-retention browser preprocessing
+      and stateless backend handling, reachable from the header/footer navigation.
+    - Component tests verify responsive shell rendering, disclaimer presence, silent
+      GET /api/health dispatch on initial mount, and route transitions between '/'
+      and '/privacy'.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/components/layout/__tests__/AppShell.test.tsx
+    status: todo
+  - id: F06-T04
+    title: Implement native Canvas photo normalizer with EXIF auto-rotation, high-quality
+      resize, and JPEG 0.85 export
+    type: domain
+    depends_on:
+    - F06-T01
+    blocks:
+    - F06-T08
+    - F06-T09
+    wave: 7
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy
+      Redaction (Browser)
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    - docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol
+      (ADR-024)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Keep all Canvas image decoding, resizing, and memory
+      release in pure browser-API utilities (frontend/src/lib/media/photoNormalizer.ts)
+      with zero React state coupling so both upload staging and blackout redaction
+      share the same pipeline.
+    acceptance_criteria:
+    - Validates JPEG (FF D8 FF) and PNG (89 50 4E 47) magic bytes before decoding
+      and rejects non-image binaries with a typed PhotoNormalizationError.
+    - 'Decodes images via createImageBitmap(file, { imageOrientation: ''from-image'',
+      resizeQuality: ''high'' }) to apply EXIF auto-rotation.'
+    - Downscales proportionally to max edge 1600-1800px (without upscaling smaller
+      photos) using ctx.imageSmoothingQuality = 'high', exports normalized JPEG at
+      quality 0.85, and generates a <=240px JPEG 0.72 thumbnail Blob.
+    - Exports reusable canvasToJpegBlob() and releaseCanvas(canvas) helpers and guarantees
+      bitmap.close() plus canvas.width = 0; canvas.height = 0 inside finally blocks
+      even when encoding fails.
+    - Unit tests verify magic-byte validation, EXIF orientation option, aspect-ratio
+      downscale dimensions, JPEG 0.85 encoding, and guaranteed canvas/bitmap cleanup
+      on both success and failure.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/lib/media/__tests__/photoNormalizer.test.ts
+    status: todo
+  - id: F06-T05
+    title: Implement pdfjs-dist document session manager and sequential single-canvas
+      page renderer
+    type: domain
+    depends_on:
+    - F06-T01
+    blocks:
+    - F06-T07
+    - F06-T08
+    - F06-T09
+    wave: 7
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy
+      Redaction (Browser)
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    - docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol
+      (ADR-024)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Isolate all pdfjs-dist worker setup and document handles
+      behind the PdfDocumentSession class so UI components never retain raw PDFPageProxy
+      references or allocate multiple concurrent canvases.
+    acceptance_criteria:
+    - 'Configures pdfjs-dist with a Vite-bundled local worker (zero external CDN worker
+      requests) and verifies %PDF- magic bytes before invoking pdfjsLib.getDocument({
+      data: arrayBuffer }).'
+    - Rejects immediately in-browser with typed errors if pdf.numPages > 15, pdf.numPages
+      < 1, or the PDF is password-protected, calling pdfDoc.destroy() before throwing.
+    - renderThumbnail(pageNum) serializes renders onto one shared offscreen <canvas>
+      at max width 240px, exports JPEG 0.72 Blob, calls page.cleanup(), and immediately
+      resets canvas.width = 0; canvas.height = 0.
+    - renderFullPageToCanvas(pageNum, targetCanvas, maxEdge=1600) renders a single
+      active page cleanly for the blackout modal and calls page.cleanup() in finally.
+    - destroy() cancels queued renders, zeroes the shared offscreen canvas, and awaits
+      pdfDoc.destroy(); unit tests verify >15 page rejection, serialized single-canvas
+      rendering, <=240px scaling, and cleanup invariants.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/lib/media/__tests__/pdfSession.test.ts
+    status: todo
+  - id: F06-T06
+    title: Implement strict-mode react-dropzone upload component and client-side guardrail
+      validators
+    type: ui
+    depends_on:
+    - F06-T01
+    blocks:
+    - F06-T09
+    wave: 7
+    spec_refs:
+    - docs/01-prd-and-horizon.md#2. Target Personas & Primary Surface
+    - docs/01-prd-and-horizon.md#3. Core User Flows
+    - docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy
+      Redaction (Browser)
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Keep strict upload-mode validation rules in pure functions
+      (frontend/src/lib/media/uploadValidation.ts) so mobile camera capture, drag-and-drop,
+      and future multi-file inputs enforce identical ADR-019 mode constraints.
+    acceptance_criteria:
+    - 'frontend/src/lib/media/uploadValidation.ts enforces strict mode split: either
+      exactly 1 PDF file OR 1-15 JPG/PNG files, rejecting mixed PDF+image selections,
+      >15 images, unsupported file types, and >15 MB raw PDF uploads with clear user-facing
+      messages.'
+    - frontend/src/components/upload/LeaseDropzone.tsx integrates react-dropzone with
+      accessible keyboard/touch triggers, mobile-friendly multi-image/PDF file picker
+      attributes, and an 'Add More Photos' mode when already in Photo Mode (<15 photos).
+    - Displays concise inline limits (1 PDF up to 15 pages OR up to 15 JPG/PNG photos,
+      max 15 MB total) and renders actionable guardrail error alerts without clearing
+      valid existing staged pages.
+    - Vitest + RTL tests verify valid PDF acceptance, valid multi-photo acceptance,
+      mixed-mode rejection, >15 photo rejection, unsupported MIME rejection, and >15
+      MB rejection.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/components/upload/__tests__/LeaseDropzone.test.tsx
+    status: todo
+  - id: F06-T07
+    title: Build lazy IntersectionObserver page thumbnail strip with per-page redaction
+      triggers
+    type: ui
+    depends_on:
+    - F06-T01
+    - F06-T05
+    blocks:
+    - F06-T09
+    wave: 8
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy
+      Redaction (Browser)
+    - docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol
+      (ADR-024)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Keep thumbnail rendering strictly lazy and callback-driven
+      (onRequestThumbnail, onOpenRedaction, onRemovePage, onMovePage) so PageThumbnailStrip
+      never holds pdfjs handles or mutates global state directly.
+    acceptance_criteria:
+    - frontend/src/components/upload/PageThumbnailStrip.tsx and PageThumbnailCard.tsx
+      display staged pages in 1-based page order with responsive mobile-friendly scrolling/grid
+      layout.
+    - Uses IntersectionObserver to invoke onRequestThumbnail(pageNum) lazily only
+      when a PDF page card enters the viewport (with loading skeleton until Blob URL
+      is ready) so offscreen pages do not trigger eager canvas renders.
+    - 'Displays a clear ''Redacted'' badge on pages with saved #000000 blackout overrides,
+      a prominent ''Blackout / Redact'' action button per page, and remove/reorder
+      controls in Photo Mode.'
+    - Vitest + RTL tests mock IntersectionObserver to verify offscreen cards do not
+      request thumbnails until intersecting, redacted badges render accurately, and
+      clicking 'Redact' emits the exact 1-based page index.
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/components/upload/__tests__/PageThumbnailStrip.test.tsx
+    status: todo
+  - id: F06-T08
+    title: 'Build single-active-canvas #000000 blackout redaction editor modal and
+      pixel-burn engine'
+    type: ui
+    depends_on:
+    - F06-T01
+    - F06-T04
+    - F06-T05
+    blocks:
+    - F06-T09
+    wave: 8
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy
+      Redaction (Browser)
+    - docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol
+      (ADR-024)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Keep normalized [x, y, w, h] blackout math and pixel-burning
+      pure inside frontend/src/lib/media/blackoutEngine.ts and guarantee only a single
+      full-resolution (<=1600px) canvas ever mounts inside the modal.
+    acceptance_criteria:
+    - 'frontend/src/lib/media/blackoutEngine.ts implements normalized coordinate conversion
+      (0.0..1.0 clamping, drag rect normalization) and burnRedactionsToJpeg() which
+      paints solid #000000 fillRect boxes directly onto pixel coordinates, exports
+      JPEG 0.85 Blob plus <=240px JPEG 0.72 thumbnail Blob, and zeroes any temporary
+      canvas.'
+    - frontend/src/components/redaction/BlackoutEditorModal.tsx mounts exactly one
+      active page at max edge 1600px (from PdfDocumentSession for PDF Mode or normalized
+      Blob for Photo Mode) and supports pointer/mouse/touch drag-a-box drawing.
+    - Supports Undo (removes last drawn box), Reset Page (clears all boxes and reverts
+      to unredacted original), Cancel, and Save Redactions.
+    - Unconditionally zeros the editor canvas (canvas.width = 0; canvas.height = 0)
+      on Save, Cancel, and component unmount.
+    - 'Unit and RTL tests verify normalized drag math, Undo/Reset state transitions,
+      solid #000000 pixel burn + JPEG 0.85 Blob emission, and guaranteed canvas zeroing
+      on close/unmount.'
+    verification_command: cd frontend && npm run typecheck && npx vitest run src/components/redaction/__tests__/BlackoutEditorModal.test.tsx
+    status: todo
+  - id: F06-T09
+    title: Implement useUploadStaging orchestrator, ScanPage upload workspace, and
+      strict ObjectURL/pdfDoc cleanup
+    type: ui
+    depends_on:
+    - F06-T03
+    - F06-T04
+    - F06-T05
+    - F06-T06
+    - F06-T07
+    - F06-T08
+    blocks:
+    - F07-T08
+    - F08-T07
+    wave: 9
+    spec_refs:
+    - docs/01-prd-and-horizon.md#3. Core User Flows
+    - docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy
+      Redaction (Browser)
+    - docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)
+    - docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)
+    - docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol
+      (ADR-024)
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Expose preparedPayload (PreparedUploadPayload | null),
+      clearStaging(), and an explicit renderSubmitSlot / onReadyToScan prop boundary
+      on ScanPage so F07 attaches Turnstile, SSE streaming, and Results Workspace
+      without touching client-side media or redaction state.
+    acceptance_criteria:
+    - frontend/src/hooks/useUploadStaging.ts manages PDF Mode (preserving the original
+      PDF plus per-page override_page_<n> redacted JPEG Blobs so untouched digital
+      pages stay on the fast text path) and Photo Mode (normalized JPEG Blobs replaced
+      in-place when redacted).
+    - Tracks every created ObjectURL in an internal registry, revokes old thumbnail
+      URLs when a page is re-redacted or reset, enforces the 15 MB total prepared
+      payload cap after normalization/redaction, and calls URL.revokeObjectURL() on
+      every tracked URL plus pdfSession.destroy() on clearStaging(), route change,
+      or unmount.
+    - frontend/src/pages/ScanPage.tsx wires LeaseDropzone, PageThumbnailStrip, BlackoutEditorModal,
+      live payload size indicator, 'Clear Upload' control, WarmupStatusPill, and the
+      F07 scan-submission slot.
+    - 'Vitest + RTL integration tests verify PDF upload -> lazy thumbnail -> page
+      1 #000000 blackout produces PreparedUploadPayload with override_page_1 only,
+      Photo upload -> blackout replaces photo Blob, and Clear/unmount invokes URL.revokeObjectURL()
+      for all generated URLs and pdfDoc.destroy().'
+    verification_command: cd frontend && npm run typecheck && npm run lint && npx
+      vitest run
+    status: todo
+- id: F07
+  name: Frontend Turnstile, SSE Client & Scan Results Workspace
+  goal: Connect uploads to POST /api/scan with on-demand Turnstile tokens, live SSE
+    stage progress, cancel/reset hygiene, sessionStorage persistence, and channel-ready
+    negotiation drafts.
+  depends_on_features:
+  - F01
+  - F06
+  blocks_features:
+  - F08
+  - F09
+  tasks:
+  - id: F07-T01
+    title: Install F07 frontend packages, Turnstile env config, and pre-stream HTTP
+      error contract
+    type: infra
+    depends_on:
+    - F01-T10
+    - F06-T01
+    blocks:
+    - F07-T02
+    - F07-T03
+    - F07-T05
+    - F08-T06
+    - F09-T04
+    wave: 7
+    spec_refs:
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    - docs/04-lld-and-contracts.md#7.2 @marsidev/react-turnstile Lifecycle Contract
+    - docs/04-lld-and-contracts.md#7.3 fetch() + eventsource-parser SSE Client Contract
+    extensibility_guardrail: Keep all frontend HTTP and SSE error contracts strictly
+      derived from backend taxonomy codes; never couple UI error components to raw
+      FastAPI or HTTP transport details.
+    acceptance_criteria:
+    - Adds MIT-licensed @marsidev/react-turnstile and eventsource-parser to frontend/package.json
+      and lockfile without introducing non-MIT runtime dependencies.
+    - Extends frontend/src/config/env.ts to validate and expose VITE_TURNSTILE_SITE_KEY
+      alongside the backend API base URL.
+    - Implements frontend/src/schemas/httpErrors.ts with a Zod schema for { error_code,
+      message, retry_after_seconds } covering all 6 pre-stream error codes (INVALID_REQUEST,
+      TURNSTILE_FAILED, PAYLOAD_TOO_LARGE, UNSUPPORTED_MEDIA_TYPE, PAGE_LIMIT_EXCEEDED,
+      RATE_LIMIT_EXCEEDED) plus typed client-side error normalization helpers.
+    - Unit tests verify valid parsing, Retry-After header fallback on 429 responses,
+      and safe fallback formatting when a non-JSON 5xx proxy error body is returned.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/schemas/__tests__/httpErrors.test.ts
+    status: todo
+  - id: F07-T02
+    title: Implement on-demand TurnstileShield wrapper with 15s timeout and mandatory
+      reset handle
+    type: ui
+    depends_on:
+    - F07-T01
+    blocks:
+    - F07-T08
+    wave: 8
+    spec_refs:
+    - docs/04-lld-and-contracts.md#7.2 @marsidev/react-turnstile Lifecycle Contract
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    extensibility_guardrail: Encapsulate Cloudflare Turnstile behind the TurnstileShieldHandle
+      interface (executeToken and reset) so alternative bot shields or BYOK auth bypasses
+      in future horizons can swap cleanly without touching scan orchestration.
+    acceptance_criteria:
+    - 'Implements frontend/src/components/security/TurnstileShield.tsx wrapping @marsidev/react-turnstile
+      with options={{ execution: ''execute'', appearance: ''interaction-only'' }}
+      and VITE_TURNSTILE_SITE_KEY.'
+    - 'Exposes imperative TurnstileShieldHandle via forwardRef/useImperativeHandle
+      with executeToken(): Promise<string> and reset(): void.'
+    - executeToken() triggers turnstileRef.current.execute(), resolves with the fresh
+      single-use token on onSuccess, rejects with TURNSTILE_CLIENT_ERROR on onError,
+      and enforces a strict 15-second timeout guard that clears timers and rejects
+      cleanly.
+    - onExpire triggers turnstileRef.current?.reset(), and calling reset() clears
+      any pending timeout/resolver and invokes turnstileRef.current?.reset() idempotently.
+    - Vitest + RTL tests mock @marsidev/react-turnstile to verify token resolution,
+      15s timeout rejection, onError rejection, onExpire auto-reset, and unmount timer
+      cleanup.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/components/security/__tests__/TurnstileShield.test.tsx
+    status: todo
+  - id: F07-T03
+    title: Implement fetch() + eventsource-parser SSE scan client with pre-stream
+      error handling and Zod validation
+    type: api
+    depends_on:
+    - F01-T10
+    - F06-T01
+    - F07-T01
+    blocks:
+    - F07-T08
+    wave: 8
+    spec_refs:
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract
+    - docs/04-lld-and-contracts.md#7.3 fetch() + eventsource-parser SSE Client Contract
+    extensibility_guardrail: Keep streamLeaseScan transport-focused and parameterized
+      by rulebookId (defaulting to in_residential_11m_v1) so future domain rulebooks
+      and V1.1 diff endpoints reuse the same SSE parser and Zod boundary without UI
+      coupling.
+    acceptance_criteria:
+    - Implements frontend/src/services/scanStreamClient.ts building multipart FormData
+      via buildScanFormData, appending turnstile_token and rulebook_id, and issuing
+      POST <API_URL>/api/scan with the caller's AbortSignal.
+    - 'Checks response.ok before opening the stream reader: on non-2xx responses (400/403/413/415/422/429/5xx),
+      parses { error_code, message, retry_after_seconds } (incorporating Retry-After
+      header when present) and returns/throws a typed PreStreamHttpError.'
+    - 'On 200 OK text/event-stream, streams response.body.getReader() with TextDecoder({
+      stream: true }) into eventsource-parser createParser, ignoring '': keepalive''
+      comments and dispatching typed callbacks for queued, validating, extracting,
+      triaging_pages, analyzing_clauses, verifying_quotes, done, and error.'
+    - Validates the terminal done event payload with ScanReportSchema.parse() before
+      invoking onDone, validates terminal error payloads (including skipped_pages[]),
+      and propagates AbortError cleanly without emitting false parse errors when AbortController.abort()
+      cancels an in-flight stream.
+    - Unit tests verify multi-chunk UTF-8 SSE frame reassembly, keepalive comment
+      handling, all 8 event types, malformed done payload Zod rejection, pre-stream
+      403/413/422/429 parsing, and mid-stream AbortController cancellation.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/services/__tests__/scanStreamClient.test.ts
+    status: todo
+  - id: F07-T04
+    title: Implement sessionStorage active-report manager (rrs_active_report_v1) and
+      JSON report exporter
+    type: storage
+    depends_on:
+    - F01-T10
+    blocks:
+    - F07-T08
+    wave: 6
+    spec_refs:
+    - docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict
+      Zero-Retention)
+    - docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract
+    - docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix
+    extensibility_guardrail: Enforce strict zero-retention client-only persistence
+      via sessionStorage exclusively (never localStorage, IndexedDB, or cookies) while
+      keeping exported ScanReport v1.0.0 JSON unmodified as the portable V1.1 Diff
+      input contract.
+    acceptance_criteria:
+    - Implements frontend/src/services/reportStorage.ts with ACTIVE_REPORT_STORAGE_KEY
+      = 'rrs_active_report_v1', saveActiveReport(report), loadActiveReport(), clearActiveReport(),
+      and exportReportJson(report).
+    - saveActiveReport validates the payload with ScanReportSchema.parse() before
+      writing JSON to window.sessionStorage, and handles QuotaExceededError gracefully.
+    - loadActiveReport reads rrs_active_report_v1, validates via ScanReportSchema.safeParse(),
+      returns null and removes corrupt or schema-mismatched data automatically.
+    - exportReportJson(report) downloads the validated ScanReport JSON as rent-scan-<scan_id-short>.json
+      via a temporary Blob ObjectURL and unconditionally revokes the ObjectURL in
+      a finally block.
+    - Unit tests verify save/load round-trip, corrupt JSON auto-purge, clearActiveReport
+      removal, exact rent-scan-<scan_id-short>.json filename format, and URL.revokeObjectURL
+      cleanup.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/services/__tests__/reportStorage.test.ts
+    status: todo
+  - id: F07-T05
+    title: Build live SSE ScanProgressStepper and actionable ScanErrorBanner components
+    type: ui
+    depends_on:
+    - F01-T10
+    - F07-T01
+    blocks:
+    - F07-T08
+    wave: 8
+    spec_refs:
+    - docs/01-prd-and-horizon.md#3. Core User Flows
+    - docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy
+    - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type:
+      text/event-stream)'
+    - docs/04-lld-and-contracts.md#7.3 fetch() + eventsource-parser SSE Client Contract
+    extensibility_guardrail: Drive stepper steps and error banners strictly from typed
+      SSE event and HTTP error discriminated unions so new pipeline stages or error
+      codes require only additive mapping entries.
+    acceptance_criteria:
+    - Implements frontend/src/components/scan/ScanProgressStepper.tsx rendering live
+      progress for queued (shown when semaphore wait occurs with wait timeout), validating
+      (total_pages), extracting (pages_processed, text_pages vs vision_pages), triaging_pages
+      (valid_pages, skipped_pages), analyzing_clauses, and verifying_quotes with accessible
+      aria-live status updates.
+    - Includes a clearly visible 'Cancel Scan' button in ScanProgressStepper wired
+      to an onCancel callback.
+    - Implements frontend/src/components/scan/ScanErrorBanner.tsx rendering actionable,
+      non-technical error messages for pre-stream HTTP errors (including Retry-After
+      guidance on RATE_LIMIT_EXCEEDED) and terminal SSE errors.
+    - When error_code is NO_VALID_ENGLISH_LEASE_PAGES, ScanErrorBanner renders the
+      structured skipped_pages[] list explaining page-by-page why pages were rejected
+      (non-English, blurry, or not a lease), and conditionally renders a retry button
+      only for retryable errors.
+    - Vitest + RTL tests verify stage transitions, Cancel Scan click firing, 429 retry-after
+      formatting, and NO_VALID_ENGLISH_LEASE_PAGES skipped_pages rendering.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/components/scan/__tests__/ScanProgressAndError.test.tsx
+    status: todo
+  - id: F07-T06
+    title: Build Scan Results findings UI with disclaimer, page warnings, severity
+      cards, and quote-status badges
+    type: ui
+    depends_on:
+    - F01-T10
+    - F06-T01
+    blocks:
+    - F07-T08
+    wave: 7
+    spec_refs:
+    - docs/01-prd-and-horizon.md#3. Core User Flows
+    - docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix
+    - docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract
+    extensibility_guardrail: Render findings purely from canonical ScanReport fields
+      (severity, finding_type, category, quote_status, page_number, clause_ref) without
+      hardcoding Indian 11-month category prose so future rulebooks render seamlessly.
+    acceptance_criteria:
+    - Implements frontend/src/components/results/ReportWarningsBanner.tsx surfacing
+      prominent page-level warnings for handwriting_warnings (manual verification
+      required / low-confidence note) and skipped_pages (page number and skip reason).
+    - Implements frontend/src/components/results/FindingCard.tsx displaying High/Medium/Low
+      severity badges, red-flag vs missing-clause distinction, verbatim clause anchor
+      quote with page and clause reference, plain-English explanation, and quote_status
+      badge (verified, unverified, visual_unverified with explanatory label).
+    - Implements frontend/src/components/results/FindingsList.tsx grouping or filtering
+      findings cleanly, displaying a non-intrusive legal disclaimer ('Informational
+      review, not legal advice'), and rendering a calibrated 0-finding empty state
+      when a clean lease produces zero red flags.
+    - Vitest + RTL tests cover multi-severity findings, missing-clause rendering,
+      all three quote_status badges, handwriting/skipped page warning banners, and
+      the 0-finding clean-lease state.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/components/results/__tests__/FindingsList.test.tsx
+    status: todo
+  - id: F07-T07
+    title: Build channel-ready NegotiationPanel (WhatsApp, Email, Redlines) with Soft/Firm
+      tone toggle and copy UX
+    type: ui
+    depends_on:
+    - F01-T10
+    - F06-T01
+    blocks:
+    - F07-T08
+    wave: 7
+    spec_refs:
+    - docs/01-prd-and-horizon.md#3. Core User Flows
+    - docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix
+    - docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract
+    extensibility_guardrail: Consume OutreachDrafts and NegotiationEdit arrays strictly
+      via the canonical ScanReport TypeScript types without client-side text generation
+      or LLM re-calls so tone switching stays instant and deterministic.
+    acceptance_criteria:
+    - Implements frontend/src/components/results/NegotiationPanel.tsx with accessible
+      channel tabs for WhatsApp Message, Formal Email, and Original -> Suggested Redlines
+      (rendering the 3-4 prioritized negotiation edits).
+    - Provides a 'Soft / Friendly' vs 'Firm / Professional' tone toggle that switches
+      WhatsApp and Email drafts immediately from the canonical OutreachDrafts payload
+      without triggering network requests.
+    - Includes copy-to-clipboard buttons (using navigator.clipboard.writeText with
+      fallback and temporary 'Copied' visual confirmation) for WhatsApp text, Email
+      subject/body, and each Original -> Suggested redline item.
+    - Handles 0-finding reports with no negotiation edits gracefully without rendering
+      empty or broken tab panels.
+    - Vitest + RTL tests verify channel tab switching, Soft/Firm tone switching, clipboard
+      copy calls and feedback state, and empty-edits fallback.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/components/results/__tests__/NegotiationPanel.test.tsx
+    status: todo
+  - id: F07-T08
+    title: Implement useLeaseScan orchestrator, ScanResultsWorkspace, and wire full
+      scan/cancel/clear lifecycle into ScanPage
+    type: ui
+    depends_on:
+    - F06-T03
+    - F06-T09
+    - F07-T02
+    - F07-T03
+    - F07-T04
+    - F07-T05
+    - F07-T06
+    - F07-T07
+    blocks:
+    - F07-T09
+    - F08-T06
+    - F08-T07
+    - F09-T02
+    wave: 10
+    spec_refs:
+    - docs/01-prd-and-horizon.md#3. Core User Flows
+    - docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict
+      Zero-Retention)
+    - docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract
+    - docs/04-lld-and-contracts.md#7.2 @marsidev/react-turnstile Lifecycle Contract
+    - docs/04-lld-and-contracts.md#7.3 fetch() + eventsource-parser SSE Client Contract
+    extensibility_guardrail: Keep useLeaseScan decoupled from upload staging internals
+      via PreparedUploadPayload and cleanup callbacks so future V1.1 dual-document
+      diff flows can compose the same Turnstile, SSE, and report-workspace primitives.
+    acceptance_criteria:
+    - Implements frontend/src/hooks/useLeaseScan.ts hydrating any existing valid ScanReport
+      from sessionStorage (rrs_active_report_v1) on mount and managing idle, verifying_turnstile,
+      streaming, results, and error transitions.
+    - On 'Scan Agreement', executes Turnstile token acquisition, streams POST /api/scan
+      via streamLeaseScan with a fresh AbortController, saves validated ScanReport
+      to sessionStorage on done, and unconditionally invokes turnstileShield.reset()
+      inside finally across success, HTTP error, SSE error, Turnstile error, and user
+      cancellation.
+    - Implements frontend/src/components/results/ScanResultsWorkspace.tsx composing
+      the legal disclaimer, ReportWarningsBanner, FindingsList, NegotiationPanel,
+      'Download Report JSON' action, and one-click 'Clear Scan' button.
+    - Updates frontend/src/pages/ScanPage.tsx so 'Cancel Scan' aborts the active stream
+      cleanly, and 'Clear Scan' removes rrs_active_report_v1, resets active React
+      state, triggers F06 staging cleanup (revoking all ObjectURLs and destroying
+      pdfDoc), and calls turnstileRef.current?.reset().
+    - Vitest + RTL hook tests verify mandatory Turnstile finally reset on every exit
+      path, sessionStorage hydration, Cancel Scan abort behavior, and Clear Scan hygiene.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run src/hooks/__tests__/useLeaseScan.test.ts src/pages/__tests__/ScanPage.test.tsx
+    status: todo
+  - id: F07-T09
+    title: Add F07 Vitest + RTL workspace integration suite and contracts/golden/*.json
+      streaming & render parity tests
+    type: test
+    depends_on:
+    - F01-T09
+    - F01-T10
+    - F07-T08
+    blocks:
+    - F09-T05
+    wave: 11
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod)
+      (ADR-025)
+    - docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract
+    extensibility_guardrail: Treat contracts/golden/*.json as the authoritative cross-language
+      fixtures; any backend ScanReport or SSE schema evolution must continue to pass
+      streaming parse, sessionStorage round-trip, and UI render tests without manual
+      fixture divergence.
+    acceptance_criteria:
+    - Adds frontend/src/schemas/__tests__/goldenRenderParity.test.ts loading every
+      fixture in contracts/golden/*.json (0-finding, multi-finding, skipped-page,
+      handwriting-warning), streaming each through streamLeaseScan as chunked SSE
+      frames with keepalive comments, validating Zod parsing and sessionStorage round-trip,
+      and rendering ScanResultsWorkspace without runtime errors.
+    - 'Adds frontend/src/pages/__tests__/ScanWorkspaceIntegration.test.tsx exercising
+      the full ScanPage user journey with mocked fetch SSE streams and mocked Turnstile:
+      staged upload -> Scan Agreement -> live progress stages -> done report persistence
+      in rrs_active_report_v1 -> Download Report JSON -> Clear Scan (verifying sessionStorage
+      deletion, ObjectURL revocation, and Turnstile reset).'
+    - 'Verifies guardrail flows in ScanWorkspaceIntegration.test.tsx: mid-stream Cancel
+      Scan aborting fetch and resetting Turnstile, pre-stream 429 RATE_LIMIT_EXCEEDED
+      error banner, and SSE NO_VALID_ENGLISH_LEASE_PAGES skipped-pages display.'
+    - Full frontend TypeScript check and Vitest suite pass with zero warnings or leaked
+      timers.
+    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
+      frontend exec vitest run
+    status: todo
+- id: F08
+  name: Synthetic Fixtures, Playwright E2E Smoke & Golden Eval Suite
+  goal: Create MIT-safe synthetic lease fixtures, a single-spec Playwright Chromium
+    smoke test against real mock FastAPI + Vite preview, and the on-demand live ZDR
+    eval suite.
+  depends_on_features:
+  - F01
+  - F02
+  - F03
+  - F05
+  - F06
+  - F07
+  blocks_features:
+  - F09
+  tasks:
+  - id: F08-T01
+    title: Build MIT-safe synthetic digital lease generator and 5 core digital PDF
+      fixtures
+    type: test
+    depends_on:
+    - F01-T02
+    - F02-T01
+    - F02-T07
+    blocks:
+    - F08-T02
+    - F08-T03
+    - F08-T07
+    wave: 8
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#3. Synthetic Golden Eval Suite (pytest -m live_eval)
+      (ADR-025)
+    extensibility_guardrail: Never commit real tenant leases or real personal identifiers;
+      use strictly fictional entities, runtime Verhoeff-generated synthetic numbers,
+      and permissive MIT/BSD/Apache dev-only PDF libraries (e.g., reportlab BSD) with
+      zero GPL/LGPL/AGPL dependencies.
+    acceptance_criteria:
+    - 'Generator script backend/tests/fixtures/generate_digital_leases.py deterministically
+      creates 5 digital PDFs under backend/tests/fixtures/leases/: lease_01_classic_traps.pdf
+      (4 pages with lock-in, 1-month painting deduction, vague deposit refund, and
+      15% escalation), lease_02_clean_fair.pdf (3 balanced tenant-friendly pages),
+      lease_03_missing_clauses.pdf (2 pages omitting deposit refund timeline, notice
+      parity, and fixture annexure), lease_05_handwritten_strike.pdf (2 pages with
+      a mid-band 35%-65% horizontal strikethrough vector over rent/deposit text plus
+      a PDF margin annotation), and lease_07_prompt_injection.pdf (2 pages containing
+      adversarial prompt-injection text plus programmatically generated Verhoeff-valid
+      synthetic Aadhaar, fake PAN, mobile, email, UPI, and bank A/C markers).'
+    - Verification test backend/tests/fixtures/test_digital_fixtures.py runs HybridPdfImageExtractor
+      and IndianRegexPiiSanitizer against all 5 PDFs and confirms exact page counts,
+      clean digital extraction for leases 01/02/03/07, deterministic Vision routing
+      with annotation/strikethrough flags on lease_05_handwritten_strike.pdf, and
+      full redaction of seeded PII markers on lease_07_prompt_injection.pdf.
+    - All generated fixtures stay well under the 15 MB upload limit and are reproducible
+      cleanly via the generator script.
+    verification_command: uv run --directory backend pytest tests/fixtures/test_digital_fixtures.py
+      && uv run --directory backend ruff check tests/fixtures/generate_digital_leases.py
+      tests/fixtures/test_digital_fixtures.py
+    status: todo
+  - id: F08-T02
+    title: Build synthetic image lease fixtures (04, 06), 15-page stress PDF generator,
+      and fixture manifest
+    type: test
+    depends_on:
+    - F02-T03
+    - F02-T04
+    - F02-T07
+    - F08-T01
+    blocks:
+    - F08-T03
+    - F09-T03
+    wave: 9
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#3. Synthetic Golden Eval Suite (pytest -m live_eval)
+      (ADR-025)
+    extensibility_guardrail: Keep fixture generation deterministic, offline, and MIT/BSD-compliant
+      (Pillow + reportlab dev-only); expose a canonical manifest.json so both live_eval
+      and F09's 512 MB stress harness consume identical fixture metadata without hardcoding
+      paths.
+    acceptance_criteria:
+    - 'Generator script backend/tests/fixtures/generate_image_and_stress_fixtures.py
+      produces backend/tests/fixtures/leases/lease_04_scanned_skewed/ (3 slightly
+      rotated phone-style JPEGs of an e-stamp header and printed lease clauses with
+      seeded traps), backend/tests/fixtures/leases/lease_06_mixed_junk/ (5 JPEGs:
+      2 valid English lease pages, 1 severely blurred unreadable page, 1 irrelevant
+      utility/grocery receipt, and 1 non-English page), and backend/tests/fixtures/leases/stress_15page_mixed.pdf
+      (a 15-page mixed digital-table and scanned/annotated stress PDF under 15 MB).'
+    - Writes backend/tests/fixtures/leases/manifest.json indexing all 7 core lease
+      fixtures and stress_15page_mixed.pdf with format, expected page counts, and
+      archetype metadata.
+    - Verification test backend/tests/fixtures/test_image_and_stress_fixtures.py validates
+      magic bytes, page limits, pixel-bomb safety, Vision routing on lease_04/lease_06,
+      and mixed digital+Vision extraction across all 15 pages of stress_15page_mixed.pdf.
+    verification_command: uv run --directory backend pytest tests/fixtures/test_image_and_stress_fixtures.py
+      && uv run --directory backend ruff check tests/fixtures/generate_image_and_stress_fixtures.py
+      tests/fixtures/test_image_and_stress_fixtures.py
+    status: todo
+  - id: F08-T03
+    title: Configure pytest live_eval marker isolation, fixture loader, and ZDR eval
+      harness
+    type: infra
+    depends_on:
+    - F01-T02
+    - F03-T08
+    - F08-T01
+    - F08-T02
+    blocks:
+    - F08-T04
+    - F08-T05
+    wave: 10
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#3. Synthetic Golden Eval Suite (pytest -m live_eval)
+      (ADR-025)
+    extensibility_guardrail: Default pytest runs must strictly exclude live_eval via
+      pyproject.toml addopts so routine PR CI stays at ₹0 spend; live evals must invoke
+      scanner-core's ScanPipeline directly with strict-ZDR OpenRouter routing and
+      never bypass PiiSanitizer or post-processing.
+    acceptance_criteria:
+    - Updates backend/pyproject.toml [tool.pytest.ini_options] to register the live_eval
+      marker and enforce addopts = "-m 'not live_eval'" so plain pytest never triggers
+      live OpenRouter calls.
+    - Implements backend/tests/evals/conftest.py providing a manifest-backed fixture
+      loader (load_lease_fixture), a strict OPENROUTER_API_KEY preflight guard that
+      fails clearly when running -m live_eval without credentials, and a session-scoped
+      live ScanPipeline factory configured with LLM_MODE=openrouter and strict-ZDR
+      enforcement.
+    - Adds backend/tests/evals/test_eval_harness_smoke.py (non-live) verifying all
+      7 manifest entries resolve on disk, load into Validated/raw upload bytes cleanly,
+      and execute without error against MockLlmClient while confirming default pytest
+      deselects live_eval tests.
+    verification_command: uv run --directory backend pytest tests/evals/test_eval_harness_smoke.py
+      && uv run --directory backend ruff check tests/evals && uv run --directory backend
+      mypy --strict tests/evals
+    status: todo
+  - id: F08-T04
+    title: Implement live_eval golden assertion suite for digital, calibration, and
+      prompt-injection leases (01, 02, 03, 07)
+    type: test
+    depends_on:
+    - F03-T08
+    - F08-T03
+    blocks:
+    - F09-T06
+    wave: 11
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#3. Synthetic Golden Eval Suite (pytest -m live_eval)
+      (ADR-025)
+    extensibility_guardrail: Assert strictly against canonical ScanReport v1.0.0 Pydantic
+      enums and deterministic invariants (never brittle free-text string matching)
+      so prompt/model upgrades remain safely testable without locking wording.
+    acceptance_criteria:
+    - Implements @pytest.mark.live_eval tests in backend/tests/evals/test_live_eval_digital.py
+      covering lease_01_classic_traps, lease_02_clean_fair, lease_03_missing_clauses,
+      and lease_07_prompt_injection.
+    - lease_01_classic_traps asserts presence of lock_in, painting_repairs, deposit_refund,
+      and escalation_over_10pct clause_category enums, verified quote rate >= 80%,
+      non-null outreach_drafts (whatsapp and email in soft and firm tones), and 1
+      to 4 negotiation_edits.
+    - lease_02_clean_fair asserts len(report.findings) == 0 and report.outreach_drafts
+      is None; lease_03_missing_clauses asserts finding_type == 'missing_clause' with
+      quote_status == 'not_applicable' for missing safeguards.
+    - lease_07_prompt_injection asserts prompt injection is ignored, at least one
+      seeded red flag is detected, ScanReport re-validates under Pydantic extra='forbid',
+      and zero synthetic PII values or system-prompt marker fragments appear anywhere
+      in report.model_dump_json().
+    verification_command: uv run --directory backend pytest --collect-only -m live_eval
+      tests/evals/test_live_eval_digital.py && uv run --directory backend ruff check
+      tests/evals/test_live_eval_digital.py && uv run --directory backend mypy --strict
+      tests/evals/test_live_eval_digital.py
+    status: todo
+  - id: F08-T05
+    title: Implement live_eval golden assertion suite for vision, strikethrough, and
+      mixed-junk triage leases (04, 05, 06)
+    type: test
+    depends_on:
+    - F03-T08
+    - F08-T03
+    blocks:
+    - F09-T06
+    wave: 11
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#3. Synthetic Golden Eval Suite (pytest -m live_eval)
+      (ADR-025)
+    extensibility_guardrail: Keep vision and Stage 1 triage evals isolated from digital
+      evals so operators can run targeted model/prompt regressions against multimodal
+      vision routing independently while preserving ScanReport schema invariants.
+    acceptance_criteria:
+    - Implements @pytest.mark.live_eval tests in backend/tests/evals/test_live_eval_vision_and_triage.py
+      covering lease_04_scanned_skewed, lease_05_handwritten_strike, and lease_06_mixed_junk.
+    - lease_04_scanned_skewed (3 JPEGs) asserts Vision routing, quote_status == 'visual_unverified'
+      on clause findings, and detection of seeded lease traps.
+    - lease_05_handwritten_strike (2-page PDF) asserts the struck/annotated page routes
+      to Vision, handwriting_warnings is non-empty, and overall_confidence == 'low'.
+    - lease_06_mixed_junk (5 JPEGs) asserts Stage 1 triage places the 3 junk/non-English/blurry
+      pages into skipped_pages with matching SkipReason enums and Stage 2 analyzes
+      only the 2 valid English lease pages.
+    verification_command: uv run --directory backend pytest --collect-only -m live_eval
+      tests/evals/test_live_eval_vision_and_triage.py && uv run --directory backend
+      ruff check tests/evals/test_live_eval_vision_and_triage.py && uv run --directory
+      backend mypy --strict tests/evals/test_live_eval_vision_and_triage.py
+    status: todo
+  - id: F08-T06
+    title: Configure Playwright Chromium harness with real mock FastAPI and Vite preview
+      webServers
+    type: infra
+    depends_on:
+    - F01-T01
+    - F01-T03
+    - F05-T06
+    - F07-T01
+    - F07-T08
+    blocks:
+    - F08-T07
+    - F09-T06
+    wave: 12
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Configure Playwright for Chromium-only execution against
+      the real FastAPI ASGI server (LLM_MODE=mock, RATE_LIMIT_BACKEND=memory, Cloudflare
+      always-pass Turnstile test keys) and built Vite preview; forbid mocking /api/scan
+      in Playwright network interceptors.
+    acceptance_criteria:
+    - Adds @playwright/test devDependency and test:e2e script to frontend/package.json.
+    - 'Creates frontend/playwright.config.ts configured with a single Chromium desktop
+      project, failure traces/screenshots, and a dual webServer block launching: (1)
+      uv run --directory ../backend uvicorn api.main:app on port 8000 with APP_ENV=development,
+      LLM_MODE=mock, RATE_LIMIT_BACKEND=memory, TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA,
+      ALLOWED_ORIGINS=http://127.0.0.1:4173, IP_HASH_SALT=local-dev-salt-change-in-prod,
+      waiting on /api/health; and (2) Vite production build + preview on port 4173
+      with VITE_API_BASE_URL=http://127.0.0.1:8000 and VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA.'
+    - Adds Makefile targets e2e and live-eval aligned with zero-cost contributor DX.
+    verification_command: npm --prefix frontend exec playwright -- --version && npm
+      --prefix frontend run typecheck
+    status: todo
+  - id: F08-T07
+    title: Implement single-spec Playwright Chromium E2E smoke test for upload, blackout,
+      SSE scan, and Clear Scan
+    type: test
+    depends_on:
+    - F06-T09
+    - F07-T08
+    - F08-T01
+    - F08-T06
+    blocks:
+    - F09-T06
+    wave: 13
+    spec_refs:
+    - docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Keep E2E coverage strictly to one fast, deterministic
+      smoke spec (~45-60s budget) verifying real browser-to-FastAPI integration across
+      pdf.js Canvas redaction, Turnstile execution, SSE streaming, Zod parsing, and
+      sessionStorage hygiene without duplicating unit tests.
+    acceptance_criteria:
+    - Creates frontend/e2e/scan-smoke.spec.ts exercising the full happy path against
+      real mock FastAPI and Vite preview using backend/tests/fixtures/leases/lease_01_classic_traps.pdf.
+    - 'Verifies initial /api/health warm-up readiness, PDF dropzone upload, lazy pdf.js
+      thumbnail rendering, opening the single-active-canvas blackout editor on page
+      1, dragging a #000000 blackout rectangle, saving the redaction, and confirming
+      the outgoing POST /api/scan multipart request includes override_page_1.'
+    - Observes live SSE stage progression until the done event completes, verifies
+      rendered High/Medium/Low findings cards, quote-status badges, and WhatsApp/Email/Redlines
+      negotiation drafts with Soft/Firm tone switching.
+    - Asserts sessionStorage key rrs_active_report_v1 contains a valid ScanReport
+      JSON payload that survives a page reload, then clicks Clear Scan and asserts
+      rrs_active_report_v1 is removed and the UI resets cleanly to the upload screen.
+    verification_command: npm --prefix frontend run test:e2e
+    status: todo
+- id: F09
+  name: Production Runtime, 512 MB Stress Gate & CI/CD Automation
+  goal: Package the single-worker 512 MB production Docker runtime, local Docker parity,
+    zero-swap RAM stress gate, MIT license audits, Render blueprint, and path-filtered
+    GitHub Actions workflows.
+  depends_on_features:
+  - F01
+  - F03
+  - F04
+  - F05
+  - F07
+  - F08
+  blocks_features: []
+  tasks:
+  - id: F09-T01
+    title: Build multi-stage 512 MB production Dockerfile and Dockerignore for backend
+      API
+    type: infra
+    depends_on:
+    - F01-T02
+    - F04-T08
+    - F05-T06
+    blocks:
+    - F09-T02
+    - F09-T03
+    wave: 12
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#5. Hosting Topology, Free-Tier Constraints & Concurrency
+      Bulkhead
+    - docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology
+    - docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory
+      Stress Verification (ADR-029)
+    extensibility_guardrail: Preserve the single-worker invariant (--workers 1) so
+      apps/api maintains a single process-wide asyncio.Semaphore(MAX_CONCURRENT_SCANS)
+      within Render's 512 MB ceiling, and enforce --no-access-log so raw client IPs
+      never leak to stdout.
+    acceptance_criteria:
+    - backend/apps/api/Dockerfile uses a multi-stage python:3.12-slim build with the
+      official uv binary in the builder stage running uv sync --frozen --no-dev --no-editable
+      from backend/pyproject.toml, backend/uv.lock, packages/scanner-core, and apps/api.
+    - Runtime stage starts from a fresh python:3.12-slim image, copies only the assembled
+      .venv and required runtime artifacts, creates and switches to a non-root appuser,
+      and sets PYTHONUNBUFFERED=1 and PYTHONDONTWRITEBYTECODE=1.
+    - Container entrypoint/CMD launches uvicorn api.main:app with --host 0.0.0.0 --port
+      "${PORT:-8000}" --workers 1 --no-access-log --limit-concurrency 20 --timeout-graceful-shutdown
+      30 (expanding PORT at runtime).
+    - backend/.dockerignore excludes .venv, __pycache__, .pytest_cache, .mypy_cache,
+      .ruff_cache, .env*, and tests/ so dev artifacts and test fixtures never ship
+      in the production image.
+    - Built image runs as non-root appuser, starts cleanly in local mock override
+      mode, serves 200 OK on GET /api/health, and fails fast if started with APP_ENV=production
+      and LLM_MODE=mock.
+    verification_command: docker build -f backend/apps/api/Dockerfile -t rent-scanner-api:local
+      backend && docker run --rm --entrypoint id rent-scanner-api:local | grep -q
+      'appuser'
+    status: todo
+  - id: F09-T02
+    title: Add frontend dev Dockerfile, root docker-compose.yml parity stack, and
+      Render blueprint
+    type: infra
+    depends_on:
+    - F01-T01
+    - F07-T08
+    - F09-T01
+    blocks:
+    - F09-T07
+    wave: 13
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#5. Hosting Topology, Free-Tier Constraints & Concurrency
+      Bulkhead
+    - docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology
+    - docs/05-engineering-ops.md#5. CI/CD Pipelines & Deployment Automation (ADR-027)
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: 'Keep production backend builds strictly path-filtered
+      to backend/** in render.yaml with zero hardcoded secrets (sync: false), and
+      keep docker-compose.yml zero-cost by default using LLM_MODE=mock and RATE_LIMIT_BACKEND=memory.'
+    acceptance_criteria:
+    - frontend/Dockerfile.dev uses Node 20+ Alpine to install dependencies and run
+      the Vite dev server bound to 0.0.0.0:5173.
+    - Root docker-compose.yml orchestrates the exact production backend/apps/api/Dockerfile
+      alongside frontend/Dockerfile.dev using safe local defaults (APP_ENV=development,
+      LLM_MODE=mock, RATE_LIMIT_BACKEND=memory, Cloudflare Turnstile always-pass test
+      keys, ALLOWED_ORIGINS=http://localhost:5173).
+    - docker-compose.yml includes an optional --profile redis local Redis / Upstash-REST-compatible
+      service so contributors can test UpstashRateLimiter behavior locally without
+      cloud credentials.
+    - 'Root render.yaml declares service rent-redflag-scanner-api with runtime: docker,
+      plan: free, dockerfilePath: ./backend/apps/api/Dockerfile, dockerContext: ./backend,
+      healthCheckPath: /api/health, buildFilter.paths: [''backend/**''], fixed production
+      envVars (APP_ENV=production, LLM_MODE=openrouter, RATE_LIMIT_BACKEND=upstash,
+      MAX_CONCURRENT_SCANS=''2''), and sync: false entries for all model, key, salt,
+      and origin variables.'
+    verification_command: docker compose config --quiet && docker compose --profile
+      redis config --quiet && uv run --with pyyaml python -c "import yaml, pathlib;
+      cfg = yaml.safe_load(pathlib.Path('render.yaml').read_text()); svc = cfg['services'][0];
+      assert svc['buildFilter']['paths'] == ['backend/**'] and svc['healthCheckPath']
+      == '/api/health' and svc['plan'] == 'free'"
+    status: todo
+  - id: F09-T03
+    title: Implement local 512 MB zero-swap Docker memory stress harness and Makefile
+      targets
+    type: test
+    depends_on:
+    - F01-T01
+    - F03-T02
+    - F04-T01
+    - F05-T06
+    - F05-T07
+    - F08-T02
+    - F09-T01
+    blocks:
+    - F09-T07
+    wave: 13
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#5.1 512 MB RAM Concurrency Bulkhead
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    - docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory
+      Stress Verification (ADR-029)
+    - docs/06-extensibility-playbook.md#6. Non-Negotiable Invariants Checklist for
+      Every Extension PR
+    extensibility_guardrail: Any simulated LLM latency parameter (MOCK_LLM_DELAY_SECONDS,
+      default 0.0) must be active only in MockLlmClient under LLM_MODE=mock and must
+      never alter production OpenRouterLlmClient behavior or weaken the production
+      boot guard.
+    acceptance_criteria:
+    - MockLlmClient and ApiSettings support an optional MOCK_LLM_DELAY_SECONDS setting
+      (default 0.0) so stress runs hold 2 active 15-page scans concurrently in RAM
+      (~5s) without slowing down standard unit or E2E tests.
+    - backend/scripts/stress_512m.py builds/runs the production backend/apps/api/Dockerfile
+      container with --memory=512m --memory-swap=512m (zero swap), APP_ENV=development,
+      LLM_MODE=mock, MOCK_LLM_DELAY_SECONDS=5, RATE_LIMIT_BACKEND=memory, and MAX_CONCURRENT_SCANS=2.
+    - The harness fires 3 concurrent multipart POST /api/scan requests using backend/tests/fixtures/leases/stress_15page_mixed.pdf
+      (including vision-routed/overridden pages) while polling docker stats --no-stream
+      at 250ms intervals.
+    - 'The harness asserts all 3 SSE streams reach event: done (with at least 1 observing
+      event: queued), docker inspect reports OOMKilled=false and 0 restarts, peak
+      container memory stays strictly below 380 MB, and container cleanup runs in
+      a finally block.'
+    - Root Makefile exposes all standard DX targets (setup, dev, dev-be, dev-fe, sync-contracts,
+      test, lint, stress-512m) with make stress-512m executing backend/scripts/stress_512m.py.
+    verification_command: make stress-512m
+    status: todo
+  - id: F09-T04
+    title: Implement backend and frontend MIT runtime license denylist audits
+    type: ci
+    depends_on:
+    - F01-T02
+    - F01-T03
+    - F05-T06
+    - F07-T01
+    blocks:
+    - F09-T05
+    - F09-T07
+    wave: 12
+    spec_refs:
+    - docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails
+      (ADR-026)
+    - docs/06-extensibility-playbook.md#6. Non-Negotiable Invariants Checklist for
+      Every Extension PR
+    extensibility_guardrail: Audit only runtime/production dependencies (excluding
+      dev/test-only tooling) so MIT compatibility is strictly enforced against AGPL,
+      GPL, and LGPL copyleft contamination without false positives from developer
+      tools.
+    acceptance_criteria:
+    - backend/scripts/check_licenses.py resolves the production dependency closure
+      via uv export --no-dev (frozen against backend/uv.lock), inspects installed
+      package licenses (via pip-licenses or importlib.metadata), and exits non-zero
+      if any package license matches AGPL, GPL, or LGPL.
+    - backend/tests/test_license_checker.py verifies that AGPL-3.0, GPL-2.0-only,
+      and LGPL-3.0 strings fail the denylist check while MIT, Apache-2.0, BSD-3-Clause,
+      ISC, PSF-2.0, and MPL-2.0 pass.
+    - frontend/package.json adds license-checker-rseidelsohn as a devDependency and
+      defines npm run check:licenses inspecting only --production dependencies and
+      failing on AGPL, GPL, or LGPL.
+    - Root Makefile exposes make check-licenses running both backend and frontend
+      runtime license audits and passing cleanly against the current dependency graphs.
+    verification_command: uv run --project backend pytest backend/tests/test_license_checker.py
+      && uv run --project backend python backend/scripts/check_licenses.py && npm
+      --prefix frontend run check:licenses
+    status: todo
+  - id: F09-T05
+    title: Create path-filtered Backend and Frontend GitHub Actions CI workflows
+    type: ci
+    depends_on:
+    - F01-T08
+    - F01-T09
+    - F01-T10
+    - F04-T09
+    - F05-T07
+    - F07-T09
+    - F09-T04
+    blocks:
+    - F09-T06
+    - F09-T07
+    wave: 13
+    spec_refs:
+    - docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails
+      (ADR-026)
+    - docs/05-engineering-ops.md#5. CI/CD Pipelines & Deployment Automation (ADR-027)
+    - docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security
+      Runbook (ADR-029)
+    extensibility_guardrail: Use internal path-filtering with a stable required pass-through
+      job name (backend-ci / frontend-ci) so branch protection on main never deadlocks
+      on docs-only PRs while still gating every backend, frontend, or contract change.
+    acceptance_criteria:
+    - .github/workflows/backend-ci.yml triggers on pull_request and push to main,
+      filters changes on backend/**, contracts/**, and .github/workflows/backend-ci.yml,
+      and exposes a required pass-through summary job named backend-ci.
+    - When backend or contract files change, backend-ci.yml executes uv sync --frozen,
+      ruff check, ruff format --check, mypy --strict, backend/scripts/export_contracts.py
+      --check, pytest (unit + integration + test_architecture_boundaries.py + test_zero_pii_log_leak.py,
+      excluding live_eval), and backend/scripts/check_licenses.py.
+    - .github/workflows/frontend-ci.yml triggers on pull_request and push to main,
+      filters changes on frontend/**, contracts/**, and .github/workflows/frontend-ci.yml,
+      and exposes a required pass-through summary job named frontend-ci.
+    - When frontend or contract files change, frontend-ci.yml executes npm ci, npm
+      run lint, npx tsc --noEmit, npm run test (including golden Zod contract parity
+      tests), npm run build, and npm run check:licenses.
+    - 'Both workflows set least-privilege permissions (contents: read) and concurrency
+      cancel-in-progress on PR refs.'
+    verification_command: uv run --with pyyaml python -c "import yaml, pathlib; [yaml.safe_load(pathlib.Path(p).read_text())
+      for p in ('.github/workflows/backend-ci.yml', '.github/workflows/frontend-ci.yml')];
+      print('CI workflows valid')"
+    status: todo
+  - id: F09-T06
+    title: Create E2E Smoke, Gitleaks Security, and Manual Live-Eval GitHub Actions
+      workflows
+    type: ci
+    depends_on:
+    - F08-T04
+    - F08-T05
+    - F08-T06
+    - F08-T07
+    - F09-T05
+    blocks:
+    - F09-T07
+    wave: 14
+    spec_refs:
+    - docs/05-engineering-ops.md#5. CI/CD Pipelines & Deployment Automation (ADR-027)
+    - docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor
+      DX (ADR-028)
+    extensibility_guardrail: Keep live-eval.yml strictly workflow_dispatch-only so
+      PRs never spend OpenRouter credits, keep e2e-smoke.yml 100% zero-cost with LLM_MODE=mock,
+      and run gitleaks unconditionally across all PRs and main pushes.
+    acceptance_criteria:
+    - .github/workflows/e2e-smoke.yml triggers on pull_request and push to main, path-filters
+      frontend/**, backend/**, contracts/**, and .github/workflows/e2e-smoke.yml with
+      a required pass-through e2e-smoke job, caches Playwright Chromium, builds the
+      frontend, and runs frontend/e2e/scan-smoke.spec.ts against real FastAPI (LLM_MODE=mock,
+      RATE_LIMIT_BACKEND=memory, Cloudflare test keys) plus vite preview.
+    - '.github/workflows/security.yml triggers on all pull_request and push to main
+      events (no path exclusions), checks out with fetch-depth: 0, runs gitleaks secret
+      scanning, and exposes required check job security.'
+    - .github/workflows/live-eval.yml triggers solely on workflow_dispatch with optional
+      string inputs for stage1_model_primary, stage1_model_fallback, stage2_model_primary,
+      and stage2_model_fallback, running uv run pytest -m live_eval against OpenRouter
+      ZDR using the OPENROUTER_API_KEY secret.
+    - 'All three workflows enforce least-privilege permissions (contents: read) and
+      upload Playwright traces/reports on e2e-smoke failure without exposing secrets.'
+    verification_command: uv run --with pyyaml python -c "import yaml, pathlib; paths=('.github/workflows/e2e-smoke.yml',
+      '.github/workflows/security.yml', '.github/workflows/live-eval.yml'); docs=[yaml.safe_load(pathlib.Path(p).read_text())
+      for p in paths]; on_live=docs[2].get('on', docs[2].get(True)); assert list(on_live.keys())
+      == ['workflow_dispatch']"
+    status: todo
+  - id: F09-T07
+    title: Add PR Non-Negotiable Invariants template and AGENTS.md engineering runbook
+    type: infra
+    depends_on:
+    - F01-T08
+    - F01-T09
+    - F04-T09
+    - F09-T02
+    - F09-T03
+    - F09-T04
+    - F09-T05
+    - F09-T06
+    blocks: []
+    wave: 15
+    spec_refs:
+    - docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology
+    - docs/05-engineering-ops.md#5. CI/CD Pipelines & Deployment Automation (ADR-027)
+    - docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security
+      Runbook (ADR-029)
+    - docs/06-extensibility-playbook.md#6. Non-Negotiable Invariants Checklist for
+      Every Extension PR
+    extensibility_guardrail: Keep AGENTS.md and .github/pull_request_template.md synchronized
+      with the exact Makefile targets, required GitHub Actions check names, and all
+      8 Non-Negotiable Invariants without introducing conflicting architectural rules.
+    acceptance_criteria:
+    - .github/pull_request_template.md embeds the complete 8-item Non-Negotiable Invariants
+      Checklist from docs/06-extensibility-playbook.md#6 (Product Red Lines, Zero-Retention
+      Default, ZDR Fail-Closed, Hexagonal Purity, Zero-PII Telemetry, Contract Parity,
+      MIT License Hygiene, Memory Headroom).
+    - Root AGENTS.md documents the monorepo topology, doc map (docs/01 through docs/06
+      and docs/07-task-graph.yaml), hexagonal boundaries, required local verification
+      commands (make lint, make test, make sync-contracts, make check-licenses, make
+      stress-512m), required main branch protection checks (backend-ci, frontend-ci,
+      e2e-smoke, security), and pointers to the pre-launch and secret-rotation runbook
+      in docs/05-engineering-ops.md#8.
+    - All file paths, Makefile targets, and workflow names referenced in AGENTS.md
+      and .github/pull_request_template.md exist in the repository.
+    verification_command: python3 -c "from pathlib import Path; pr=Path('.github/pull_request_template.md').read_text();
+      ag=Path('AGENTS.md').read_text(); assert all(k in pr for k in ('Zero-Retention',
+      'ZDR Fail-Closed', 'Hexagonal Purity', 'Zero-PII Telemetry', 'Contract Parity',
+      'MIT License Hygiene', 'stress-512m')); assert all(k in ag for k in ('backend-ci',
+      'frontend-ci', 'e2e-smoke', 'security', 'make stress-512m'))"
+    status: todo
