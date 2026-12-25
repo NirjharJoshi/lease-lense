@@ -1,196 +1,196 @@
-project: "Rent Agreement Red-Flag Scanner"
+project: 'Rent Agreement Red-Flag Scanner'
 features:
   - id: F01
-    name: "Project Foundation & Core Interfaces"
-    goal: "Establish the MIT monorepo, uv workspace, Vite React/TS scaffold, canonical Pydantic/Zod contracts, hexagonal ports, and automated boundary guards."
+    name: 'Project Foundation & Core Interfaces'
+    goal: 'Establish the MIT monorepo, uv workspace, Vite React/TS scaffold, canonical Pydantic/Zod contracts, hexagonal ports, and automated boundary guards.'
     depends_on_features: []
     relevant_docs:
-      - "docs/02-data-anatomy-and-storage.md#2. Canonical Data Structures (V1.1 Diff Ready)"
-      - "docs/02-data-anatomy-and-storage.md#4. Day-1 Extensibility Seams (scanner-core Hexagonal Architecture)"
-      - "docs/03-hld-and-tech-stack.md#3. Library-First Tech Stack & Licensing"
-      - "docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology"
-      - "docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type: text/event-stream)"
-      - "docs/04-lld-and-contracts.md#3.1 Backend Pydantic v2 Models (scanner-core/schemas.py)"
-      - "docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract"
-      - "docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)"
-      - "docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod) (ADR-025)"
-      - "docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails (ADR-026)"
-      - "docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)"
+      - 'docs/02-data-anatomy-and-storage.md#2. Canonical Data Structures (V1.1 Diff Ready)'
+      - 'docs/02-data-anatomy-and-storage.md#4. Day-1 Extensibility Seams (scanner-core Hexagonal Architecture)'
+      - 'docs/03-hld-and-tech-stack.md#3. Library-First Tech Stack & Licensing'
+      - 'docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology'
+      - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type: text/event-stream)'
+      - 'docs/04-lld-and-contracts.md#3.1 Backend Pydantic v2 Models (scanner-core/schemas.py)'
+      - 'docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract'
+      - 'docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)'
+      - 'docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod) (ADR-025)'
+      - 'docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails (ADR-026)'
+      - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
     key_interfaces_produced:
-      - "Monorepo layout (frontend/, backend/packages/scanner-core/, backend/apps/api/, contracts/, Makefile, .env.example, LICENSE)"
-      - "Canonical Pydantic v2 models in scanner-core/schemas.py (ScanReport v1.0.0, Finding, NegotiationEdit, OutreachDrafts, PageSummary, SkippedPage, HandwritingWarning, Severity, FindingType, QuoteStatus, ClauseCategory, SkipReason, typed SSE event models)"
-      - "Hexagonal Protocol ports in scanner-core (ExtractedPage, DocumentExtractor, PiiSanitizer, RulebookRegistry, LlmKeyResolver, ReportStore + NoOpReportStore) and apps/api (RateLimiter, RateLimitResult)"
-      - "Contract sync pipeline (backend/scripts/export_contracts.py, contracts/scan-report.v1.schema.json, contracts/sse-events.v1.schema.json, contracts/golden/*.json)"
-      - "Frontend Zod mirror (frontend/src/schemas/scanReport.ts and SSE event schemas)"
-      - "Hexagonal AST import guard (backend/tests/test_architecture_boundaries.py)"
+      - 'Monorepo layout (frontend/, backend/packages/scanner-core/, backend/apps/api/, contracts/, Makefile, .env.example, LICENSE)'
+      - 'Canonical Pydantic v2 models in scanner-core/schemas.py (ScanReport v1.0.0, Finding, NegotiationEdit, OutreachDrafts, PageSummary, SkippedPage, HandwritingWarning, Severity, FindingType, QuoteStatus, ClauseCategory, SkipReason, typed SSE event models)'
+      - 'Hexagonal Protocol ports in scanner-core (ExtractedPage, DocumentExtractor, PiiSanitizer, RulebookRegistry, LlmKeyResolver, ReportStore + NoOpReportStore) and apps/api (RateLimiter, RateLimitResult)'
+      - 'Contract sync pipeline (backend/scripts/export_contracts.py, contracts/scan-report.v1.schema.json, contracts/sse-events.v1.schema.json, contracts/golden/*.json)'
+      - 'Frontend Zod mirror (frontend/src/schemas/scanReport.ts and SSE event schemas)'
+      - 'Hexagonal AST import guard (backend/tests/test_architecture_boundaries.py)'
 
   - id: F02
-    name: "Hybrid Document Extraction & Indian PII Sanitizer"
-    goal: "Implement in-memory per-page hybrid PDF/image extraction with BBox table de-duplication, strikethrough routing, and context-aware Indian PII scrubbing."
+    name: 'Hybrid Document Extraction & Indian PII Sanitizer'
+    goal: 'Implement in-memory per-page hybrid PDF/image extraction with BBox table de-duplication, strikethrough routing, and context-aware Indian PII scrubbing.'
     depends_on_features:
       - F01
     relevant_docs:
-      - "docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix"
-      - "docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path Pipeline (In-Memory Only)"
-      - "docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)"
-      - "docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)"
-      - "docs/04-lld-and-contracts.md#5.1 Per-Page Hybrid Routing Algorithm (HybridPdfImageExtractor)"
-      - "docs/04-lld-and-contracts.md#5.3 Context-Aware Indian PII Sanitizer (IndianRegexPiiSanitizer)"
-      - "docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)"
+      - 'docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix'
+      - 'docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path Pipeline (In-Memory Only)'
+      - 'docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)'
+      - 'docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)'
+      - 'docs/04-lld-and-contracts.md#5.1 Per-Page Hybrid Routing Algorithm (HybridPdfImageExtractor)'
+      - 'docs/04-lld-and-contracts.md#5.3 Context-Aware Indian PII Sanitizer (IndianRegexPiiSanitizer)'
+      - 'docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)'
     key_interfaces_produced:
-      - "IndianRegexPiiSanitizer implementing PiiSanitizer (Verhoeff Aadhaar, PAN, Indian mobile, email, PSP-scoped UPI, context-gated Bank A/C; pre-LLM scrub_text and post-LLM scrub_report)"
-      - "HybridPdfImageExtractor implementing DocumentExtractor (pdfplumber BBox table de-duplication to Markdown, page.annots + 35%-65% strikethrough vector heuristic, text-quality gate, pypdfium2 150 DPI <=1600px + <=512px triage thumb renderer, override_page_<n> bypass, per-page flush_cache/handle cleanup)"
-      - "In-memory magic-byte, encrypted-PDF, and 15-page validation helpers"
-      - "Unit tests for PII false-positive shielding, BBox table de-dup, and strikethrough routing"
+      - 'IndianRegexPiiSanitizer implementing PiiSanitizer (Verhoeff Aadhaar, PAN, Indian mobile, email, PSP-scoped UPI, context-gated Bank A/C; pre-LLM scrub_text and post-LLM scrub_report)'
+      - 'HybridPdfImageExtractor implementing DocumentExtractor (pdfplumber BBox table de-duplication to Markdown, page.annots + 35%-65% strikethrough vector heuristic, text-quality gate, pypdfium2 150 DPI <=1600px + <=512px triage thumb renderer, override_page_<n> bypass, per-page flush_cache/handle cleanup)'
+      - 'In-memory magic-byte, encrypted-PDF, and 15-page validation helpers'
+      - 'Unit tests for PII false-positive shielding, BBox table de-dup, and strikethrough routing'
 
   - id: F03
-    name: "Indian 11-Month Rulebook, Two-Stage ZDR LLM Pipeline & Quote Verifier"
-    goal: "Build the typed 12-category rulebook, strict-ZDR OpenRouter two-stage analysis pipeline with mock mode, prompt-injection isolation, and rapidfuzz quote verification."
+    name: 'Indian 11-Month Rulebook, Two-Stage ZDR LLM Pipeline & Quote Verifier'
+    goal: 'Build the typed 12-category rulebook, strict-ZDR OpenRouter two-stage analysis pipeline with mock mode, prompt-injection isolation, and rapidfuzz quote verification.'
     depends_on_features:
       - F01
       - F02
     relevant_docs:
-      - "docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix"
-      - "docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path Pipeline (In-Memory Only)"
-      - "docs/03-hld-and-tech-stack.md#4. LLM Provider, Model Routing & ZDR Governance"
-      - "docs/04-lld-and-contracts.md#3.3 in_residential_11m_v1 Rulebook Specification"
-      - "docs/04-lld-and-contracts.md#5.2 rapidfuzz Quote Verification Algorithm"
-      - "docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security Guardrails"
-      - "docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)"
-      - "docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)"
+      - 'docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix'
+      - 'docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path Pipeline (In-Memory Only)'
+      - 'docs/03-hld-and-tech-stack.md#4. LLM Provider, Model Routing & ZDR Governance'
+      - 'docs/04-lld-and-contracts.md#3.3 in_residential_11m_v1 Rulebook Specification'
+      - 'docs/04-lld-and-contracts.md#5.2 rapidfuzz Quote Verification Algorithm'
+      - 'docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security Guardrails'
+      - 'docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)'
+      - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
     key_interfaces_produced:
-      - "Typed in_residential_11m_v1 rulebook module and InMemoryRulebookRegistry implementing RulebookRegistry"
-      - "EnvOwnerKeyResolver implementing LlmKeyResolver plus strict-ZDR OpenRouter client (zdr: true, data_collection: deny) and MockLlmClient (LLM_MODE=mock)"
-      - "Stage 1 batched page triage (Stage1TriageResult, <=600-char snippets / <=512px thumbs, skipped_pages filter, zero-valid-page abort)"
-      - "Stage 2 single-call multimodal whole-doc analyzer (<untrusted_lease_document> isolation, dual-tone soft/firm outreach drafts + 3-4 redlines, max 1 fallback retry boundary)"
-      - "Normalized rapidfuzz quote verifier (partial_ratio >= 88, cross-page digital fallback, visual_unverified) and deterministic post-processor (annotation/strikethrough warning merge, overall_confidence cap, severity sort & 12-finding cap, final PII scrub)"
-      - "Transport-agnostic ScanPipeline orchestrator emitting typed stage progress callbacks"
+      - 'Typed in_residential_11m_v1 rulebook module and InMemoryRulebookRegistry implementing RulebookRegistry'
+      - 'EnvOwnerKeyResolver implementing LlmKeyResolver plus strict-ZDR OpenRouter client (zdr: true, data_collection: deny) and MockLlmClient (LLM_MODE=mock)'
+      - 'Stage 1 batched page triage (Stage1TriageResult, <=600-char snippets / <=512px thumbs, skipped_pages filter, zero-valid-page abort)'
+      - 'Stage 2 single-call multimodal whole-doc analyzer (<untrusted_lease_document> isolation, dual-tone soft/firm outreach drafts + 3-4 redlines, max 1 fallback retry boundary)'
+      - 'Normalized rapidfuzz quote verifier (partial_ratio >= 88, cross-page digital fallback, visual_unverified) and deterministic post-processor (annotation/strikethrough warning merge, overall_confidence cap, severity sort & 12-finding cap, final PII scrub)'
+      - 'Transport-agnostic ScanPipeline orchestrator emitting typed stage progress callbacks'
 
   - id: F04
-    name: "Edge Trust Boundary, Rate Limiting & Zero-PII Observability"
-    goal: "Protect the public FastAPI backend with production boot guards, strict CORS, 15 MB streaming body limits, Turnstile verification, Upstash/fallback rate limiting, and allowlist JSON logging."
+    name: 'Edge Trust Boundary, Rate Limiting & Zero-PII Observability'
+    goal: 'Protect the public FastAPI backend with production boot guards, strict CORS, 15 MB streaming body limits, Turnstile verification, Upstash/fallback rate limiting, and allowlist JSON logging.'
     depends_on_features:
       - F01
     relevant_docs:
-      - "docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict Zero-Retention)"
-      - "docs/03-hld-and-tech-stack.md#6. Edge Trust Boundary & Dependency Failure Matrix"
-      - "docs/03-hld-and-tech-stack.md#8. Zero-PII Observability & Cost Controls"
-      - "docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy"
-      - "docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)"
-      - "docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)"
-      - "docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)"
-      - "docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security Runbook (ADR-029)"
+      - 'docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict Zero-Retention)'
+      - 'docs/03-hld-and-tech-stack.md#6. Edge Trust Boundary & Dependency Failure Matrix'
+      - 'docs/03-hld-and-tech-stack.md#8. Zero-PII Observability & Cost Controls'
+      - 'docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy'
+      - 'docs/04-lld-and-contracts.md#4. Core Ports & Internal Interfaces (scanner-core)'
+      - 'docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)'
+      - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
+      - 'docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security Runbook (ADR-029)'
     key_interfaces_produced:
-      - "FastAPI app bootstrap, Pydantic settings, and fail-fast production boot guard (rejects mock mode or test Turnstile keys in production)"
-      - "Strict allowlist JSON stdout logger and sanitized FastAPI/Pydantic ValidationError exception handlers (stripping input_value and raw tracebacks)"
-      - "Streaming ASGI 15 MB body-size guard middleware (413 PAYLOAD_TOO_LARGE) and strict-origin CORS setup"
-      - "Async Cloudflare Turnstile siteverify verifier (403 TURNSTILE_FAILED)"
-      - "UpstashRateLimiter (SHA256(IP+salt) + 24h TTL) with automatic failover to stricter InMemoryEmergencyRateLimiter and local memory adapter"
-      - "Automated zero-PII log-leak proof test (backend/tests/test_zero_pii_log_leak.py)"
+      - 'FastAPI app bootstrap, Pydantic settings, and fail-fast production boot guard (rejects mock mode or test Turnstile keys in production)'
+      - 'Strict allowlist JSON stdout logger and sanitized FastAPI/Pydantic ValidationError exception handlers (stripping input_value and raw tracebacks)'
+      - 'Streaming ASGI 15 MB body-size guard middleware (413 PAYLOAD_TOO_LARGE) and strict-origin CORS setup'
+      - 'Async Cloudflare Turnstile siteverify verifier (403 TURNSTILE_FAILED)'
+      - 'UpstashRateLimiter (SHA256(IP+salt) + 24h TTL) with automatic failover to stricter InMemoryEmergencyRateLimiter and local memory adapter'
+      - 'Automated zero-PII log-leak proof test (backend/tests/test_zero_pii_log_leak.py)'
 
   - id: F05
-    name: "Stateless SSE Scan API & 512 MB Concurrency Bulkhead"
-    goal: "Expose GET /api/health and streaming POST /api/scan with strict upload-mode validation, bounded semaphore queuing, offloaded sync work, disconnect cancellation, and guaranteed RAM cleanup."
+    name: 'Stateless SSE Scan API & 512 MB Concurrency Bulkhead'
+    goal: 'Expose GET /api/health and streaming POST /api/scan with strict upload-mode validation, bounded semaphore queuing, offloaded sync work, disconnect cancellation, and guaranteed RAM cleanup.'
     depends_on_features:
       - F03
       - F04
     relevant_docs:
-      - "docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)"
-      - "docs/03-hld-and-tech-stack.md#5.1 512 MB RAM Concurrency Bulkhead"
-      - "docs/04-lld-and-contracts.md#2.1 GET /api/health"
-      - "docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)"
-      - "docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy"
-      - "docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type: text/event-stream)"
-      - "docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)"
-      - "docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory Stress Verification (ADR-029)"
+      - 'docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)'
+      - 'docs/03-hld-and-tech-stack.md#5.1 512 MB RAM Concurrency Bulkhead'
+      - 'docs/04-lld-and-contracts.md#2.1 GET /api/health'
+      - 'docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)'
+      - 'docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy'
+      - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type: text/event-stream)'
+      - 'docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)'
+      - 'docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory Stress Verification (ADR-029)'
     key_interfaces_produced:
-      - "GET /api/health endpoint (unauthenticated, excluded from rate limiting, reporting schema/rulebook versions and active concurrency)"
-      - "POST /api/scan multipart handler enforcing strict pdf-vs-images mode split and pre-stream HTTP errors (400/403/413/415/422/429)"
-      - "asyncio.Semaphore(MAX_CONCURRENT_SCANS=2) bulkhead with 15-20s bounded queue (queued event and QUEUE_TIMEOUT error)"
-      - "sse-starlette EventSourceResponse streamer (15s : keepalive, X-Accel-Buffering: no, asyncio.to_thread offloading, disconnect cancellation without quota refund, finally RAM wipe + gc.collect())"
-      - "FastAPI ASGI integration test suite (httpx.AsyncClient)"
+      - 'GET /api/health endpoint (unauthenticated, excluded from rate limiting, reporting schema/rulebook versions and active concurrency)'
+      - 'POST /api/scan multipart handler enforcing strict pdf-vs-images mode split and pre-stream HTTP errors (400/403/413/415/422/429)'
+      - 'asyncio.Semaphore(MAX_CONCURRENT_SCANS=2) bulkhead with 15-20s bounded queue (queued event and QUEUE_TIMEOUT error)'
+      - 'sse-starlette EventSourceResponse streamer (15s : keepalive, X-Accel-Buffering: no, asyncio.to_thread offloading, disconnect cancellation without quota refund, finally RAM wipe + gc.collect())'
+      - 'FastAPI ASGI integration test suite (httpx.AsyncClient)'
 
   - id: F06
-    name: "Frontend App Shell, Upload Flow & Client-Side Canvas Redaction"
-    goal: "Deliver the mobile-responsive SPA shell, cold-start health pre-warm, strict PDF/photo upload flow, lazy pdf.js thumbnails, and single-active-canvas solid blackout redaction."
+    name: 'Frontend App Shell, Upload Flow & Client-Side Canvas Redaction'
+    goal: 'Deliver the mobile-responsive SPA shell, cold-start health pre-warm, strict PDF/photo upload flow, lazy pdf.js thumbnails, and single-active-canvas solid blackout redaction.'
     depends_on_features:
       - F01
     relevant_docs:
-      - "docs/01-prd-and-horizon.md#2. Target Personas & Primary Surface"
-      - "docs/01-prd-and-horizon.md#3. Core User Flows"
-      - "docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy Redaction (Browser)"
-      - "docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)"
-      - "docs/03-hld-and-tech-stack.md#3.1 Frontend (SPA — Cloudflare Pages)"
-      - "docs/04-lld-and-contracts.md#2.1 GET /api/health"
-      - "docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)"
-      - "docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol (ADR-024)"
-      - "docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)"
+      - 'docs/01-prd-and-horizon.md#2. Target Personas & Primary Surface'
+      - 'docs/01-prd-and-horizon.md#3. Core User Flows'
+      - 'docs/02-data-anatomy-and-storage.md#1.1 Client-Side Preprocessing & Privacy Redaction (Browser)'
+      - 'docs/03-hld-and-tech-stack.md#2. End-to-End Request Lifecycle (Stateless SSE)'
+      - 'docs/03-hld-and-tech-stack.md#3.1 Frontend (SPA — Cloudflare Pages)'
+      - 'docs/04-lld-and-contracts.md#2.1 GET /api/health'
+      - 'docs/04-lld-and-contracts.md#2.2 POST /api/scan — Request Contract (multipart/form-data)'
+      - 'docs/04-lld-and-contracts.md#7.1 pdf.js + Canvas Blackout Redaction Memory Protocol (ADR-024)'
+      - 'docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)'
     key_interfaces_produced:
-      - "Responsive React + react-router-dom + Tailwind/shadcn/ui shell with silent GET /api/health warm-up and non-intrusive legal disclaimer"
-      - "Strict-mode react-dropzone uploader (1 PDF <=15 pages OR 1-15 JPG/PNG photos, 15 MB cap)"
-      - "Native Canvas photo normalizer (EXIF auto-rotate, max edge 1600-1800px, JPEG 0.85)"
-      - "pdfjs-dist lazy thumbnail strip (IntersectionObserver, <=240px Blob URLs, immediate canvas release)"
-      - "Single-active-canvas <=1600px #000000 blackout editor modal (normalized [x,y,w,h] boxes, Undo/Reset, override_page_<n> or photo Blob export, ObjectURL & pdfDoc cleanup)"
-      - "PreparedUploadPayload state contract passed to scan submission + Vitest/RTL unit tests"
+      - 'Responsive React + react-router-dom + Tailwind/shadcn/ui shell with silent GET /api/health warm-up and non-intrusive legal disclaimer'
+      - 'Strict-mode react-dropzone uploader (1 PDF <=15 pages OR 1-15 JPG/PNG photos, 15 MB cap)'
+      - 'Native Canvas photo normalizer (EXIF auto-rotate, max edge 1600-1800px, JPEG 0.85)'
+      - 'pdfjs-dist lazy thumbnail strip (IntersectionObserver, <=240px Blob URLs, immediate canvas release)'
+      - 'Single-active-canvas <=1600px #000000 blackout editor modal (normalized [x,y,w,h] boxes, Undo/Reset, override_page_<n> or photo Blob export, ObjectURL & pdfDoc cleanup)'
+      - 'PreparedUploadPayload state contract passed to scan submission + Vitest/RTL unit tests'
 
   - id: F07
-    name: "Frontend Turnstile, SSE Client & Scan Results Workspace"
-    goal: "Connect uploads to POST /api/scan with on-demand Turnstile tokens, live SSE stage progress, cancel/reset hygiene, sessionStorage persistence, and channel-ready negotiation drafts."
+    name: 'Frontend Turnstile, SSE Client & Scan Results Workspace'
+    goal: 'Connect uploads to POST /api/scan with on-demand Turnstile tokens, live SSE stage progress, cancel/reset hygiene, sessionStorage persistence, and channel-ready negotiation drafts.'
     depends_on_features:
       - F01
       - F06
     relevant_docs:
-      - "docs/01-prd-and-horizon.md#3. Core User Flows"
-      - "docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix"
-      - "docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict Zero-Retention)"
-      - "docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy"
-      - "docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type: text/event-stream)"
-      - "docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract"
-      - "docs/04-lld-and-contracts.md#7.2 @marsidev/react-turnstile Lifecycle Contract"
-      - "docs/04-lld-and-contracts.md#7.3 fetch() + eventsource-parser SSE Client Contract"
-      - "docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)"
-      - "docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod) (ADR-025)"
+      - 'docs/01-prd-and-horizon.md#3. Core User Flows'
+      - 'docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix'
+      - 'docs/02-data-anatomy-and-storage.md#3. Storage & Ephemeral State Strategy (Strict Zero-Retention)'
+      - 'docs/04-lld-and-contracts.md#2.3 Pre-Stream Synchronous HTTP Error Taxonomy'
+      - 'docs/04-lld-and-contracts.md#2.4 In-Stream SSE Contract (200 OK, Content-Type: text/event-stream)'
+      - 'docs/04-lld-and-contracts.md#3.2 Frontend Zod Mirror & sessionStorage Contract'
+      - 'docs/04-lld-and-contracts.md#7.2 @marsidev/react-turnstile Lifecycle Contract'
+      - 'docs/04-lld-and-contracts.md#7.3 fetch() + eventsource-parser SSE Client Contract'
+      - 'docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)'
+      - 'docs/05-engineering-ops.md#2. Backend-Owned Contract Sync (Pydantic v2 -> Zod) (ADR-025)'
     key_interfaces_produced:
       - "Turnstile wrapper (@marsidev/react-turnstile execution='execute', 15s timeout, mandatory finally reset())"
-      - "fetch() + eventsource-parser SSE client with pre-stream HTTP error handling, AbortController Cancel Scan, live progress stepper, and Zod validation on done"
-      - "sessionStorage manager (rrs_active_report_v1), Clear Scan cleanup action, and Download Report JSON export"
-      - "Scan Results Workspace UI (legal disclaimer, skipped_pages & handwriting_warnings banners, High/Medium/Low findings cards with quote-status badges and 0-finding state, WhatsApp/Email/Redline negotiation panel with Soft/Firm tone toggle and copy-to-clipboard)"
-      - "Vitest + RTL suite including contracts/golden/*.json Zod parity tests"
+      - 'fetch() + eventsource-parser SSE client with pre-stream HTTP error handling, AbortController Cancel Scan, live progress stepper, and Zod validation on done'
+      - 'sessionStorage manager (rrs_active_report_v1), Clear Scan cleanup action, and Download Report JSON export'
+      - 'Scan Results Workspace UI (legal disclaimer, skipped_pages & handwriting_warnings banners, High/Medium/Low findings cards with quote-status badges and 0-finding state, WhatsApp/Email/Redline negotiation panel with Soft/Firm tone toggle and copy-to-clipboard)'
+      - 'Vitest + RTL suite including contracts/golden/*.json Zod parity tests'
 
   - id: F08
-    name: "Synthetic Fixtures, Playwright E2E Smoke & Golden Eval Suite"
-    goal: "Create MIT-safe synthetic lease fixtures, a single-spec Playwright Chromium smoke test against real mock FastAPI + Vite preview, and the on-demand live ZDR eval suite."
+    name: 'Synthetic Fixtures, Playwright E2E Smoke & Golden Eval Suite'
+    goal: 'Create MIT-safe synthetic lease fixtures, a single-spec Playwright Chromium smoke test against real mock FastAPI + Vite preview, and the on-demand live ZDR eval suite.'
     depends_on_features:
       - F05
       - F07
     relevant_docs:
-      - "docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)"
-      - "docs/05-engineering-ops.md#3. Synthetic Golden Eval Suite (pytest -m live_eval) (ADR-025)"
-      - "docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)"
+      - 'docs/05-engineering-ops.md#1. Testing Pyramid & QA Verification Strategy (ADR-025)'
+      - 'docs/05-engineering-ops.md#3. Synthetic Golden Eval Suite (pytest -m live_eval) (ADR-025)'
+      - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
     key_interfaces_produced:
-      - "7 MIT-safe synthetic lease fixtures (lease_01_classic_traps through lease_07_prompt_injection) plus synthetic 15-page mixed stress PDF generator under backend/tests/fixtures/"
-      - "On-demand pytest -m live_eval golden assertion suite validating Stage 1 triage, Stage 2 extraction, 0-finding calibration, prompt-injection defense, and PII non-leakage"
-      - "Playwright Chromium single-spec E2E smoke test (synthetic PDF upload -> #000000 blackout -> SSE stream to done -> findings & sessionStorage -> Clear Scan)"
+      - '7 MIT-safe synthetic lease fixtures (lease_01_classic_traps through lease_07_prompt_injection) plus synthetic 15-page mixed stress PDF generator under backend/tests/fixtures/'
+      - 'On-demand pytest -m live_eval golden assertion suite validating Stage 1 triage, Stage 2 extraction, 0-finding calibration, prompt-injection defense, and PII non-leakage'
+      - 'Playwright Chromium single-spec E2E smoke test (synthetic PDF upload -> #000000 blackout -> SSE stream to done -> findings & sessionStorage -> Clear Scan)'
 
   - id: F09
-    name: "Production Runtime, 512 MB Stress Gate & CI/CD Automation"
-    goal: "Package the single-worker 512 MB production Docker runtime, local Docker parity, zero-swap RAM stress gate, MIT license audits, Render blueprint, and path-filtered GitHub Actions workflows."
+    name: 'Production Runtime, 512 MB Stress Gate & CI/CD Automation'
+    goal: 'Package the single-worker 512 MB production Docker runtime, local Docker parity, zero-swap RAM stress gate, MIT license audits, Render blueprint, and path-filtered GitHub Actions workflows.'
     depends_on_features:
       - F05
       - F07
       - F08
     relevant_docs:
-      - "docs/03-hld-and-tech-stack.md#5. Hosting Topology, Free-Tier Constraints & Concurrency Bulkhead"
-      - "docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology"
-      - "docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails (ADR-026)"
-      - "docs/05-engineering-ops.md#5. CI/CD Pipelines & Deployment Automation (ADR-027)"
-      - "docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)"
-      - "docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory Stress Verification (ADR-029)"
-      - "docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security Runbook (ADR-029)"
-      - "docs/06-extensibility-playbook.md#6. Non-Negotiable Invariants Checklist for Every Extension PR"
+      - 'docs/03-hld-and-tech-stack.md#5. Hosting Topology, Free-Tier Constraints & Concurrency Bulkhead'
+      - 'docs/03-hld-and-tech-stack.md#7. Monorepo, uv Workspace & Local Docker Topology'
+      - 'docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails (ADR-026)'
+      - 'docs/05-engineering-ops.md#5. CI/CD Pipelines & Deployment Automation (ADR-027)'
+      - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
+      - 'docs/05-engineering-ops.md#7. Production Runtime, Render 512 MB Tuning & Memory Stress Verification (ADR-029)'
+      - 'docs/05-engineering-ops.md#8. Zero-PII Observability, Log-Leak Proof & Security Runbook (ADR-029)'
+      - 'docs/06-extensibility-playbook.md#6. Non-Negotiable Invariants Checklist for Every Extension PR'
     key_interfaces_produced:
-      - "Multi-stage production backend/apps/api/Dockerfile (python:3.12-slim + uv, non-root appuser, uvicorn --workers 1 --no-access-log --limit-concurrency 20 --timeout-graceful-shutdown 30)"
+      - 'Multi-stage production backend/apps/api/Dockerfile (python:3.12-slim + uv, non-root appuser, uvicorn --workers 1 --no-access-log --limit-concurrency 20 --timeout-graceful-shutdown 30)'
       - "Local parity frontend/Dockerfile.dev, root docker-compose.yml (with optional --profile redis), and render.yaml (buildFilter.paths: ['backend/**'])"
-      - "Local 512 MB zero-swap Docker memory stress harness (make stress-512m verifying 0 OOM kills and peak RSS < 380 MB across 3 concurrent 15-page scans)"
-      - "Runtime MIT license denylist checks (pip-licenses / license-checker-rseidelsohn)"
-      - "Path-filtered GitHub Actions workflows (.github/workflows/backend-ci.yml, frontend-ci.yml, e2e-smoke.yml, security.yml, live-eval.yml)"
+      - 'Local 512 MB zero-swap Docker memory stress harness (make stress-512m verifying 0 OOM kills and peak RSS < 380 MB across 3 concurrent 15-page scans)'
+      - 'Runtime MIT license denylist checks (pip-licenses / license-checker-rseidelsohn)'
+      - 'Path-filtered GitHub Actions workflows (.github/workflows/backend-ci.yml, frontend-ci.yml, e2e-smoke.yml, security.yml, live-eval.yml)'

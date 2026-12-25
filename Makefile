@@ -1,4 +1,4 @@
-.PHONY: setup dev dev-be dev-fe sync-contracts test lint stress-512m
+.PHONY: setup dev dev-be dev-fe sync-contracts test lint format format-check stress-512m
 
 setup:
 	test -f .env || cp .env.example .env
@@ -22,9 +22,16 @@ test:
 	uv run --directory backend pytest
 	npm --prefix frontend test -- --run
 
-lint:
-	uv run --directory backend ruff check .
+format:
+	uv run --directory backend ruff format .
+	frontend/node_modules/.bin/prettier --write .
+
+format-check:
 	uv run --directory backend ruff format --check .
+	frontend/node_modules/.bin/prettier --check .
+
+lint: format-check
+	uv run --directory backend ruff check .
 	uv run --directory backend mypy --strict packages/scanner-core/src apps/api/src
 	npm --prefix frontend run lint
 	npm --prefix frontend run typecheck

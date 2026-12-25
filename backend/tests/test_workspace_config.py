@@ -15,9 +15,7 @@ def read_project(path: str) -> dict[str, Any]:
 
 def dependency_names(dependencies: list[str]) -> set[str]:
     return {
-        re.split(r"[<>=!~ ;\[]", dependency, maxsplit=1)[0]
-        .lower()
-        .replace("_", "-")
+        re.split(r"[<>=!~ ;\[]", dependency, maxsplit=1)[0].lower().replace("_", "-")
         for dependency in dependencies
     }
 
