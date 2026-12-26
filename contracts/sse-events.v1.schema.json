@@ -1,0 +1,761 @@
+{
+  "$defs": {
+    "ClauseCategory": {
+      "enum": [
+        "lock_in_trap",
+        "deposit_refund_terms",
+        "painting_repair_deductions",
+        "notice_period_asymmetry",
+        "rent_escalation",
+        "landlord_entry_privacy",
+        "society_maintenance_passthrough",
+        "major_structural_repairs",
+        "subletting_guest_restrictions",
+        "unilateral_eviction_forfeiture",
+        "fixture_inventory_gap",
+        "other_unfair_clause"
+      ],
+      "title": "ClauseCategory",
+      "type": "string"
+    },
+    "EmailDraft": {
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "maxLength": 2500,
+          "minLength": 30,
+          "title": "Body",
+          "type": "string"
+        },
+        "subject": {
+          "maxLength": 140,
+          "minLength": 5,
+          "title": "Subject",
+          "type": "string"
+        }
+      },
+      "required": [
+        "subject",
+        "body"
+      ],
+      "title": "EmailDraft",
+      "type": "object"
+    },
+    "EmailTonePair": {
+      "additionalProperties": false,
+      "properties": {
+        "firm": {
+          "$ref": "#/$defs/EmailDraft"
+        },
+        "soft": {
+          "$ref": "#/$defs/EmailDraft"
+        }
+      },
+      "required": [
+        "soft",
+        "firm"
+      ],
+      "title": "EmailTonePair",
+      "type": "object"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "properties": {
+        "clause_category": {
+          "$ref": "#/$defs/ClauseCategory"
+        },
+        "finding_id": {
+          "pattern": "^F\\d{2}$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "finding_type": {
+          "$ref": "#/$defs/FindingType"
+        },
+        "match_score": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Match Score"
+        },
+        "plain_english_impact": {
+          "maxLength": 450,
+          "minLength": 15,
+          "title": "Plain English Impact",
+          "type": "string"
+        },
+        "quote_status": {
+          "$ref": "#/$defs/QuoteStatus"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "$ref": "#/$defs/SourceReference"
+        },
+        "title": {
+          "maxLength": 110,
+          "minLength": 5,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "finding_type",
+        "clause_category",
+        "severity",
+        "title",
+        "plain_english_impact",
+        "source_ref",
+        "quote_status"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "FindingType": {
+      "enum": [
+        "red_flag",
+        "missing_clause"
+      ],
+      "title": "FindingType",
+      "type": "string"
+    },
+    "HandwritingWarning": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "page_number": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "warning_type": {
+          "enum": [
+            "handwritten_margin_note",
+            "strikethrough_edit",
+            "pdf_annotation"
+          ],
+          "title": "Warning Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "page_number",
+        "warning_type",
+        "note"
+      ],
+      "title": "HandwritingWarning",
+      "type": "object"
+    },
+    "NegotiationEdit": {
+      "additionalProperties": false,
+      "properties": {
+        "clause_category": {
+          "$ref": "#/$defs/ClauseCategory"
+        },
+        "finding_id": {
+          "pattern": "^F\\d{2}$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "original_clause": {
+          "maxLength": 600,
+          "minLength": 3,
+          "title": "Original Clause",
+          "type": "string"
+        },
+        "priority_rank": {
+          "maximum": 4,
+          "minimum": 1,
+          "title": "Priority Rank",
+          "type": "integer"
+        },
+        "short_rationale": {
+          "maxLength": 240,
+          "minLength": 10,
+          "title": "Short Rationale",
+          "type": "string"
+        },
+        "suggested_clause": {
+          "maxLength": 700,
+          "minLength": 15,
+          "title": "Suggested Clause",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "priority_rank",
+        "clause_category",
+        "original_clause",
+        "suggested_clause",
+        "short_rationale"
+      ],
+      "title": "NegotiationEdit",
+      "type": "object"
+    },
+    "OutreachDrafts": {
+      "additionalProperties": false,
+      "properties": {
+        "email": {
+          "$ref": "#/$defs/EmailTonePair"
+        },
+        "whatsapp": {
+          "$ref": "#/$defs/ToneDraftPair"
+        }
+      },
+      "required": [
+        "whatsapp",
+        "email"
+      ],
+      "title": "OutreachDrafts",
+      "type": "object"
+    },
+    "PageSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "analyzed_lease_pages": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Analyzed Lease Pages",
+          "type": "integer"
+        },
+        "client_redacted_pages": {
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Client Redacted Pages",
+          "type": "integer"
+        },
+        "digital_text_pages": {
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Digital Text Pages",
+          "type": "integer"
+        },
+        "skipped_pages_count": {
+          "maximum": 14,
+          "minimum": 0,
+          "title": "Skipped Pages Count",
+          "type": "integer"
+        },
+        "total_uploaded": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Total Uploaded",
+          "type": "integer"
+        },
+        "vision_image_pages": {
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Vision Image Pages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total_uploaded",
+        "analyzed_lease_pages",
+        "digital_text_pages",
+        "vision_image_pages",
+        "client_redacted_pages",
+        "skipped_pages_count"
+      ],
+      "title": "PageSummary",
+      "type": "object"
+    },
+    "QuoteStatus": {
+      "enum": [
+        "verified",
+        "unverified",
+        "visual_unverified",
+        "not_applicable"
+      ],
+      "title": "QuoteStatus",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "High",
+        "Medium",
+        "Low"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "SkipReason": {
+      "enum": [
+        "non_english",
+        "irrelevant_junk",
+        "unreadable_blurry"
+      ],
+      "title": "SkipReason",
+      "type": "string"
+    },
+    "SkippedPage": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "maxLength": 160,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "page_number": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "reason": {
+          "$ref": "#/$defs/SkipReason"
+        }
+      },
+      "required": [
+        "page_number",
+        "reason",
+        "note"
+      ],
+      "title": "SkippedPage",
+      "type": "object"
+    },
+    "SourceReference": {
+      "additionalProperties": false,
+      "properties": {
+        "clause_label": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clause Label"
+        },
+        "page_number": {
+          "anyOf": [
+            {
+              "maximum": 15,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Number"
+        },
+        "verbatim_quote": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verbatim Quote"
+        }
+      },
+      "title": "SourceReference",
+      "type": "object"
+    },
+    "SseAnalyzingClausesEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "stage": {
+          "const": "analyzing_clauses",
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "message"
+      ],
+      "title": "SseAnalyzingClausesEvent",
+      "type": "object"
+    },
+    "SseDoneEvent": {
+      "additionalProperties": false,
+      "description": "The terminal done payload is the canonical ScanReport JSON body.",
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "maxItems": 12,
+          "title": "Findings",
+          "type": "array"
+        },
+        "handwriting_warnings": {
+          "items": {
+            "$ref": "#/$defs/HandwritingWarning"
+          },
+          "title": "Handwriting Warnings",
+          "type": "array"
+        },
+        "legal_disclaimer": {
+          "default": "Informational review only, not legal advice. Verify flagged clauses against your original signed agreement and consult a qualified advocate for binding legal guidance.",
+          "title": "Legal Disclaimer",
+          "type": "string"
+        },
+        "negotiation_edits": {
+          "items": {
+            "$ref": "#/$defs/NegotiationEdit"
+          },
+          "maxItems": 4,
+          "title": "Negotiation Edits",
+          "type": "array"
+        },
+        "outreach_drafts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OutreachDrafts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "overall_confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Overall Confidence",
+          "type": "string"
+        },
+        "page_summary": {
+          "$ref": "#/$defs/PageSummary"
+        },
+        "pii_redactions_applied": {
+          "minimum": 0,
+          "title": "Pii Redactions Applied",
+          "type": "integer"
+        },
+        "rulebook_id": {
+          "default": "in_residential_11m_v1",
+          "title": "Rulebook Id",
+          "type": "string"
+        },
+        "rulebook_version": {
+          "default": "1.0.0",
+          "title": "Rulebook Version",
+          "type": "string"
+        },
+        "scan_id": {
+          "format": "uuid",
+          "title": "Scan Id",
+          "type": "string"
+        },
+        "scanned_at": {
+          "format": "date-time",
+          "title": "Scanned At",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0.0",
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "skipped_pages": {
+          "items": {
+            "$ref": "#/$defs/SkippedPage"
+          },
+          "title": "Skipped Pages",
+          "type": "array"
+        }
+      },
+      "required": [
+        "scan_id",
+        "scanned_at",
+        "overall_confidence",
+        "page_summary",
+        "pii_redactions_applied"
+      ],
+      "title": "SseDoneEvent",
+      "type": "object"
+    },
+    "SseErrorCode": {
+      "enum": [
+        "QUEUE_TIMEOUT",
+        "PDF_CORRUPT_OR_ENCRYPTED",
+        "NO_VALID_ENGLISH_LEASE_PAGES",
+        "ZDR_PROVIDER_UNAVAILABLE",
+        "ANALYSIS_SCHEMA_ERROR",
+        "INTERNAL_ERROR"
+      ],
+      "title": "SseErrorCode",
+      "type": "string"
+    },
+    "SseErrorEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "error_code": {
+          "$ref": "#/$defs/SseErrorCode"
+        },
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "retryable": {
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "skipped_pages": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/SkippedPage"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Skipped Pages"
+        }
+      },
+      "required": [
+        "error_code",
+        "message",
+        "retryable"
+      ],
+      "title": "SseErrorEvent",
+      "type": "object"
+    },
+    "SseExtractingEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "pages_processed": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Pages Processed",
+          "type": "integer"
+        },
+        "stage": {
+          "const": "extracting",
+          "title": "Stage",
+          "type": "string"
+        },
+        "text_pages": {
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Text Pages",
+          "type": "integer"
+        },
+        "vision_pages": {
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Vision Pages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stage",
+        "message",
+        "pages_processed",
+        "text_pages",
+        "vision_pages"
+      ],
+      "title": "SseExtractingEvent",
+      "type": "object"
+    },
+    "SseQueuedEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "stage": {
+          "const": "queued",
+          "title": "Stage",
+          "type": "string"
+        },
+        "wait_timeout_seconds": {
+          "exclusiveMinimum": 0,
+          "title": "Wait Timeout Seconds",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stage",
+        "message",
+        "wait_timeout_seconds"
+      ],
+      "title": "SseQueuedEvent",
+      "type": "object"
+    },
+    "SseTriagingPagesEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "skipped_pages": {
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Skipped Pages",
+          "type": "integer"
+        },
+        "stage": {
+          "const": "triaging_pages",
+          "title": "Stage",
+          "type": "string"
+        },
+        "valid_pages": {
+          "maximum": 15,
+          "minimum": 0,
+          "title": "Valid Pages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stage",
+        "message",
+        "valid_pages",
+        "skipped_pages"
+      ],
+      "title": "SseTriagingPagesEvent",
+      "type": "object"
+    },
+    "SseValidatingEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "stage": {
+          "const": "validating",
+          "title": "Stage",
+          "type": "string"
+        },
+        "total_pages": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Total Pages",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stage",
+        "message",
+        "total_pages"
+      ],
+      "title": "SseValidatingEvent",
+      "type": "object"
+    },
+    "SseVerifyingQuotesEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "minLength": 1,
+          "title": "Message",
+          "type": "string"
+        },
+        "stage": {
+          "const": "verifying_quotes",
+          "title": "Stage",
+          "type": "string"
+        }
+      },
+      "required": [
+        "stage",
+        "message"
+      ],
+      "title": "SseVerifyingQuotesEvent",
+      "type": "object"
+    },
+    "ToneDraftPair": {
+      "additionalProperties": false,
+      "properties": {
+        "firm": {
+          "maxLength": 1800,
+          "minLength": 30,
+          "title": "Firm",
+          "type": "string"
+        },
+        "soft": {
+          "maxLength": 1800,
+          "minLength": 30,
+          "title": "Soft",
+          "type": "string"
+        }
+      },
+      "required": [
+        "soft",
+        "firm"
+      ],
+      "title": "ToneDraftPair",
+      "type": "object"
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/SseQueuedEvent"
+    },
+    {
+      "$ref": "#/$defs/SseValidatingEvent"
+    },
+    {
+      "$ref": "#/$defs/SseExtractingEvent"
+    },
+    {
+      "$ref": "#/$defs/SseTriagingPagesEvent"
+    },
+    {
+      "$ref": "#/$defs/SseAnalyzingClausesEvent"
+    },
+    {
+      "$ref": "#/$defs/SseVerifyingQuotesEvent"
+    },
+    {
+      "$ref": "#/$defs/SseDoneEvent"
+    },
+    {
+      "$ref": "#/$defs/SseErrorEvent"
+    }
+  ]
+}

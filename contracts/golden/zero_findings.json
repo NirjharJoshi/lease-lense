@@ -1,0 +1,23 @@
+{
+  "findings": [],
+  "handwriting_warnings": [],
+  "legal_disclaimer": "Informational review only, not legal advice. Verify flagged clauses against your original signed agreement and consult a qualified advocate for binding legal guidance.",
+  "negotiation_edits": [],
+  "outreach_drafts": null,
+  "overall_confidence": "high",
+  "page_summary": {
+    "analyzed_lease_pages": 1,
+    "client_redacted_pages": 0,
+    "digital_text_pages": 1,
+    "skipped_pages_count": 0,
+    "total_uploaded": 1,
+    "vision_image_pages": 0
+  },
+  "pii_redactions_applied": 0,
+  "rulebook_id": "in_residential_11m_v1",
+  "rulebook_version": "1.0.0",
+  "scan_id": "00000000-0000-0000-0000-000000000001",
+  "scanned_at": "2026-01-01T00:00:00Z",
+  "schema_version": "1.0.0",
+  "skipped_pages": []
+}

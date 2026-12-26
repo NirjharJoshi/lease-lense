@@ -326,7 +326,7 @@ features:
     - Makefile sync-contracts target invokes backend/scripts/export_contracts.py cleanly.
     verification_command: make sync-contracts && cd backend && uv run python scripts/export_contracts.py
       --check
-    status: todo
+    status: done
   - id: F01-T10
     title: Implement Frontend Zod contract mirrors and golden fixture parity tests
     type: ui
