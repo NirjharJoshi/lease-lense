@@ -1257,7 +1257,7 @@ features:
     verification_command: cd backend && uv run pytest apps/api/tests/test_memory_rate_limiter.py
       && uv run ruff check apps/api/src/api/security/ip_hash.py apps/api/src/api/adapters/memory_rate_limiter.py
       && uv run mypy --strict apps/api/src/api/security/ip_hash.py apps/api/src/api/adapters/memory_rate_limiter.py
-    status: todo
+    status: done
   - id: F04-T07
     title: Implement UpstashRateLimiter with automatic fail-closed emergency fallback
     type: storage
