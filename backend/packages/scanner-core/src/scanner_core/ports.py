@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import UUID
 
 from scanner_core.schemas import ScanReport
+
+if TYPE_CHECKING:
+    from scanner_core.rulebooks import RulebookDefinition
 
 
 @dataclass(slots=True)
@@ -73,7 +76,7 @@ class PiiSanitizer(Protocol):
 
 
 class RulebookRegistry(Protocol):
-    def get(self, rulebook_id: str) -> RulebookSpec: ...
+    def get(self, rulebook_id: str) -> RulebookDefinition: ...
 
 
 class LlmKeyResolver(Protocol):

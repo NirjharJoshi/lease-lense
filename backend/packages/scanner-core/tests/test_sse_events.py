@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 from pydantic import BaseModel, ValidationError
+from scanner_core.schemas import ScanReport
 from scanner_core.sse_events import (
     SSE_EVENT_PAYLOAD_ADAPTER,
     SseAnalyzingClausesEvent,
@@ -18,7 +19,6 @@ from scanner_core.sse_events import (
     SseValidatingEvent,
     SseVerifyingQuotesEvent,
 )
-from scanner_core.schemas import ScanReport
 
 
 def make_done_event() -> SseDoneEvent:
