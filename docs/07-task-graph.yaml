@@ -1018,7 +1018,7 @@ features:
     verification_command: cd backend && uv run pytest packages/scanner-core/tests
       tests/test_architecture_boundaries.py -v && uv run ruff check packages/scanner-core
       && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
 - id: F04
   name: Edge Trust Boundary, Rate Limiting & Zero-PII Observability
   goal: Protect the public FastAPI backend with production boot guards, strict CORS,
