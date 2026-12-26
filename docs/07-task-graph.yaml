@@ -735,7 +735,7 @@ features:
       verify key resolution, missing-key failure, and MockLlmClient Pydantic v2 validity.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_llm_mock_and_keys.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T03
     title: Implement strict-ZDR OpenRouterLlmClient with JSON-schema fallback and
       1-retry boundary
