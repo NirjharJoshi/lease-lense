@@ -1337,7 +1337,7 @@ features:
       and applies body-size, CORS, and exception-handler wiring.
     verification_command: cd backend && uv run pytest apps/api/tests/test_app_bootstrap.py
       && uv run ruff check apps/api/src/api/main.py && uv run mypy --strict apps/api/src/api/main.py
-    status: todo
+    status: done
   - id: F04-T09
     title: Add automated zero-PII log-leak proof test suite
     type: test
