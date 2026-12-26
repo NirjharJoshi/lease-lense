@@ -1299,7 +1299,7 @@ features:
     verification_command: cd backend && uv run pytest apps/api/tests/test_upstash_rate_limiter.py
       && uv run ruff check apps/api/src/api/adapters/upstash_rate_limiter.py apps/api/src/api/adapters/rate_limiter_factory.py
       && uv run mypy --strict apps/api/src/api/adapters/upstash_rate_limiter.py apps/api/src/api/adapters/rate_limiter_factory.py
-    status: todo
+    status: done
   - id: F04-T08
     title: Wire FastAPI app factory, lifespan boot guard, middleware, and edge dependencies
     type: api
