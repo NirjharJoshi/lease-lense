@@ -261,7 +261,7 @@ features:
       adapter conformance and RateLimitResult immutability.
     verification_command: cd backend && uv run pytest apps/api/tests/test_rate_limiter_port.py
       -v && uv run mypy --strict apps/api/src
-    status: todo
+    status: done
   - id: F01-T08
     title: Add AST hexagonal import boundary guard test for scanner-core
     type: test
