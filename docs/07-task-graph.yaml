@@ -934,7 +934,7 @@ features:
       0-finding normalization, and final PII scrubbing.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_post_processor.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T08
     title: Implement transport-agnostic ScanPipeline orchestrator with typed stage
       callbacks
