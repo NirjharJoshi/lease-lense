@@ -6,6 +6,7 @@ from typing import Literal, Protocol
 from pydantic import BaseModel, ConfigDict, Field
 
 from scanner_core.ports import ExtractedPage, NormalizedDocument
+from scanner_core.rulebooks import RulebookDefinition
 from scanner_core.schemas import ScanReport
 
 PageTriageStatus = Literal[
@@ -39,4 +40,6 @@ class LlmClient(Protocol):
 
     async def triage_pages(self, pages: Sequence[ExtractedPage]) -> Stage1TriageResult: ...
 
-    async def analyze_document(self, document: NormalizedDocument) -> ScanReport: ...
+    async def analyze_document(
+        self, document: NormalizedDocument, rulebook: RulebookDefinition
+    ) -> ScanReport: ...

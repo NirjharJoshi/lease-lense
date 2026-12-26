@@ -856,7 +856,7 @@ features:
       on schema validation failure.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_stage2_analyzer.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T06
     title: Implement normalized rapidfuzz quote verifier with cross-page digital fallback
     type: domain
