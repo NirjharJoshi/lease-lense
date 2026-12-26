@@ -1071,7 +1071,7 @@ features:
     verification_command: cd backend && uv run pytest apps/api/tests/test_config_and_boot_guard.py
       && uv run ruff check apps/api/src/api/config.py apps/api/src/api/boot_guard.py
       && uv run mypy --strict apps/api/src/api/config.py apps/api/src/api/boot_guard.py
-    status: todo
+    status: done
   - id: F04-T02
     title: Implement strict allowlist structured JSON stdout logger
     type: infra
