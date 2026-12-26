@@ -776,7 +776,7 @@ features:
       exceptions.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_openrouter_client.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T04
     title: Implement Stage 1 batched page triage, payload builder, and zero-valid-page
       gate
