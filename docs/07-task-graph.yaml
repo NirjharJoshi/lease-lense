@@ -892,7 +892,7 @@ features:
       of unverified findings.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_quote_verifier.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T07
     title: Implement deterministic report post-processor (sort, 12-cap, handwriting
       merge, PII scrub)
