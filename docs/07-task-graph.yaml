@@ -410,7 +410,7 @@ features:
       suggested_clause, and all outreach_drafts string fields.
     verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_verhoeff.py
       tests/test_architecture_boundaries.py
-    status: todo
+    status: done
   - id: F02-T02
     title: Add PII false-positive shielding and post-LLM report scrubbing unit tests
     type: test
