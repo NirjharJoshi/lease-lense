@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+export const SESSION_STORAGE_REPORT_KEY = 'rrs_active_report_v1'
+
 export const SeveritySchema = z.enum(['High', 'Medium', 'Low'])
 export const FindingTypeSchema = z.enum(['red_flag', 'missing_clause'])
 export const QuoteStatusSchema = z.enum([
@@ -112,7 +114,7 @@ export const PageSummarySchema = z.strictObject({
 
 export const ScanReportSchema = z.strictObject({
   schema_version: z.literal('1.0.0').default('1.0.0'),
-  scan_id: z.uuid(),
+  scan_id: z.guid(),
   scanned_at: z.iso.datetime({ offset: true, local: true }),
   rulebook_id: z.string().default('in_residential_11m_v1'),
   rulebook_version: z.string().default('1.0.0'),

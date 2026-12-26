@@ -363,7 +363,7 @@ features:
       fixtures successfully and verifies strict rejection of unknown fields and invalid
       quote_status/finding_type combinations.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/schemas/__tests__/contractsParity.test.ts
-    status: todo
+    status: done
 - id: F02
   name: Hybrid Document Extraction & Indian PII Sanitizer
   goal: Implement in-memory per-page hybrid PDF/image extraction with BBox table de-duplication,
