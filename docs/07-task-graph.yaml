@@ -1152,7 +1152,7 @@ features:
       and unhandled Exception outputs.
     verification_command: cd backend && uv run pytest apps/api/tests/test_error_handlers.py
       && uv run ruff check apps/api/src/api/errors.py && uv run mypy --strict apps/api/src/api/errors.py
-    status: todo
+    status: done
   - id: F04-T04
     title: Implement streaming ASGI 15 MB body-size guard middleware and strict CORS
     type: api
