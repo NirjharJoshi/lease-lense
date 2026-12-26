@@ -1187,7 +1187,7 @@ features:
       CORS preflight success, and disallowed-origin rejection.
     verification_command: cd backend && uv run pytest apps/api/tests/test_body_limit_and_cors.py
       && uv run ruff check apps/api/src/api/middleware/ && uv run mypy --strict apps/api/src/api/middleware/
-    status: todo
+    status: done
   - id: F04-T05
     title: Implement async Cloudflare Turnstile siteverify verifier
     type: api
