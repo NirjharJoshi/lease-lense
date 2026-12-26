@@ -296,7 +296,7 @@ features:
       Z) are caught.
     verification_command: cd backend && uv run pytest tests/test_architecture_boundaries.py
       -v
-    status: todo
+    status: done
   - id: F01-T09
     title: Build Pydantic-to-JSON-Schema contract exporter and golden fixtures
     type: infra
