@@ -540,7 +540,7 @@ features:
       cases (< 120 non-ws chars and < 0.75 printable ratio).
     verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_pdf_text_tables.py
       tests/test_architecture_boundaries.py
-    status: todo
+    status: done
   - id: F02-T06
     title: Implement PDF annotation and 35%-65% mid-band strikethrough vector detector
     type: domain
