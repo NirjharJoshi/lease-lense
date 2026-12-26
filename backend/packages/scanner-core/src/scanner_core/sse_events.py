@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Literal, TypeAlias
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
@@ -81,7 +81,7 @@ class SseErrorEvent(BaseModel):
     skipped_pages: list[SkippedPage] | None = None
 
 
-SseEventPayload: TypeAlias = (
+type SseEventPayload = (
     SseQueuedEvent
     | SseValidatingEvent
     | SseExtractingEvent

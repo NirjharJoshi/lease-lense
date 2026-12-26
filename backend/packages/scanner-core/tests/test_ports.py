@@ -14,8 +14,8 @@ from scanner_core.ports import (
     PiiSanitizer,
     ReportStore,
     RulebookRegistry,
-    RulebookSpec,
 )
+from scanner_core.rulebooks import InMemoryRulebookRegistry
 from scanner_core.schemas import ScanReport
 
 
@@ -42,11 +42,6 @@ class StructuralSanitizer:
 
     def scrub_report(self, report: ScanReport) -> tuple[ScanReport, int]:
         return report, 0
-
-
-class StructuralRulebookRegistry:
-    def get(self, rulebook_id: str) -> RulebookSpec:
-        return RulebookSpec(rulebook_id=rulebook_id, rulebook_version="1.0.0")
 
 
 class StructuralLlmKeyResolver:
@@ -80,7 +75,7 @@ def make_report() -> ScanReport:
 def test_port_implementations_are_structurally_typed() -> None:
     extractor: DocumentExtractor = StructuralExtractor()
     sanitizer: PiiSanitizer = StructuralSanitizer()
-    registry: RulebookRegistry = StructuralRulebookRegistry()
+    registry: RulebookRegistry = InMemoryRulebookRegistry()
     resolver: LlmKeyResolver = StructuralLlmKeyResolver()
     store: ReportStore = NoOpReportStore()
 

@@ -698,7 +698,7 @@ features:
       error handling.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_rulebook_registry.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T02
     title: Implement EnvOwnerKeyResolver, LlmClient protocol, and MockLlmClient (LLM_MODE=mock)
     type: domain
