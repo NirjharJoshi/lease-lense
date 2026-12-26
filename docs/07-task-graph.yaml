@@ -195,7 +195,7 @@ features:
       serialization and extra-key rejection for every event type.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_sse_events.py
       -v && uv run mypy --strict packages/scanner-core/src
-    status: in_progress
+    status: done
   - id: F01-T06
     title: Define hexagonal Protocol ports and NoOpReportStore in scanner-core
     type: domain
@@ -236,7 +236,7 @@ features:
       typing compliance under mypy --strict and NoOpReportStore zero-retention behavior.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_ports.py
       -v && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F01-T07
     title: Define edge RateLimiter Protocol port and RateLimitResult in apps/api
     type: api
