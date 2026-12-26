@@ -27,6 +27,7 @@ class MockLlmClient:
                 PageTriageDecision(
                     page_number=page.page_number,
                     status="valid_english_lease",
+                    reason_note="Classified as English lease content.",
                 )
                 for page in pages
             ]

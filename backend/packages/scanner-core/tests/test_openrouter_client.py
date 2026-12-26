@@ -59,7 +59,11 @@ def make_document(pages: list[ExtractedPage]) -> NormalizedDocument:
 def triage_payload(page_number: int = 1) -> dict[str, object]:
     return {
         "decisions": [
-            {"page_number": page_number, "status": "valid_english_lease"}
+            {
+                "page_number": page_number,
+                "status": "valid_english_lease",
+                "reason_note": "Classified as English lease content.",
+            }
         ]
     }
 
