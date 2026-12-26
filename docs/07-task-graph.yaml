@@ -647,7 +647,7 @@ features:
       the full scanner-core unit suite plus AST hexagonal boundary guard pass cleanly.
     verification_command: uv run --directory backend pytest packages/scanner-core/tests/
       tests/test_architecture_boundaries.py
-    status: todo
+    status: done
 - id: F03
   name: Indian 11-Month Rulebook, Two-Stage ZDR LLM Pipeline & Quote Verifier
   goal: Build the typed 12-category rulebook, strict-ZDR OpenRouter two-stage analysis
