@@ -813,7 +813,7 @@ features:
       encoding, mixed valid/skipped filtering, and zero-valid-page abort.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_stage1_triage.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T05
     title: Implement Stage 2 single-call multimodal whole-doc analyzer and prompt-injection
       defenses

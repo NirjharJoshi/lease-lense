@@ -23,6 +23,7 @@ class PageTriageDecision(BaseModel):
 
     page_number: int = Field(ge=1, le=15)
     status: PageTriageStatus
+    reason_note: str = Field(min_length=1, max_length=160)
 
 
 class Stage1TriageResult(BaseModel):
