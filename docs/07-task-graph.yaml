@@ -1375,7 +1375,7 @@ features:
       to confirm scanner-core remains free of edge/web imports.
     verification_command: cd backend && uv run pytest tests/test_zero_pii_log_leak.py
       tests/test_architecture_boundaries.py && uv run ruff check tests/test_zero_pii_log_leak.py
-    status: todo
+    status: done
 - id: F05
   name: Stateless SSE Scan API & 512 MB Concurrency Bulkhead
   goal: Expose GET /api/health and streaming POST /api/scan with strict upload-mode
