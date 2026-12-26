@@ -34,7 +34,10 @@
           "type": "string"
         }
       },
-      "required": ["subject", "body"],
+      "required": [
+        "subject",
+        "body"
+      ],
       "title": "EmailDraft",
       "type": "object"
     },
@@ -48,7 +51,10 @@
           "$ref": "#/$defs/EmailDraft"
         }
       },
-      "required": ["soft", "firm"],
+      "required": [
+        "soft",
+        "firm"
+      ],
       "title": "EmailTonePair",
       "type": "object"
     },
@@ -116,7 +122,10 @@
       "type": "object"
     },
     "FindingType": {
-      "enum": ["red_flag", "missing_clause"],
+      "enum": [
+        "red_flag",
+        "missing_clause"
+      ],
       "title": "FindingType",
       "type": "string"
     },
@@ -136,12 +145,20 @@
           "type": "integer"
         },
         "warning_type": {
-          "enum": ["handwritten_margin_note", "strikethrough_edit", "pdf_annotation"],
+          "enum": [
+            "handwritten_margin_note",
+            "strikethrough_edit",
+            "pdf_annotation"
+          ],
           "title": "Warning Type",
           "type": "string"
         }
       },
-      "required": ["page_number", "warning_type", "note"],
+      "required": [
+        "page_number",
+        "warning_type",
+        "note"
+      ],
       "title": "HandwritingWarning",
       "type": "object"
     },
@@ -202,7 +219,10 @@
           "$ref": "#/$defs/ToneDraftPair"
         }
       },
-      "required": ["whatsapp", "email"],
+      "required": [
+        "whatsapp",
+        "email"
+      ],
       "title": "OutreachDrafts",
       "type": "object"
     },
@@ -258,17 +278,30 @@
       "type": "object"
     },
     "QuoteStatus": {
-      "enum": ["verified", "unverified", "visual_unverified", "not_applicable"],
+      "enum": [
+        "verified",
+        "unverified",
+        "visual_unverified",
+        "not_applicable"
+      ],
       "title": "QuoteStatus",
       "type": "string"
     },
     "Severity": {
-      "enum": ["High", "Medium", "Low"],
+      "enum": [
+        "High",
+        "Medium",
+        "Low"
+      ],
       "title": "Severity",
       "type": "string"
     },
     "SkipReason": {
-      "enum": ["non_english", "irrelevant_junk", "unreadable_blurry"],
+      "enum": [
+        "non_english",
+        "irrelevant_junk",
+        "unreadable_blurry"
+      ],
       "title": "SkipReason",
       "type": "string"
     },
@@ -291,7 +324,11 @@
           "$ref": "#/$defs/SkipReason"
         }
       },
-      "required": ["page_number", "reason", "note"],
+      "required": [
+        "page_number",
+        "reason",
+        "note"
+      ],
       "title": "SkippedPage",
       "type": "object"
     },
@@ -358,7 +395,10 @@
           "type": "string"
         }
       },
-      "required": ["soft", "firm"],
+      "required": [
+        "soft",
+        "firm"
+      ],
       "title": "ToneDraftPair",
       "type": "object"
     }
@@ -405,7 +445,11 @@
       "default": null
     },
     "overall_confidence": {
-      "enum": ["high", "medium", "low"],
+      "enum": [
+        "high",
+        "medium",
+        "low"
+      ],
       "title": "Overall Confidence",
       "type": "string"
     },
