@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from scanner_core.llm import PageTriageDecision, Stage1TriageResult
 from scanner_core.ports import ExtractedPage, NormalizedDocument
+from scanner_core.rulebooks import RulebookDefinition
 from scanner_core.schemas import PageSummary, ScanReport
 
 
@@ -33,10 +34,14 @@ class MockLlmClient:
             ]
         )
 
-    async def analyze_document(self, document: NormalizedDocument) -> ScanReport:
+    async def analyze_document(
+        self, document: NormalizedDocument, rulebook: RulebookDefinition
+    ) -> ScanReport:
         await self._apply_stage_delay()
         if not document.pages:
             raise ValueError("Mock Stage 2 requires at least one page")
+        if document.rulebook_id != rulebook.rulebook_id:
+            raise ValueError("Stage 2 rulebook does not match the document")
 
         digital_text_pages = sum(page.mode == "digital_text" for page in document.pages)
         vision_image_pages = sum(page.mode == "vision_image" for page in document.pages)
@@ -46,8 +51,8 @@ class MockLlmClient:
         return ScanReport(
             scan_id=document.scan_id,
             scanned_at=datetime.now(UTC),
-            rulebook_id=document.rulebook_id,
-            rulebook_version="1.0.0",
+            rulebook_id=rulebook.rulebook_id,
+            rulebook_version=rulebook.rulebook_version,
             overall_confidence="high",
             page_summary=PageSummary(
                 total_uploaded=page_count,

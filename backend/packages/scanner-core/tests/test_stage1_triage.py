@@ -17,6 +17,7 @@ from scanner_core.llm import (
     Stage1TriageResult,
 )
 from scanner_core.ports import ExtractedPage, NormalizedDocument
+from scanner_core.rulebooks import RulebookDefinition
 from scanner_core.schemas import ScanReport, SkipReason
 from scanner_core.sse_events import SseErrorCode
 from scanner_core.stage1_triage import (
@@ -37,7 +38,9 @@ class ScriptedLlmClient:
         self.received_pages = list(pages)
         return self.result
 
-    async def analyze_document(self, document: NormalizedDocument) -> ScanReport:
+    async def analyze_document(
+        self, document: NormalizedDocument, rulebook: RulebookDefinition
+    ) -> ScanReport:
         raise AssertionError("Stage 1 must not call Stage 2")
 
 

@@ -13,6 +13,7 @@ from scanner_core.adapters.env_owner_key_resolver import (
 from scanner_core.adapters.mock_llm import MockLlmClient
 from scanner_core.llm import LlmClient, PageTriageStatus
 from scanner_core.ports import ExtractedPage, ModelRoutingConfig, NormalizedDocument
+from scanner_core.rulebooks import IN_RESIDENTIAL_11M_V1
 from scanner_core.schemas import ScanReport
 
 
@@ -109,7 +110,7 @@ def test_mock_llm_returns_valid_stage_results_for_input_pages(
 
     monkeypatch.setattr(socket.socket, "connect", fail_network)
     triage = asyncio.run(client.triage_pages(pages))
-    report = asyncio.run(client.analyze_document(document))
+    report = asyncio.run(client.analyze_document(document, IN_RESIDENTIAL_11M_V1))
 
     assert [decision.page_number for decision in triage.decisions] == [2, 5]
     assert all(decision.status == "valid_english_lease" for decision in triage.decisions)
@@ -153,12 +154,12 @@ def test_mock_llm_stage_delay_is_configurable_and_zero_by_default(
     document = make_document(pages)
 
     asyncio.run(MockLlmClient().triage_pages(pages))
-    asyncio.run(MockLlmClient().analyze_document(document))
+    asyncio.run(MockLlmClient().analyze_document(document, IN_RESIDENTIAL_11M_V1))
     assert delays == []
 
     delayed_client = MockLlmClient(stage_delay_seconds=0.125)
     asyncio.run(delayed_client.triage_pages(pages))
-    asyncio.run(delayed_client.analyze_document(document))
+    asyncio.run(delayed_client.analyze_document(document, IN_RESIDENTIAL_11M_V1))
     assert delays == [0.125, 0.125]
 
 
