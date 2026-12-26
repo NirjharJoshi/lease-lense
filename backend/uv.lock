@@ -1347,6 +1347,7 @@ source = { editable = "packages/scanner-core" }
 dependencies = [
     { name = "openai" },
     { name = "pdfplumber" },
+    { name = "pillow" },
     { name = "pydantic" },
     { name = "pypdfium2" },
     { name = "rapidfuzz" },
@@ -1356,6 +1357,7 @@ dependencies = [
 requires-dist = [
     { name = "openai", specifier = ">=3.76.1" },
     { name = "pdfplumber", specifier = ">=0.11.11" },
+    { name = "pillow", specifier = ">=11.3.0" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pypdfium2", specifier = ">=5.16.0" },
     { name = "rapidfuzz", specifier = ">=4.0.1" },

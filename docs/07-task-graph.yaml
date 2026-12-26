@@ -476,7 +476,7 @@ features:
       and invalid-override inputs.
     verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_document_validators.py
       tests/test_architecture_boundaries.py
-    status: todo
+    status: done
   - id: F02-T04
     title: Implement in-memory image normalizer and pypdfium2 150 DPI page renderer
     type: domain
