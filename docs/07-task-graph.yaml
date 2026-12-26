@@ -439,7 +439,7 @@ features:
       edits, and soft/firm WhatsApp and Email drafts while preserving valid ScanReport
       schema constraints.
     verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_indian_pii_sanitizer.py
-    status: todo
+    status: done
   - id: F02-T03
     title: Implement in-memory magic-byte, encrypted-PDF, pixel-bomb, and page-limit
       validators
