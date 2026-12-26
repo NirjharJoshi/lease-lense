@@ -615,7 +615,7 @@ features:
       ExtractedPage items in vision_image mode.
     verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_hybrid_extractor.py
       tests/test_architecture_boundaries.py
-    status: todo
+    status: done
   - id: F02-T08
     title: Add end-to-end hybrid routing, BBox de-dup, override bypass, and memory-hygiene
       tests
