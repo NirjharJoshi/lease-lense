@@ -1113,7 +1113,7 @@ features:
     verification_command: cd backend && uv run pytest apps/api/tests/test_zero_pii_logger.py
       && uv run ruff check apps/api/src/api/observability/ && uv run mypy --strict
       apps/api/src/api/observability/
-    status: todo
+    status: done
   - id: F04-T03
     title: Implement pre-stream HTTP error taxonomy and sanitized exception handlers
     type: api
