@@ -10,6 +10,7 @@ from scanner_core.ports import (
     ExtractedPage,
     LlmKeyResolver,
     LlmProviderConfig,
+    ModelRoutingConfig,
     NormalizedDocument,
     PiiSanitizer,
     ReportStore,
@@ -48,10 +49,12 @@ class StructuralLlmKeyResolver:
     def resolve(self) -> LlmProviderConfig:
         return LlmProviderConfig(
             api_key="test-key",
-            stage1_model="stage-1",
-            stage1_fallback_model="stage-1-fallback",
-            stage2_model="stage-2",
-            stage2_fallback_model="stage-2-fallback",
+            routing=ModelRoutingConfig(
+                stage1_model_primary="stage-1",
+                stage1_model_fallback="stage-1-fallback",
+                stage2_model_primary="stage-2",
+                stage2_model_fallback="stage-2-fallback",
+            ),
         )
 
 
@@ -82,7 +85,7 @@ def test_port_implementations_are_structurally_typed() -> None:
     assert extractor.extract_pdf(b"", {}) == []
     assert sanitizer.scrub_text("sample") == ("sample", 0)
     assert registry.get("in_residential_11m_v1").rulebook_version == "1.0.0"
-    assert resolver.resolve().stage2_model == "stage-2"
+    assert resolver.resolve().routing.stage2_model_primary == "stage-2"
     assert isinstance(store, NoOpReportStore)
 
 
