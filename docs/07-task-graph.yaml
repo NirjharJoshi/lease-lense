@@ -570,7 +570,7 @@ features:
       dashes.
     verification_command: uv run --directory backend pytest packages/scanner-core/tests/test_strikethrough.py
       tests/test_architecture_boundaries.py
-    status: todo
+    status: done
   - id: F02-T07
     title: Implement HybridPdfImageExtractor conforming to DocumentExtractor Protocol
     type: domain
