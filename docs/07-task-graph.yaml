@@ -985,7 +985,7 @@ features:
       for strict zero-retention RAM hygiene.
     verification_command: cd backend && uv run ruff check packages/scanner-core &&
       uv run mypy --strict packages/scanner-core/src
-    status: todo
+    status: done
   - id: F03-T09
     title: Add end-to-end ScanPipeline test suite and hexagonal boundary verification
     type: test
