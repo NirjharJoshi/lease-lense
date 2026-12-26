@@ -6,3 +6,7 @@
 **/.ruff_cache/
 backend/uv.lock
 
+# Task DAG source and its generated board are maintained by scripts/sync_dag.py.
+docs/07-task-graph.yaml
+docs/08-execution-board.md
+
