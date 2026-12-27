@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:e2e": "playwright test",
+    "check:licenses": "node -e 'const {execFileSync}=require(\"node:child_process\"); const entries=Object.entries(JSON.parse(execFileSync(\"license-checker-rseidelsohn\",[\"--production\",\"--json\"],{encoding:\"utf8\"}))); if (!entries.length) throw new Error(\"No production dependencies found\"); const copyleft=/\\b(?:AGPL|GPL|LGPL)(?:v\\d+(?:\\.\\d+)?)?\\b|\\bGNU (?:Affero |Lesser )?General Public License\\b/i; const blocked=entries.filter(([,info])=>copyleft.test(String(info.licenses))); for (const [name,info] of blocked) console.error(`${name}: ${info.licenses}`); console.log(`Audited ${entries.length} production frontend dependencies`); if (blocked.length) process.exitCode=1'",
     "format": "prettier --write . --ignore-path ../.prettierignore",
     "format:check": "prettier --check . --ignore-path ../.prettierignore"
   },
@@ -41,6 +42,7 @@
     "eslint": "^9.39.5",
     "globals": "^17.15.1",
     "jsdom": "^27.0.1",
+    "license-checker-rseidelsohn": "4.4.2",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0",
