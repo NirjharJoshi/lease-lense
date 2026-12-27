@@ -1880,7 +1880,7 @@ features:
       mixed-mode rejection, >15 photo rejection, unsupported MIME rejection, and >15
       MB rejection.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/components/upload/__tests__/LeaseDropzone.test.tsx
-    status: todo
+    status: done
   - id: F06-T07
     title: Build lazy IntersectionObserver page thumbnail strip with per-page redaction
       triggers
