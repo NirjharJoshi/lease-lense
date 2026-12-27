@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: rent-redflag-scanner-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/apps/api/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/health
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LLM_MODE
+        value: openrouter
+      - key: RATE_LIMIT_BACKEND
+        value: upstash
+      - key: MAX_CONCURRENT_SCANS
+        value: '2'
+      - key: STAGE1_MODEL_PRIMARY
+        sync: false
+      - key: STAGE1_MODEL_FALLBACK
+        sync: false
+      - key: STAGE2_MODEL_PRIMARY
+        sync: false
+      - key: STAGE2_MODEL_FALLBACK
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: IP_HASH_SALT
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

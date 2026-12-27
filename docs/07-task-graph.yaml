@@ -2726,7 +2726,7 @@ features:
       cfg = yaml.safe_load(pathlib.Path('render.yaml').read_text()); svc = cfg['services'][0];
       assert svc['buildFilter']['paths'] == ['backend/**'] and svc['healthCheckPath']
       == '/api/health' and svc['plan'] == 'free'"
-    status: todo
+    status: done
   - id: F09-T03
     title: Implement local 512 MB zero-swap Docker memory stress harness and Makefile
       targets
