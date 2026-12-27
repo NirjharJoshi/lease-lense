@@ -1,12 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   BlackoutEditorModal,
   type BlackoutEditorSaveResult,
 } from '../components/redaction/BlackoutEditorModal'
+import { ScanErrorBanner } from '../components/scan/ScanErrorBanner'
+import { ScanProgressStepper } from '../components/scan/ScanProgressStepper'
+import { TurnstileShield, type TurnstileShieldHandle } from '../components/security/TurnstileShield'
 import { WarmupStatusPill } from '../components/WarmupStatusPill'
+import { ScanResultsWorkspace } from '../components/results/ScanResultsWorkspace'
 import { LeaseDropzone } from '../components/upload/LeaseDropzone'
 import { PageThumbnailStrip } from '../components/upload/PageThumbnailStrip'
+import { useLeaseScan } from '../hooks/useLeaseScan'
 import { useUploadStaging } from '../hooks/useUploadStaging'
 import type { BackendWarmupState } from '../hooks/useBackendWarmup'
 import type { PreparedUploadPayload } from '../types/upload'
@@ -32,21 +37,45 @@ function formatBytes(bytes: number): string {
 export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   const { status } = useOutletContext<BackendWarmupState>()
   const staging = useUploadStaging()
+  const leaseScan = useLeaseScan()
+  const turnstileRef = useRef<TurnstileShieldHandle>(null)
   const [activePageNumber, setActivePageNumber] = useState<number | null>(null)
   const activePage = staging.pages.find((page) => page.pageNumber === activePageNumber)
+  const isScanning =
+    leaseScan.state.status === 'verifying_turnstile' || leaseScan.state.status === 'streaming'
 
   useEffect(() => {
     if (staging.preparedPayload) onReadyToScan?.(staging.preparedPayload)
   }, [onReadyToScan, staging.preparedPayload])
 
-  const handleRedactionSave = (result: BlackoutEditorSaveResult) =>
-    staging.saveRedaction(result)
+  const handleRedactionSave = (result: BlackoutEditorSaveResult) => staging.saveRedaction(result)
+  const handleScan = () => void leaseScan.startScan(staging.preparedPayload, turnstileRef.current)
+  const handleClearScan = () => {
+    setActivePageNumber(null)
+    leaseScan.clearScan(turnstileRef.current)
+    void staging.clearStaging()
+  }
 
-  const submissionSlot = renderSubmitSlot?.({
-    preparedPayload: staging.preparedPayload,
-    clearStaging: staging.clearStaging,
-    onReadyToScan: (payload) => onReadyToScan?.(payload),
-  })
+  const builtInSubmissionSlot = (
+    <div className="space-y-3">
+      <TurnstileShield ref={turnstileRef} />
+      <button
+        className="w-full rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        disabled={!staging.preparedPayload || staging.isProcessing || isScanning}
+        onClick={handleScan}
+        type="button"
+      >
+        Scan Agreement
+      </button>
+    </div>
+  )
+  const submissionSlot = renderSubmitSlot
+    ? renderSubmitSlot({
+        preparedPayload: staging.preparedPayload,
+        clearStaging: staging.clearStaging,
+        onReadyToScan: (payload) => onReadyToScan?.(payload),
+      })
+    : builtInSubmissionSlot
 
   return (
     <section aria-labelledby="scan-page-title" className="space-y-8">
@@ -55,7 +84,10 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-emerald-800">
           Rent agreement review
         </p>
-        <h1 id="scan-page-title" className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+        <h1
+          id="scan-page-title"
+          className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl"
+        >
           Prepare your lease for review
         </h1>
         <p className="max-w-2xl text-base leading-7 text-slate-600">
@@ -99,7 +131,10 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
             </p>
           )}
           {staging.error && (
-            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900" role="alert">
+            <p
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+              role="alert"
+            >
               {staging.error}
             </p>
           )}
@@ -119,18 +154,34 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
         <aside className="h-fit rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-6">
           <h2 className="font-semibold text-emerald-950">On-device preparation</h2>
           <p className="mt-2 text-sm leading-6 text-emerald-950/80">
-            Photos are normalized locally, and PDF pages are rendered only as needed. Redactions
-            are burned into the prepared image before upload; untouched PDF pages remain in the
-            original document.
+            Photos are normalized locally, and PDF pages are rendered only as needed. Redactions are
+            burned into the prepared image before upload; untouched PDF pages remain in the original
+            document.
           </p>
           {staging.mode && (
-            <p aria-live="polite" className="mt-4 rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700">
+            <p
+              aria-live="polite"
+              className="mt-4 rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700"
+            >
               Prepared upload: <strong>{formatBytes(staging.payloadBytes)}</strong> / 15 MB
             </p>
           )}
           {submissionSlot && <div className="mt-5">{submissionSlot}</div>}
         </aside>
       </div>
+
+      {isScanning && (
+        <ScanProgressStepper
+          event={leaseScan.state.status === 'streaming' ? leaseScan.state.progress : null}
+          onCancel={leaseScan.cancelScan}
+        />
+      )}
+      {leaseScan.state.status === 'error' && (
+        <ScanErrorBanner error={leaseScan.state.error} onRetry={handleScan} />
+      )}
+      {leaseScan.state.status === 'results' && (
+        <ScanResultsWorkspace report={leaseScan.state.report} onClearScan={handleClearScan} />
+      )}
 
       {activePage?.mode === 'pdf' && staging.pdfSession && (
         <BlackoutEditorModal

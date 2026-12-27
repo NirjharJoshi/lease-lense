@@ -2312,9 +2312,9 @@ features:
       pdfDoc), and calls turnstileRef.current?.reset().
     - Vitest + RTL hook tests verify mandatory Turnstile finally reset on every exit
       path, sessionStorage hydration, Cancel Scan abort behavior, and Clear Scan hygiene.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/hooks/__tests__/useLeaseScan.test.ts src/pages/__tests__/ScanPage.test.tsx
-    status: todo
+    verification_command: npm --prefix frontend run typecheck && npm --prefix frontend
+      run test -- --run src/hooks/__tests__/useLeaseScan.test.ts src/pages/__tests__/ScanPage.test.tsx
+    status: done
   - id: F07-T09
     title: Add F07 Vitest + RTL workspace integration suite and contracts/golden/*.json
       streaming & render parity tests
