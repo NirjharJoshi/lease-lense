@@ -1656,7 +1656,7 @@ features:
       and zero PII/stack-trace leakage across SSE payloads and stdout JSON logs.
     verification_command: cd backend && uv run pytest apps/api/tests/test_scan_api_integration.py
       -v
-    status: todo
+    status: done
 - id: F06
   name: Frontend App Shell, Upload Flow & Client-Side Canvas Redaction
   goal: Deliver the mobile-responsive SPA shell, cold-start health pre-warm, strict
