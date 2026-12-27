@@ -2193,9 +2193,9 @@ features:
       only for retryable errors.
     - Vitest + RTL tests verify stage transitions, Cancel Scan click firing, 429 retry-after
       formatting, and NO_VALID_ENGLISH_LEASE_PAGES skipped_pages rendering.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/components/scan/__tests__/ScanProgressAndError.test.tsx
-    status: todo
+    verification_command: npm --prefix frontend run typecheck && npm --prefix frontend
+      run test -- --run src/components/scan/__tests__/ScanProgressAndError.test.tsx
+    status: done
   - id: F07-T06
     title: Build Scan Results findings UI with disclaimer, page warnings, severity
       cards, and quote-status badges
