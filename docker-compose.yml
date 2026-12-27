@@ -1,0 +1,47 @@
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: development
+      LLM_MODE: ${LLM_MODE:-mock}
+      RATE_LIMIT_BACKEND: ${RATE_LIMIT_BACKEND:-memory}
+      ALLOWED_ORIGINS: http://localhost:5173
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      IP_HASH_SALT: local-dev-salt-change-in-prod
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      UPSTASH_REDIS_REST_URL: ${UPSTASH_REDIS_REST_URL:-http://redis-rest:80}
+      UPSTASH_REDIS_REST_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-local-dev-token}
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_BASE_URL: http://localhost:8000
+      VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+
+  redis:
+    image: redis:7-alpine
+    profiles: [redis]
+
+  redis-rest:
+    image: hiett/serverless-redis-http:latest
+    profiles: [redis]
+    depends_on:
+      - redis
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: ${UPSTASH_REDIS_REST_TOKEN:-local-dev-token}
+      SRH_CONNECTION_STRING: redis://redis:6379
+
+volumes:
+  frontend_node_modules:
