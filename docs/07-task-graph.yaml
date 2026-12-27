@@ -1579,7 +1579,7 @@ features:
       completion metadata.
     verification_command: cd backend && uv run pytest apps/api/tests/test_scan_sse_stream.py
       -v
-    status: todo
+    status: done
   - id: F05-T06
     title: Wire health and scan routers, bulkhead, and pipeline dependencies into
       FastAPI app lifespan
