@@ -2411,7 +2411,7 @@ features:
     verification_command: uv run --directory backend pytest tests/fixtures/test_digital_fixtures.py
       && uv run --directory backend ruff check tests/fixtures/generate_digital_leases.py
       tests/fixtures/test_digital_fixtures.py
-    status: todo
+    status: done
   - id: F08-T02
     title: Build synthetic image lease fixtures (04, 06), 15-page stress PDF generator,
       and fixture manifest
