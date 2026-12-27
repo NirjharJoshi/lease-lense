@@ -1914,7 +1914,7 @@ features:
       request thumbnails until intersecting, redacted badges render accurately, and
       clicking 'Redact' emits the exact 1-based page index.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/components/upload/__tests__/PageThumbnailStrip.test.tsx
-    status: todo
+    status: done
   - id: F06-T08
     title: 'Build single-active-canvas #000000 blackout redaction editor modal and
       pixel-burn engine'
