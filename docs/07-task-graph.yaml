@@ -2488,7 +2488,7 @@ features:
     verification_command: uv run --directory backend pytest tests/evals/test_eval_harness_smoke.py
       && uv run --directory backend ruff check tests/evals && uv run --directory backend
       mypy --strict tests/evals
-    status: todo
+    status: done
   - id: F08-T04
     title: Implement live_eval golden assertion suite for digital, calibration, and
       prompt-injection leases (01, 02, 03, 07)

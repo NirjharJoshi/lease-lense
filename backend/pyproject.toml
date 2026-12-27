@@ -37,7 +37,8 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-m 'not live_eval'"
+markers = ["live_eval: on-demand OpenRouter golden evaluation; may incur API spend"]
 
 [tool.mypy]
 python_version = "3.12"
