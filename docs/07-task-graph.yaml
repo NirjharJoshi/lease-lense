@@ -1952,7 +1952,7 @@ features:
       solid #000000 pixel burn + JPEG 0.85 Blob emission, and guaranteed canvas zeroing
       on close/unmount.'
     verification_command: cd frontend && npm run typecheck && npx vitest run src/components/redaction/__tests__/BlackoutEditorModal.test.tsx
-    status: todo
+    status: done
   - id: F06-T09
     title: Implement useUploadStaging orchestrator, ScanPage upload workspace, and
       strict ObjectURL/pdfDoc cleanup
