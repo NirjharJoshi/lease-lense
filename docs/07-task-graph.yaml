@@ -2809,7 +2809,7 @@ features:
     verification_command: uv run --project backend pytest backend/tests/test_license_checker.py
       && uv run --project backend python backend/scripts/check_licenses.py && npm
       --prefix frontend run check:licenses
-    status: todo
+    status: done
   - id: F09-T05
     title: Create path-filtered Backend and Frontend GitHub Actions CI workflows
     type: ci

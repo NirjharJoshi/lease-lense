@@ -1,4 +1,4 @@
-.PHONY: setup dev dev-be dev-fe sync-contracts test lint format format-check stress-512m e2e live-eval
+.PHONY: setup dev dev-be dev-fe sync-contracts test lint format format-check check-licenses stress-512m e2e live-eval
 
 setup:
 	test -f .env || cp .env.example .env
@@ -35,6 +35,10 @@ lint: format-check
 	uv run --directory backend mypy --strict packages/scanner-core/src apps/api/src
 	npm --prefix frontend run lint
 	npm --prefix frontend run typecheck
+
+check-licenses:
+	uv run --project backend python backend/scripts/check_licenses.py
+	npm --prefix frontend run check:licenses
 
 stress-512m:
 	uv run --directory backend python scripts/stress_512m.py
