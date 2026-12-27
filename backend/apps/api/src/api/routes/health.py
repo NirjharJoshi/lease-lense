@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 from scanner_core.ports import RulebookRegistry
 from scanner_core.schemas import ScanReport
 
 from api.concurrency import ScanConcurrencyBulkhead
+from api.dependencies import get_rulebook_registry, get_scan_concurrency_bulkhead
 
 ACTIVE_RULEBOOK_ID = "in_residential_11m_v1"
 SERVICE_NAME = "rent-redflag-scanner-api"
@@ -35,16 +36,6 @@ class HealthResponse(BaseModel):
     rulebook_id: str
     rulebook_version: str
     concurrency: HealthConcurrency
-
-
-def get_scan_concurrency_bulkhead(request: Request) -> ScanConcurrencyBulkhead:
-    """Resolve the process-wide scan bulkhead from application state."""
-    return cast(ScanConcurrencyBulkhead, request.app.state.scan_concurrency_bulkhead)
-
-
-def get_rulebook_registry(request: Request) -> RulebookRegistry:
-    """Resolve the active rulebook registry from application state."""
-    return cast(RulebookRegistry, request.app.state.rulebook_registry)
 
 
 router = APIRouter()

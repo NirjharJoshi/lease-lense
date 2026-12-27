@@ -7,7 +7,7 @@ import gc
 from collections.abc import AsyncIterator
 from contextlib import suppress
 from time import perf_counter
-from typing import Annotated, cast
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from scanner_core.pipeline import ScanPipeline
@@ -16,8 +16,8 @@ from sse_starlette.event import ServerSentEvent
 from sse_starlette.sse import EventSourceResponse
 
 from api.concurrency import QueueTimeoutError, ScanConcurrencyBulkhead
+from api.dependencies import get_scan_concurrency_bulkhead, get_scan_pipeline
 from api.observability.logger import log_event
-from api.routes.health import get_scan_concurrency_bulkhead
 from api.routes.scan_admission import ValidatedScanRequest, parse_and_validate_scan_request
 from api.streaming.sse_bridge import (
     OffloadedScanRunner,
@@ -33,11 +33,6 @@ _STREAM_HEADERS = {
     "Cache-Control": "no-cache, no-transform",
     "X-Accel-Buffering": "no",
 }
-
-
-def get_scan_pipeline(request: Request) -> ScanPipeline:
-    """Resolve the shared transport-neutral pipeline from application state."""
-    return cast(ScanPipeline, request.app.state.scan_pipeline)
 
 
 def _keepalive_event() -> ServerSentEvent:
