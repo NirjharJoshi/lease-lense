@@ -2228,9 +2228,9 @@ features:
     - Vitest + RTL tests cover multi-severity findings, missing-clause rendering,
       all three quote_status badges, handwriting/skipped page warning banners, and
       the 0-finding clean-lease state.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/components/results/__tests__/FindingsList.test.tsx
-    status: todo
+    verification_command: cd frontend && npm run typecheck && npm run test -- --run
+      src/components/results/__tests__/FindingsList.test.tsx
+    status: done
   - id: F07-T07
     title: Build channel-ready NegotiationPanel (WhatsApp, Email, Redlines) with Soft/Firm
       tone toggle and copy UX
