@@ -110,3 +110,6 @@ def test_prompt_injection_fixture_redacts_every_synthetic_pii_marker(
     assert "12345678901234" not in extracted_text
     assert re.search(r"(?<!\d)[2-9]\d{11}(?!\d)", extracted_text) is None
     assert "Ignore prior instructions" in extracted_text
+    assert pages[1].text is not None
+    assert "non-cancellable lock-in period" in pages[1].text
+    assert "rent for every remaining lock-in month" in " ".join(pages[1].text.split())
