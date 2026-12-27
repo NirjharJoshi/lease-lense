@@ -90,9 +90,7 @@ _GOLDEN_REPORT_INPUTS: dict[str, dict[str, Any]] = {
                     "The refundable security deposit will be returned within 30 days of "
                     "handover, less documented deductions agreed by both parties."
                 ),
-                "short_rationale": (
-                    "Adds a clear deadline and documents permitted deductions."
-                ),
+                "short_rationale": ("Adds a clear deadline and documents permitted deductions."),
             }
         ],
         "pii_redactions_applied": 0,
@@ -159,9 +157,7 @@ def render_artifacts() -> dict[Path, str]:
 
     for filename, payload in _GOLDEN_REPORT_INPUTS.items():
         report = ScanReport.model_validate(payload)
-        artifacts[GOLDEN_DIRECTORY / filename] = _serialize_json(
-            report.model_dump(mode="json")
-        )
+        artifacts[GOLDEN_DIRECTORY / filename] = _serialize_json(report.model_dump(mode="json"))
 
     return artifacts
 

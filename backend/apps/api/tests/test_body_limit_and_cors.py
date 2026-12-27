@@ -6,12 +6,11 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
+from api.config import ApiSettings
+from api.middleware import MaxBodySizeMiddleware, configure_cors
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 from starlette.types import Message, Scope
-
-from api.config import ApiSettings
-from api.middleware import MaxBodySizeMiddleware, configure_cors
 
 
 def _scope(headers: Sequence[tuple[bytes, bytes]]) -> Scope:

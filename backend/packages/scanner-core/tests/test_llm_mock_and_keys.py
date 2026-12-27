@@ -124,9 +124,7 @@ def test_mock_llm_returns_valid_stage_results_for_input_pages(
         )
         for decision in triage.decisions
     )
-    assert {decision.status for decision in triage.decisions} <= set(
-        PageTriageStatus.__args__
-    )
+    assert {decision.status for decision in triage.decisions} <= set(PageTriageStatus.__args__)
     assert ScanReport.model_validate(report.model_dump()) == report
     assert report.schema_version == "1.0.0"
     assert report.scan_id == document.scan_id

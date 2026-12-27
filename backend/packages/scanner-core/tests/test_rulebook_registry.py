@@ -75,8 +75,7 @@ def test_default_rulebook_assigns_required_safeguard_tiers() -> None:
         if spec.safeguard_tier == SafeguardTier.NONE
     } == not_flagged_when_absent
     assert all(
-        by_category[category].missing_clause_trigger is None
-        for category in not_flagged_when_absent
+        by_category[category].missing_clause_trigger is None for category in not_flagged_when_absent
     )
 
 

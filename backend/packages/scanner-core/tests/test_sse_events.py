@@ -130,9 +130,7 @@ def test_done_event_payload_is_the_canonical_scan_report_shape() -> None:
     event = make_done_event()
 
     assert isinstance(event, ScanReport)
-    assert event.model_dump(mode="json") == ScanReport.model_validate(event).model_dump(
-        mode="json"
-    )
+    assert event.model_dump(mode="json") == ScanReport.model_validate(event).model_dump(mode="json")
 
 
 def test_error_event_allows_omitting_skipped_pages() -> None:

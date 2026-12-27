@@ -52,10 +52,7 @@ def _inside_any_bbox(
     x1 = float(x1_value)
     bottom = float(bottom_value)
     return any(
-        x0 >= bbox_x0
-        and top >= bbox_top
-        and x1 <= bbox_x1
-        and bottom <= bbox_bottom
+        x0 >= bbox_x0 and top >= bbox_top and x1 <= bbox_x1 and bottom <= bbox_bottom
         for bbox_x0, bbox_top, bbox_x1, bbox_bottom in bboxes
     )
 
@@ -79,9 +76,7 @@ def _render_markdown_table(rows: Sequence[Sequence[str | None]]) -> str:
         "| " + " | ".join(header) + " |",
         "| " + " | ".join("---" for _ in range(column_count)) + " |",
     ]
-    markdown_rows.extend(
-        "| " + " | ".join(row) + " |" for row in padded_rows[1:]
-    )
+    markdown_rows.extend("| " + " | ".join(row) + " |" for row in padded_rows[1:])
     return "\n".join(markdown_rows)
 
 
@@ -99,10 +94,7 @@ def extract_deduped_page_text(page: _PdfPage) -> str:
     rendered_tables = [
         markdown
         for _, markdown in sorted(
-            (
-                (table.bbox[1], _render_markdown_table(table.extract()))
-                for table in tables
-            ),
+            ((table.bbox[1], _render_markdown_table(table.extract())) for table in tables),
             key=lambda item: item[0],
         )
         if markdown

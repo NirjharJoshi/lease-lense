@@ -5,14 +5,13 @@ from typing import Any
 
 import httpx
 import pytest
-from upstash_redis.errors import UpstashError
-
 from api.adapters.memory_rate_limiter import InMemoryEmergencyRateLimiter, InMemoryRateLimiter
 from api.adapters.rate_limiter_factory import build_rate_limiter
 from api.adapters.upstash_rate_limiter import UpstashRateLimiter
 from api.config import ApiSettings
-from api.ports.rate_limiter import RateLimitResult, RateLimiter
+from api.ports.rate_limiter import RateLimiter, RateLimitResult
 from api.security.ip_hash import hash_client_ip
+from upstash_redis.errors import UpstashError
 
 
 class FakeUpstashRedis:

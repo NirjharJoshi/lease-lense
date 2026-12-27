@@ -2,8 +2,7 @@ import asyncio
 from dataclasses import FrozenInstanceError
 
 import pytest
-
-from api.ports.rate_limiter import RateLimitResult, RateLimiter
+from api.ports.rate_limiter import RateLimiter, RateLimitResult
 
 
 class DummyRateLimiter:

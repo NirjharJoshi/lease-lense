@@ -2,12 +2,11 @@ import asyncio
 import hashlib
 
 import pytest
-
 from api.adapters.memory_rate_limiter import (
     InMemoryEmergencyRateLimiter,
     InMemoryRateLimiter,
 )
-from api.ports.rate_limiter import RateLimitResult, RateLimiter
+from api.ports.rate_limiter import RateLimiter, RateLimitResult
 from api.security.ip_hash import extract_and_hash_client_ip, hash_client_ip
 
 

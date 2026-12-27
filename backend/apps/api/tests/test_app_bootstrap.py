@@ -7,14 +7,13 @@ from collections.abc import Iterator
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
-
 from api.adapters.memory_rate_limiter import InMemoryRateLimiter
 from api.config import ApiSettings
 from api.errors import ApiHttpError, HttpErrorCode
 from api.main import create_app
 from api.observability.logger import AllowlistJsonFormatter
 from api.security.turnstile import CloudflareTurnstileVerifier
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture(autouse=True)

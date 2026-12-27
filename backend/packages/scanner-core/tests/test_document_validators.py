@@ -46,20 +46,10 @@ def _make_image(image_format: str, size: tuple[int, int] = (2, 2)) -> bytes:
 def _make_large_png_header(width: int, height: int) -> bytes:
     def chunk(chunk_type: bytes, payload: bytes) -> bytes:
         checksum = zlib.crc32(chunk_type + payload)
-        return (
-            struct.pack(">I", len(payload))
-            + chunk_type
-            + payload
-            + struct.pack(">I", checksum)
-        )
+        return struct.pack(">I", len(payload)) + chunk_type + payload + struct.pack(">I", checksum)
 
     header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", header)
-        + chunk(b"IDAT", b"")
-        + chunk(b"IEND", b"")
-    )
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", b"") + chunk(b"IEND", b"")
 
 
 def test_validate_magic_bytes_accepts_supported_signatures_and_rejects_mismatch() -> None:

@@ -61,9 +61,7 @@ def make_rulebook() -> RulebookDefinition:
     )
 
 
-def make_document(
-    pages: list[ExtractedPage], rulebook: RulebookDefinition
-) -> NormalizedDocument:
+def make_document(pages: list[ExtractedPage], rulebook: RulebookDefinition) -> NormalizedDocument:
     return NormalizedDocument(
         scan_id=uuid4(),
         rulebook_id=rulebook.rulebook_id,
@@ -125,9 +123,7 @@ def make_client(
     sdk_client = AsyncOpenAI(
         api_key="test-owner-key",
         base_url="https://openrouter.ai/api/v1",
-        http_client=httpx.AsyncClient(
-            transport=httpx.MockTransport(record_and_respond)
-        ),
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(record_and_respond)),
     )
     resolver = EnvOwnerKeyResolver(
         {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY": "test-owner-key"},
@@ -140,9 +136,7 @@ def make_client(
     return OpenRouterLlmClient(resolver, client=sdk_client), requests
 
 
-async def _close_after[T](
-    awaitable: Awaitable[T], client: OpenRouterLlmClient
-) -> T:
+async def _close_after[T](awaitable: Awaitable[T], client: OpenRouterLlmClient) -> T:
     try:
         return await awaitable
     finally:
@@ -201,8 +195,7 @@ def test_stage2_orders_mixed_pages_sanitizes_tags_and_uses_active_rulebook() -> 
     assert user_content[3]["text"] == "--- PAGE 3 (IMAGE) ---"
     image_url = cast(dict[str, object], user_content[4]["image_url"])
     assert image_url["url"] == (
-        "data:image/jpeg;base64,"
-        + base64.b64encode(b"jpeg-page-3").decode("ascii")
+        "data:image/jpeg;base64," + base64.b64encode(b"jpeg-page-3").decode("ascii")
     )
 
 
@@ -214,11 +207,7 @@ def test_stage2_passes_configured_timeout_to_llm_call() -> None:
             calls.append(kwargs)
             return SimpleNamespace(
                 choices=[
-                    SimpleNamespace(
-                        message=SimpleNamespace(
-                            content=json.dumps(report_payload())
-                        )
-                    )
+                    SimpleNamespace(message=SimpleNamespace(content=json.dumps(report_payload())))
                 ]
             )
 
