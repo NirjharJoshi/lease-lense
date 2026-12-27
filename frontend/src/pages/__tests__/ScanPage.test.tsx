@@ -5,11 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ScanPage } from '../ScanPage'
 import type { PreparedUploadPayload } from '../../types/upload'
 
-const { mockOpenPdf, mockRenderThumbnail, mockDestroyPdf, mockNormalizePhoto } = vi.hoisted(() => ({
+const {
+  mockOpenPdf,
+  mockRenderThumbnail,
+  mockDestroyPdf,
+  mockNormalizePhoto,
+  mockTurnstileExecute,
+  mockTurnstileReset,
+  mockStreamLeaseScan,
+} = vi.hoisted(() => ({
   mockOpenPdf: vi.fn(),
   mockRenderThumbnail: vi.fn(),
   mockDestroyPdf: vi.fn(),
   mockNormalizePhoto: vi.fn(),
+  mockTurnstileExecute: vi.fn(),
+  mockTurnstileReset: vi.fn(),
+  mockStreamLeaseScan: vi.fn(),
 }))
 
 vi.mock('../../lib/media/pdfSession', () => ({
@@ -22,6 +33,24 @@ vi.mock('../../lib/media/photoNormalizer', () => ({
   PhotoNormalizationError: class PhotoNormalizationError extends Error {},
 }))
 
+vi.mock('../../components/security/TurnstileShield', async () => {
+  const React = await import('react')
+  return {
+    TurnstileShield: React.forwardRef(function MockTurnstileShield(_props, ref) {
+      React.useImperativeHandle(ref, () => ({
+        executeToken: mockTurnstileExecute,
+        reset: mockTurnstileReset,
+      }))
+      return React.createElement('div', { 'data-testid': 'turnstile-shield' })
+    }),
+  }
+})
+
+vi.mock('../../services/scanStreamClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/scanStreamClient')>()
+  return { ...actual, streamLeaseScan: mockStreamLeaseScan }
+})
+
 vi.mock('../../components/redaction/BlackoutEditorModal', () => ({
   BlackoutEditorModal: (props: {
     readonly isOpen: boolean
@@ -30,7 +59,12 @@ vi.mock('../../components/redaction/BlackoutEditorModal', () => ({
     readonly onSave: (result: {
       readonly mode: 'pdf' | 'images'
       readonly pageNumber: number
-      readonly redactions: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[]
+      readonly redactions: readonly {
+        readonly x: number
+        readonly y: number
+        readonly w: number
+        readonly h: number
+      }[]
       readonly flattenedBlob: Blob
       readonly thumbnailBlob: Blob
     }) => void | Promise<void>
@@ -58,6 +92,28 @@ const pdfSession = {
   renderThumbnail: mockRenderThumbnail,
   destroy: mockDestroyPdf,
 }
+
+const VALID_REPORT = {
+  schema_version: '1.0.0',
+  scan_id: '123e4567-e89b-12d3-a456-426614174000',
+  scanned_at: '2025-01-01T00:00:00Z',
+  overall_confidence: 'high',
+  page_summary: {
+    total_uploaded: 1,
+    analyzed_lease_pages: 1,
+    digital_text_pages: 1,
+    vision_image_pages: 0,
+    client_redacted_pages: 0,
+    skipped_pages_count: 0,
+  },
+  skipped_pages: [],
+  handwriting_warnings: [],
+  findings: [],
+  negotiation_edits: [],
+  outreach_drafts: null,
+  pii_redactions_applied: 0,
+  legal_disclaimer: 'Informational review only, not legal advice.',
+} as const
 
 let createObjectUrl: ReturnType<typeof vi.fn>
 let revokeObjectUrl: ReturnType<typeof vi.fn>
@@ -124,14 +180,16 @@ function TestOutlet() {
   return <Outlet context={{ status: 'ready' }} />
 }
 
-function renderScanPage(props: {
-  readonly onReadyToScan?: (payload: PreparedUploadPayload) => void
-} = {}) {
+function renderScanPage(
+  props: {
+    readonly onReadyToScan?: (payload: PreparedUploadPayload) => void
+  } = {},
+) {
   return render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
         <Route element={<TestOutlet />}>
-          <Route index element={<ScanPage {...props} renderSubmitSlot={() => <p>Scan slot</p>} />} />
+          <Route index element={<ScanPage {...props} />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -152,10 +210,13 @@ function getLatestPayload(onReadyToScan: ReturnType<typeof vi.fn>): PreparedUplo
 
 beforeEach(() => {
   vi.clearAllMocks()
+  window.sessionStorage.clear()
   setBrowserMocks()
   mockOpenPdf.mockResolvedValue(pdfSession)
   mockRenderThumbnail.mockResolvedValue(new Blob(['pdf-thumbnail'], { type: 'image/jpeg' }))
   mockDestroyPdf.mockResolvedValue(undefined)
+  mockTurnstileExecute.mockResolvedValue('fresh-turnstile-token')
+  mockStreamLeaseScan.mockResolvedValue(VALID_REPORT)
   mockNormalizePhoto.mockImplementation(async () => ({
     normalizedBlob: new Blob(['normalized-photo'], { type: 'image/jpeg' }),
     thumbnailBlob: new Blob(['photo-thumbnail'], { type: 'image/jpeg' }),
@@ -177,7 +238,10 @@ describe('ScanPage upload workspace', () => {
     const onReadyToScan = vi.fn()
     renderScanPage({ onReadyToScan })
 
-    await user.upload(getFileInput(), new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }))
+    await user.upload(
+      getFileInput(),
+      new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }),
+    )
     await screen.findByAltText('Page 1 thumbnail')
     expect(mockRenderThumbnail).toHaveBeenCalledWith(1)
 
@@ -189,10 +253,12 @@ describe('ScanPage upload workspace', () => {
       const payload = getLatestPayload(onReadyToScan)
       expect(payload.mode).toBe('pdf')
       if (payload.mode !== 'pdf') throw new Error('Expected PDF mode.')
-      expect(payload.pages.filter((page) => page.overrideBlob).map((page) => page.pageNumber)).toEqual([1])
+      expect(
+        payload.pages.filter((page) => page.overrideBlob).map((page) => page.pageNumber),
+      ).toEqual([1])
     })
     expect(screen.getByText(/Prepared upload:/)).toBeTruthy()
-    expect(screen.getByText('Scan slot')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
   })
 
   it('replaces the normalized photo blob after blackout redaction', async () => {
@@ -223,7 +289,10 @@ describe('ScanPage upload workspace', () => {
   it('revokes every generated thumbnail URL and destroys the PDF session on clear and unmount', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const { unmount } = renderScanPage()
-    await user.upload(getFileInput(), new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }))
+    await user.upload(
+      getFileInput(),
+      new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }),
+    )
     await screen.findByAltText('Page 1 thumbnail')
 
     await user.click(screen.getByRole('button', { name: 'Clear Upload' }))
@@ -231,11 +300,78 @@ describe('ScanPage upload workspace', () => {
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-1')
     expect(screen.queryByRole('heading', { name: 'Review pages' })).toBeNull()
 
-    await user.upload(getFileInput(), new File(['%PDF-1.7'], 'lease-again.pdf', { type: 'application/pdf' }))
+    await user.upload(
+      getFileInput(),
+      new File(['%PDF-1.7'], 'lease-again.pdf', { type: 'application/pdf' }),
+    )
     await screen.findByAltText('Page 1 thumbnail')
     unmount()
 
     expect(mockDestroyPdf).toHaveBeenCalledTimes(2)
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-2')
+  })
+
+  it('submits a prepared lease, renders the results workspace, and persists the report', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderScanPage()
+
+    await user.upload(getFileInput(), new File(['photo'], 'page.jpg', { type: 'image/jpeg' }))
+    await screen.findByAltText('Page 1 thumbnail')
+    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+
+    await screen.findByRole('heading', { name: 'Your scan results' })
+    expect(mockTurnstileExecute).toHaveBeenCalledOnce()
+    expect(mockStreamLeaseScan).toHaveBeenCalledWith(
+      expect.objectContaining({ turnstileToken: 'fresh-turnstile-token' }),
+    )
+    expect(mockTurnstileReset).toHaveBeenCalledOnce()
+    expect(window.sessionStorage.getItem('rrs_active_report_v1')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'Download Report JSON' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
+  })
+
+  it('cancels the active SSE scan and resets Turnstile after the stream exits', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    mockStreamLeaseScan.mockImplementation(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new DOMException('Aborted.', 'AbortError')))
+        }),
+    )
+    renderScanPage()
+
+    await user.upload(getFileInput(), new File(['photo'], 'page.jpg', { type: 'image/jpeg' }))
+    await screen.findByAltText('Page 1 thumbnail')
+    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await waitFor(() => expect(mockStreamLeaseScan).toHaveBeenCalledOnce())
+
+    const options = mockStreamLeaseScan.mock.calls[0]?.[0] as { signal: AbortSignal }
+    await user.click(screen.getByRole('button', { name: 'Cancel Scan' }))
+
+    await waitFor(() => expect(options.signal.aborted).toBe(true))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Scan progress' })).toBeNull())
+    expect(mockTurnstileReset).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
+  })
+
+  it('hydrates a saved report and clears storage, upload resources, state, and Turnstile together', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    window.sessionStorage.setItem('rrs_active_report_v1', JSON.stringify(VALID_REPORT))
+    renderScanPage()
+
+    await screen.findByRole('heading', { name: 'Your scan results' })
+    await user.upload(
+      getFileInput(),
+      new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }),
+    )
+    await screen.findByAltText('Page 1 thumbnail')
+    await user.click(screen.getByRole('button', { name: 'Clear Scan' }))
+
+    await waitFor(() => expect(mockDestroyPdf).toHaveBeenCalledOnce())
+    expect(window.sessionStorage.getItem('rrs_active_report_v1')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Your scan results' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Review pages' })).toBeNull()
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-1')
+    expect(mockTurnstileReset).toHaveBeenCalledOnce()
   })
 })
