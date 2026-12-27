@@ -1738,7 +1738,7 @@ features:
     - Unit tests cover silent mount fetch, transition from 'waking' to 'ready', graceful
       fallback to 'unavailable' on network error, and abort on unmount.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/hooks/__tests__/useBackendWarmup.test.ts
-    status: todo
+    status: done
   - id: F06-T03
     title: Build responsive React Router SPA shell, navigation layout, and legal/privacy
       views
