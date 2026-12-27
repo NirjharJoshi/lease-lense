@@ -1710,7 +1710,7 @@ features:
       override_page_<n> entries only for redacted pages, while Photo Mode emits upload_mode='images'
       and ordered files entries with zero cross-mode leakage.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/types/__tests__/upload.test.ts
-    status: todo
+    status: done
   - id: F06-T02
     title: Implement GET /api/health cold-start pre-warm hook and non-blocking warmup
       status pill
