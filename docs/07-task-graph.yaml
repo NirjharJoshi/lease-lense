@@ -2450,7 +2450,7 @@ features:
     verification_command: uv run --directory backend pytest tests/fixtures/test_image_and_stress_fixtures.py
       && uv run --directory backend ruff check tests/fixtures/generate_image_and_stress_fixtures.py
       tests/fixtures/test_image_and_stress_fixtures.py
-    status: todo
+    status: done
   - id: F08-T03
     title: Configure pytest live_eval marker isolation, fixture loader, and ZDR eval
       harness
