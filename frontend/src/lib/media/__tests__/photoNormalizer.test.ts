@@ -47,9 +47,7 @@ function makeCanvas(failOnEncodingCall?: number) {
 function makeBitmap(width: number, height: number) {
   const close = vi.fn()
   const bitmap = { width, height, close } as unknown as ImageBitmap
-  const createImageBitmapMock = vi.fn(
-    async (_source: ImageBitmapSource, _options?: ImageBitmapOptions) => bitmap,
-  )
+  const createImageBitmapMock = vi.fn(async () => bitmap)
   vi.stubGlobal('createImageBitmap', createImageBitmapMock)
   return { bitmap, close, createImageBitmapMock }
 }

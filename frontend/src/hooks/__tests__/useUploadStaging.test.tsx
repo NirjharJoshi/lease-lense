@@ -1,0 +1,151 @@
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUploadStaging } from '../useUploadStaging'
+
+const { mockOpenPdf, mockRenderThumbnail, mockDestroyPdf, mockNormalizePhoto } = vi.hoisted(() => ({
+  mockOpenPdf: vi.fn(),
+  mockRenderThumbnail: vi.fn(),
+  mockDestroyPdf: vi.fn(),
+  mockNormalizePhoto: vi.fn(),
+}))
+
+vi.mock('../../lib/media/pdfSession', () => ({
+  PdfDocumentSession: { open: mockOpenPdf },
+  PdfSessionError: class PdfSessionError extends Error {},
+}))
+
+vi.mock('../../lib/media/photoNormalizer', () => ({
+  normalizePhoto: mockNormalizePhoto,
+  PhotoNormalizationError: class PhotoNormalizationError extends Error {},
+}))
+
+const pdfSession = {
+  numPages: 2,
+  renderThumbnail: mockRenderThumbnail,
+  destroy: mockDestroyPdf,
+}
+
+let createObjectUrl: ReturnType<typeof vi.fn>
+let revokeObjectUrl: ReturnType<typeof vi.fn>
+let originalCreateObjectUrl: PropertyDescriptor | undefined
+let originalRevokeObjectUrl: PropertyDescriptor | undefined
+
+function setObjectUrlMocks() {
+  originalCreateObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
+  originalRevokeObjectUrl = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL')
+  let sequence = 0
+  createObjectUrl = vi.fn(() => `blob:staging-${++sequence}`)
+  revokeObjectUrl = vi.fn()
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: createObjectUrl,
+  })
+  Object.defineProperty(URL, 'revokeObjectURL', {
+    configurable: true,
+    value: revokeObjectUrl,
+  })
+}
+
+function restoreObjectUrlMocks() {
+  if (originalCreateObjectUrl) {
+    Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrl)
+  } else {
+    Reflect.deleteProperty(URL, 'createObjectURL')
+  }
+  if (originalRevokeObjectUrl) {
+    Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectUrl)
+  } else {
+    Reflect.deleteProperty(URL, 'revokeObjectURL')
+  }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  setObjectUrlMocks()
+  mockOpenPdf.mockResolvedValue(pdfSession)
+  mockRenderThumbnail.mockResolvedValue(new Blob(['thumbnail'], { type: 'image/jpeg' }))
+  mockDestroyPdf.mockResolvedValue(undefined)
+  mockNormalizePhoto.mockImplementation(async () => ({
+    normalizedBlob: new Blob(['normalized-photo'], { type: 'image/jpeg' }),
+    thumbnailBlob: new Blob(['thumbnail'], { type: 'image/jpeg' }),
+    width: 1200,
+    height: 900,
+    thumbnailWidth: 240,
+    thumbnailHeight: 180,
+  }))
+})
+
+afterEach(() => {
+  cleanup()
+  restoreObjectUrlMocks()
+})
+
+describe('useUploadStaging', () => {
+  it('opens a PDF, lazily creates a tracked thumbnail URL, and clears the PDF session', async () => {
+    const { result } = renderHook(() => useUploadStaging())
+    const file = new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' })
+
+    act(() => result.current.onFilesAccepted('pdf', [file]))
+    await waitFor(() => expect(result.current.preparedPayload?.mode).toBe('pdf'))
+    expect(result.current.pages).toHaveLength(2)
+    expect(result.current.pages[0].thumbnailUrl).toBeUndefined()
+
+    act(() => result.current.requestThumbnail(1))
+    await waitFor(() => expect(result.current.pages[0].thumbnailUrl).toBe('blob:staging-1'))
+    expect(mockRenderThumbnail).toHaveBeenCalledWith(1)
+    expect(createObjectUrl).toHaveBeenCalledTimes(1)
+
+    await act(async () => result.current.clearStaging())
+    expect(result.current.preparedPayload).toBeNull()
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:staging-1')
+    expect(mockDestroyPdf).toHaveBeenCalledOnce()
+  })
+
+  it('uses normalized photo blobs and rejects a prepared payload over 15 MB', async () => {
+    const { result } = renderHook(() => useUploadStaging())
+    const file = new File(['raw'], 'page.jpg', { type: 'image/jpeg' })
+    const oversizedBlob = new Blob([new Uint8Array(15_728_641)], { type: 'image/jpeg' })
+    mockNormalizePhoto.mockResolvedValueOnce({
+      normalizedBlob: oversizedBlob,
+      thumbnailBlob: new Blob(['thumbnail'], { type: 'image/jpeg' }),
+      width: 1800,
+      height: 1200,
+      thumbnailWidth: 240,
+      thumbnailHeight: 160,
+    })
+
+    act(() => result.current.onFilesAccepted('images', [file]))
+    await waitFor(() => expect(result.current.error).toMatch(/larger than 15 MB/i))
+    expect(result.current.mode).toBeNull()
+    expect(result.current.preparedPayload).toBeNull()
+    expect(createObjectUrl).not.toHaveBeenCalled()
+  })
+
+  it('does not expose an empty Photo Mode payload after removing the final page', async () => {
+    const { result } = renderHook(() => useUploadStaging())
+    const file = new File(['raw'], 'page.jpg', { type: 'image/jpeg' })
+
+    act(() => result.current.onFilesAccepted('images', [file]))
+    await waitFor(() => expect(result.current.mode).toBe('images'))
+    expect(result.current.preparedPayload?.mode).toBe('images')
+
+    act(() => result.current.removePage(1))
+    expect(result.current.pages).toHaveLength(0)
+    expect(result.current.preparedPayload).toBeNull()
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:staging-1')
+  })
+
+  it('revokes tracked thumbnail URLs and destroys the PDF session on unmount', async () => {
+    const { result, unmount } = renderHook(() => useUploadStaging())
+    const file = new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' })
+
+    act(() => result.current.onFilesAccepted('pdf', [file]))
+    await waitFor(() => expect(result.current.mode).toBe('pdf'))
+    act(() => result.current.requestThumbnail(1))
+    await waitFor(() => expect(result.current.pages[0].thumbnailUrl).toBe('blob:staging-1'))
+
+    unmount()
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:staging-1')
+    expect(mockDestroyPdf).toHaveBeenCalledOnce()
+  })
+})

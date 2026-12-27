@@ -58,7 +58,7 @@ describe('AppShell', () => {
     expect(screen.getByText('Informational review, not legal advice.')).toBeTruthy()
     expect(screen.getByRole('navigation', { name: 'Footer navigation' })).toBeTruthy()
     expect(
-      screen.getByRole('heading', { name: 'Know what to discuss before you sign.' }),
+      screen.getByRole('heading', { name: 'Prepare your lease for review' }),
     ).toBeTruthy()
   })
 
@@ -96,7 +96,7 @@ describe('AppShell', () => {
       }),
     )
     expect(
-      await screen.findByRole('heading', { name: 'Know what to discuss before you sign.' }),
+      await screen.findByRole('heading', { name: 'Prepare your lease for review' }),
     ).toBeTruthy()
     expect(screen.getByText('Informational review, not legal advice.')).toBeTruthy()
   })
