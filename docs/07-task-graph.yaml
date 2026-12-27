@@ -1454,7 +1454,7 @@ features:
       health checks.
     verification_command: cd backend && uv run pytest apps/api/tests/test_health_route.py
       -v
-    status: todo
+    status: done
   - id: F05-T03
     title: Implement strict multipart admission parser and pre-stream validators for
       POST /api/scan
