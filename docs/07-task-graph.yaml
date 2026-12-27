@@ -1771,7 +1771,7 @@ features:
       GET /api/health dispatch on initial mount, and route transitions between '/'
       and '/privacy'.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/components/layout/__tests__/AppShell.test.tsx
-    status: todo
+    status: done
   - id: F06-T04
     title: Implement native Canvas photo normalizer with EXIF auto-rotation, high-quality
       resize, and JPEG 0.85 export
