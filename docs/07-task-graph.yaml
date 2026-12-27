@@ -2936,4 +2936,4 @@ features:
       'ZDR Fail-Closed', 'Hexagonal Purity', 'Zero-PII Telemetry', 'Contract Parity',
       'MIT License Hygiene', 'stress-512m')); assert all(k in ag for k in ('backend-ci',
       'frontend-ci', 'e2e-smoke', 'security', 'make stress-512m'))"
-    status: todo
+    status: done
