@@ -9,13 +9,16 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
+from scanner_core.rulebooks import InMemoryRulebookRegistry
 
 from api.adapters.rate_limiter_factory import build_rate_limiter
 from api.boot_guard import validate_production_boot_guard
+from api.concurrency import ScanConcurrencyBulkhead
 from api.config import ApiSettings
 from api.errors import register_error_handlers
 from api.middleware import MaxBodySizeMiddleware, configure_cors
 from api.observability.logger import AllowlistJsonFormatter
+from api.routes.health import router as health_router
 from api.security.turnstile import CloudflareTurnstileVerifier
 
 
@@ -49,6 +52,8 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
         try:
             app.state.settings = app_settings
             app.state.http_client = http_client
+            app.state.scan_concurrency_bulkhead = ScanConcurrencyBulkhead(app_settings)
+            app.state.rulebook_registry = InMemoryRulebookRegistry()
             app.state.turnstile_verifier = CloudflareTurnstileVerifier(
                 http_client,
                 app_settings.turnstile_secret_key,
@@ -59,6 +64,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
             await http_client.aclose()
 
     app = FastAPI(lifespan=lifespan)
+    app.include_router(health_router)
     app.add_middleware(
         MaxBodySizeMiddleware,
         max_upload_bytes=app_settings.max_upload_bytes,
