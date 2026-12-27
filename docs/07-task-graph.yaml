@@ -2078,9 +2078,9 @@ features:
     - Vitest + RTL tests mock @marsidev/react-turnstile to verify token resolution,
       15s timeout rejection, onError rejection, onExpire auto-reset, and unmount timer
       cleanup.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/components/security/__tests__/TurnstileShield.test.tsx
-    status: todo
+    verification_command: npm --prefix frontend run typecheck && npm --prefix frontend
+      run test -- --run src/components/security/__tests__/TurnstileShield.test.tsx
+    status: done
   - id: F07-T03
     title: Implement fetch() + eventsource-parser SSE scan client with pre-stream
       error handling and Zod validation
