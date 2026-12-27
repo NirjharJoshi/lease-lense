@@ -1619,7 +1619,7 @@ features:
       in tests.
     verification_command: cd backend && uv run pytest apps/api/tests/test_app_wiring.py
       -v
-    status: todo
+    status: done
   - id: F05-T07
     title: Add FastAPI ASGI integration test suite for upload modes, bulkhead queuing,
       and disconnect cancellation

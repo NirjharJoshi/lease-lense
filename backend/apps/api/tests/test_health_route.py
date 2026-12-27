@@ -6,8 +6,8 @@ from unittest.mock import Mock
 
 from api.concurrency import ScanConcurrencyBulkhead
 from api.config import ApiSettings
+from api.dependencies import get_rulebook_registry, get_scan_concurrency_bulkhead
 from api.main import create_app
-from api.routes.health import get_rulebook_registry, get_scan_concurrency_bulkhead
 from fastapi.testclient import TestClient
 from scanner_core.ports import RulebookRegistry
 from scanner_core.rulebooks import InMemoryRulebookRegistry
