@@ -2120,9 +2120,9 @@ features:
     - Unit tests verify multi-chunk UTF-8 SSE frame reassembly, keepalive comment
       handling, all 8 event types, malformed done payload Zod rejection, pre-stream
       403/413/422/429 parsing, and mid-stream AbortController cancellation.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/services/__tests__/scanStreamClient.test.ts
-    status: todo
+    verification_command: npm --prefix frontend run typecheck && npm --prefix frontend
+      run test -- --run src/services/__tests__/scanStreamClient.test.ts
+    status: done
   - id: F07-T04
     title: Implement sessionStorage active-report manager (rrs_active_report_v1) and
       JSON report exporter
