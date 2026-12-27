@@ -2557,7 +2557,7 @@ features:
       tests/evals/test_live_eval_vision_and_triage.py && uv run --directory backend
       ruff check tests/evals/test_live_eval_vision_and_triage.py && uv run --directory
       backend mypy --strict tests/evals/test_live_eval_vision_and_triage.py
-    status: todo
+    status: done
   - id: F08-T06
     title: Configure Playwright Chromium harness with real mock FastAPI and Vite preview
       webServers
