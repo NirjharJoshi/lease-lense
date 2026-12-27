@@ -6,7 +6,6 @@ from datetime import datetime
 from typing import Any
 
 import pytest
-
 from api.observability.logger import (
     ALLOWED_LOG_KEYS,
     AllowlistJsonFormatter,

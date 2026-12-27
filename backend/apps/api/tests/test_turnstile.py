@@ -7,11 +7,10 @@ from urllib.parse import parse_qs
 
 import httpx
 import pytest
-from fastapi import FastAPI, Request
-from fastapi.testclient import TestClient
-
 from api.errors import ApiHttpError, HttpErrorCode, register_error_handlers
 from api.security.turnstile import CloudflareTurnstileVerifier
+from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
 
 _SECRET_KEY = "synthetic-test-secret"
 _SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"

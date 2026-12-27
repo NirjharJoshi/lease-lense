@@ -58,9 +58,7 @@ def _copy_finding(
     )
 
 
-def verify_quotes(
-    findings: Sequence[Finding], pages: Sequence[ExtractedPage]
-) -> list[Finding]:
+def verify_quotes(findings: Sequence[Finding], pages: Sequence[ExtractedPage]) -> list[Finding]:
     """Return copied findings with quote evidence verified against extracted pages.
 
     Digital quote matches use rapidfuzz partial_ratio. A failed cited-page match
@@ -87,9 +85,7 @@ def verify_quotes(
 
         cited_page_number = finding.source_ref.page_number
         cited_page = (
-            pages_by_number.get(cited_page_number)
-            if cited_page_number is not None
-            else None
+            pages_by_number.get(cited_page_number) if cited_page_number is not None else None
         )
         if cited_page is not None and cited_page.mode == "vision_image":
             verified_findings.append(

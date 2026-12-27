@@ -92,10 +92,7 @@ def test_extract_deduped_page_text_orders_tables_by_top_coordinate() -> None:
 
     result = extract_deduped_page_text(page)
 
-    assert result == (
-        "| Upper |\n| --- |\n| First |\n\n"
-        "| Lower |\n| --- |\n| Second |"
-    )
+    assert result == ("| Upper |\n| --- |\n| First |\n\n| Lower |\n| --- |\n| Second |")
 
 
 def test_compute_text_quality_reports_non_whitespace_and_printable_ratio() -> None:

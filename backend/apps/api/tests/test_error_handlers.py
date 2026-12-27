@@ -4,13 +4,11 @@ import json
 from typing import Any
 
 import pytest
+from api.errors import ApiHttpError, HttpErrorCode, register_error_handlers
+from api.observability.logger import ALLOWED_LOG_KEYS
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
-
-from api.errors import ApiHttpError, HttpErrorCode, register_error_handlers
-from api.observability.logger import ALLOWED_LOG_KEYS
-
 
 _ERROR_CASES = [
     (HttpErrorCode.INVALID_REQUEST, 400),

@@ -31,9 +31,7 @@ class RuleCategorySpec:
             raise ValueError("typical_severities must not be empty")
         if self.missing_clause_trigger is not None and not self.missing_clause_trigger.strip():
             raise ValueError("missing_clause_trigger must be non-empty when provided")
-        if (self.safeguard_tier == SafeguardTier.NONE) != (
-            self.missing_clause_trigger is None
-        ):
+        if (self.safeguard_tier == SafeguardTier.NONE) != (self.missing_clause_trigger is None):
             raise ValueError("safeguard tier and missing-clause trigger must agree")
 
 
