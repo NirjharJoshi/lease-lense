@@ -2262,9 +2262,9 @@ features:
       empty or broken tab panels.
     - Vitest + RTL tests verify channel tab switching, Soft/Firm tone switching, clipboard
       copy calls and feedback state, and empty-edits fallback.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/components/results/__tests__/NegotiationPanel.test.tsx
-    status: todo
+    verification_command: cd frontend && npm exec tsc -- --noEmit && npm exec vitest
+      run src/components/results/__tests__/NegotiationPanel.test.tsx
+    status: done
   - id: F07-T08
     title: Implement useLeaseScan orchestrator, ScanResultsWorkspace, and wire full
       scan/cancel/clear lifecycle into ScanPage
