@@ -2771,7 +2771,7 @@ features:
     - Root Makefile exposes all standard DX targets (setup, dev, dev-be, dev-fe, sync-contracts,
       test, lint, stress-512m) with make stress-512m executing backend/scripts/stress_512m.py.
     verification_command: make stress-512m
-    status: todo
+    status: done
   - id: F09-T04
     title: Implement backend and frontend MIT runtime license denylist audits
     type: ci

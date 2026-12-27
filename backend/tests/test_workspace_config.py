@@ -39,6 +39,7 @@ def test_scanner_core_has_only_transport_agnostic_runtime_dependencies() -> None
     assert dependency_names(project["project"]["dependencies"]) == {
         "pydantic",
         "pdfplumber",
+        "pillow",
         "pypdfium2",
         "openai",
         "rapidfuzz",
@@ -58,6 +59,7 @@ def test_api_uses_workspace_core_and_owns_edge_dependencies() -> None:
         "sse-starlette",
         "upstash-redis",
         "httpx",
+        "pydantic-settings",
         "python-multipart",
     }
     assert project["tool"]["uv"]["sources"]["scanner-core"]["workspace"] is True

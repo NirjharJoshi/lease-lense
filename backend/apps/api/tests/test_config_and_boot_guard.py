@@ -1,9 +1,9 @@
 """Tests for API settings parsing and production startup validation."""
 
 import pytest
-
 from api.boot_guard import validate_production_boot_guard
 from api.config import ApiSettings
+from pydantic import ValidationError
 
 _ENV_FIELDS = (
     "APP_ENV",
@@ -20,6 +20,7 @@ _ENV_FIELDS = (
     "EMERGENCY_RATE_LIMIT_HOURLY_MAX",
     "MAX_CONCURRENT_SCANS",
     "QUEUE_TIMEOUT_SECONDS",
+    "MOCK_LLM_DELAY_SECONDS",
 )
 
 
@@ -43,6 +44,7 @@ def test_api_settings_have_safe_local_defaults(monkeypatch: pytest.MonkeyPatch) 
     assert settings.emergency_rate_limit_hourly_max == 1
     assert settings.max_concurrent_scans == 2
     assert settings.queue_timeout_seconds == 20
+    assert settings.mock_llm_delay_seconds == 0.0
 
 
 def test_api_settings_parse_environment_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -61,6 +63,7 @@ def test_api_settings_parse_environment_overrides(monkeypatch: pytest.MonkeyPatc
         "EMERGENCY_RATE_LIMIT_HOURLY_MAX": "3",
         "MAX_CONCURRENT_SCANS": "4",
         "QUEUE_TIMEOUT_SECONDS": "30",
+        "MOCK_LLM_DELAY_SECONDS": "3.5",
     }
     for name, value in env_values.items():
         monkeypatch.setenv(name, value)
@@ -84,6 +87,14 @@ def test_api_settings_parse_environment_overrides(monkeypatch: pytest.MonkeyPatc
     assert settings.emergency_rate_limit_hourly_max == 3
     assert settings.max_concurrent_scans == 4
     assert settings.queue_timeout_seconds == 30
+    assert settings.mock_llm_delay_seconds == 3.5
+
+
+@pytest.mark.parametrize("delay", ["-1", "nan", "inf", "-inf", "invalid"])
+def test_mock_llm_delay_rejects_invalid_values(monkeypatch: pytest.MonkeyPatch, delay: str) -> None:
+    monkeypatch.setenv("MOCK_LLM_DELAY_SECONDS", delay)
+    with pytest.raises(ValidationError):
+        ApiSettings(_env_file=None)
 
 
 @pytest.mark.parametrize(
