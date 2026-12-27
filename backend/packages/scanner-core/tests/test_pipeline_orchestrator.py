@@ -323,11 +323,19 @@ def test_pipeline_cleans_page_buffers_when_cancelled() -> None:
 def test_build_factory_selects_mock_and_openrouter_modes() -> None:
     mock_pipeline = build_scan_pipeline(environment={"LLM_MODE": "mock"})
     assert isinstance(mock_pipeline._llm_client, MockLlmClient)
+    assert mock_pipeline._llm_client._stage_delay_seconds == 0.0
+
+    delayed_pipeline = build_scan_pipeline(
+        environment={"LLM_MODE": "mock", "MOCK_LLM_DELAY_SECONDS": "5"}
+    )
+    assert isinstance(delayed_pipeline._llm_client, MockLlmClient)
+    assert delayed_pipeline._llm_client._stage_delay_seconds == 5.0
 
     live_pipeline = build_scan_pipeline(
         environment={
             "LLM_MODE": "openrouter",
             "OPENROUTER_API_KEY": "synthetic-test-key",
+            "MOCK_LLM_DELAY_SECONDS": "not-a-number",
         }
     )
     live_client = live_pipeline._llm_client

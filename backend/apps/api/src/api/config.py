@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -25,6 +25,7 @@ class ApiSettings(BaseSettings):
     emergency_rate_limit_hourly_max: int = 1
     max_concurrent_scans: int = 2
     queue_timeout_seconds: int = 20
+    mock_llm_delay_seconds: float = Field(default=0.0, ge=0, allow_inf_nan=False)
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

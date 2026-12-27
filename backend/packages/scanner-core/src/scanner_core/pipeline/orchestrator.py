@@ -261,7 +261,9 @@ def build_scan_pipeline(
     if selected_llm_client is None:
         mode = environment_values.get("LLM_MODE", "openrouter").strip().lower()
         if mode == "mock":
-            selected_llm_client = MockLlmClient()
+            selected_llm_client = MockLlmClient(
+                stage_delay_seconds=float(environment_values.get("MOCK_LLM_DELAY_SECONDS", "0.0"))
+            )
         elif mode == "openrouter":
             resolver = EnvOwnerKeyResolver(
                 environment_values,
