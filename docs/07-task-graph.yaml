@@ -1845,7 +1845,7 @@ features:
       pdfDoc.destroy(); unit tests verify >15 page rejection, serialized single-canvas
       rendering, <=240px scaling, and cleanup invariants.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/lib/media/__tests__/pdfSession.test.ts
-    status: todo
+    status: done
   - id: F06-T06
     title: Implement strict-mode react-dropzone upload component and client-side guardrail
       validators
