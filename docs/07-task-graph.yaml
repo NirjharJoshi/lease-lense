@@ -1537,7 +1537,7 @@ features:
       and lease document text are never serialized to clients.
     verification_command: cd backend && uv run pytest apps/api/tests/test_sse_bridge.py
       -v
-    status: todo
+    status: done
   - id: F05-T05
     title: Implement POST /api/scan SSE streaming endpoint with keepalive, disconnect
       cancellation, and RAM wipe
