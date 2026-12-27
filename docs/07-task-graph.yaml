@@ -1808,7 +1808,7 @@ features:
       downscale dimensions, JPEG 0.85 encoding, and guaranteed canvas/bitmap cleanup
       on both success and failure.
     verification_command: cd frontend && npm run typecheck && npx vitest run src/lib/media/__tests__/photoNormalizer.test.ts
-    status: todo
+    status: done
   - id: F06-T05
     title: Implement pdfjs-dist document session manager and sequential single-canvas
       page renderer
