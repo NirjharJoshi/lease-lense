@@ -24,6 +24,7 @@ api = { workspace = true }
 dev = [
     "mypy>=2.5.0",
     "pytest>=9.2.0",
+    "reportlab>=4.4.0",
     "ruff>=0.17.8",
 ]
 
