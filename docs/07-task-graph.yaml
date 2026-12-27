@@ -1425,7 +1425,7 @@ features:
       log_event calls with zero document or IP data.
     verification_command: cd backend && uv run pytest apps/api/tests/test_concurrency_bulkhead.py
       -v
-    status: todo
+    status: done
   - id: F05-T02
     title: Implement GET /api/health endpoint reporting versions and active concurrency
     type: api
