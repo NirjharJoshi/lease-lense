@@ -2683,7 +2683,7 @@ features:
     verification_command: docker build -f backend/apps/api/Dockerfile -t rent-scanner-api:local
       backend && docker run --rm --entrypoint id rent-scanner-api:local | grep -q
       'appuser'
-    status: todo
+    status: done
   - id: F09-T02
     title: Add frontend dev Dockerfile, root docker-compose.yml parity stack, and
       Render blueprint

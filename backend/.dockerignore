@@ -1,0 +1,17 @@
+# Do not send local environments, caches, secrets, or test fixtures to the builder.
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+**/.pytest_cache/
+.mypy_cache/
+**/.mypy_cache/
+.ruff_cache/
+**/.ruff_cache/
+.env*
+**/.env*
+tests/
+**/tests/
+*.pyc
+**/*.pyc
