@@ -2000,7 +2000,7 @@ features:
       for all generated URLs and pdfDoc.destroy().'
     verification_command: cd frontend && npm run typecheck && npm run lint && npx
       vitest run
-    status: todo
+    status: done
 - id: F07
   name: Frontend Turnstile, SSE Client & Scan Results Workspace
   goal: Connect uploads to POST /api/scan with on-demand Turnstile tokens, live SSE

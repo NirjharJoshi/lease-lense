@@ -12,7 +12,7 @@ describe('App', () => {
     )
 
     expect(
-      screen.getByRole('heading', { name: 'Know what to discuss before you sign.' }),
+      screen.getByRole('heading', { name: 'Prepare your lease for review' }),
     ).toBeTruthy()
   })
 })

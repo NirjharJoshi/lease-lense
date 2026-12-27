@@ -1,0 +1,241 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ScanPage } from '../ScanPage'
+import type { PreparedUploadPayload } from '../../types/upload'
+
+const { mockOpenPdf, mockRenderThumbnail, mockDestroyPdf, mockNormalizePhoto } = vi.hoisted(() => ({
+  mockOpenPdf: vi.fn(),
+  mockRenderThumbnail: vi.fn(),
+  mockDestroyPdf: vi.fn(),
+  mockNormalizePhoto: vi.fn(),
+}))
+
+vi.mock('../../lib/media/pdfSession', () => ({
+  PdfDocumentSession: { open: mockOpenPdf },
+  PdfSessionError: class PdfSessionError extends Error {},
+}))
+
+vi.mock('../../lib/media/photoNormalizer', () => ({
+  normalizePhoto: mockNormalizePhoto,
+  PhotoNormalizationError: class PhotoNormalizationError extends Error {},
+}))
+
+vi.mock('../../components/redaction/BlackoutEditorModal', () => ({
+  BlackoutEditorModal: (props: {
+    readonly isOpen: boolean
+    readonly mode: 'pdf' | 'images'
+    readonly pageNumber: number
+    readonly onSave: (result: {
+      readonly mode: 'pdf' | 'images'
+      readonly pageNumber: number
+      readonly redactions: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[]
+      readonly flattenedBlob: Blob
+      readonly thumbnailBlob: Blob
+    }) => void | Promise<void>
+  }) =>
+    props.isOpen ? (
+      <button
+        onClick={() =>
+          void props.onSave({
+            mode: props.mode,
+            pageNumber: props.pageNumber,
+            redactions: [{ x: 0.1, y: 0.2, w: 0.25, h: 0.15 }],
+            flattenedBlob: new Blob(['black-pixels'], { type: 'image/jpeg' }),
+            thumbnailBlob: new Blob(['redacted-thumbnail'], { type: 'image/jpeg' }),
+          })
+        }
+        type="button"
+      >
+        Save fixture redaction
+      </button>
+    ) : null,
+}))
+
+const pdfSession = {
+  numPages: 2,
+  renderThumbnail: mockRenderThumbnail,
+  destroy: mockDestroyPdf,
+}
+
+let createObjectUrl: ReturnType<typeof vi.fn>
+let revokeObjectUrl: ReturnType<typeof vi.fn>
+let originalCreateObjectUrl: PropertyDescriptor | undefined
+let originalRevokeObjectUrl: PropertyDescriptor | undefined
+function setBrowserMocks() {
+  originalCreateObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
+  originalRevokeObjectUrl = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL')
+  let sequence = 0
+  createObjectUrl = vi.fn(() => `blob:scan-page-${++sequence}`)
+  revokeObjectUrl = vi.fn()
+  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl })
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl })
+
+  class MockIntersectionObserver implements IntersectionObserver {
+    readonly root: Element | Document | null = null
+    readonly rootMargin = '0px'
+    readonly thresholds = [0]
+
+    constructor(private readonly callback: IntersectionObserverCallback) {}
+
+    observe(target: Element): void {
+      const bounds = target.getBoundingClientRect()
+      this.callback(
+        [
+          {
+            boundingClientRect: bounds,
+            intersectionRatio: 1,
+            intersectionRect: bounds,
+            isIntersecting: true,
+            rootBounds: null,
+            target,
+            time: performance.now(),
+          },
+        ],
+        this,
+      )
+    }
+
+    disconnect(): void {}
+    unobserve(): void {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return []
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', MockIntersectionObserver)
+}
+
+function restoreBrowserMocks() {
+  vi.unstubAllGlobals()
+  if (originalCreateObjectUrl) {
+    Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrl)
+  } else {
+    Reflect.deleteProperty(URL, 'createObjectURL')
+  }
+  if (originalRevokeObjectUrl) {
+    Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectUrl)
+  } else {
+    Reflect.deleteProperty(URL, 'revokeObjectURL')
+  }
+}
+
+function TestOutlet() {
+  return <Outlet context={{ status: 'ready' }} />
+}
+
+function renderScanPage(props: {
+  readonly onReadyToScan?: (payload: PreparedUploadPayload) => void
+} = {}) {
+  return render(
+    <MemoryRouter initialEntries={['/']}>
+      <Routes>
+        <Route element={<TestOutlet />}>
+          <Route index element={<ScanPage {...props} renderSubmitSlot={() => <p>Scan slot</p>} />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+function getFileInput(): HTMLInputElement {
+  const input = screen.getByLabelText('Choose lease PDF or JPG/PNG photos')
+  if (!(input instanceof HTMLInputElement)) throw new Error('Expected a file input.')
+  return input
+}
+
+function getLatestPayload(onReadyToScan: ReturnType<typeof vi.fn>): PreparedUploadPayload {
+  const latest = onReadyToScan.mock.lastCall?.[0] as PreparedUploadPayload | undefined
+  if (!latest) throw new Error('Expected a prepared upload payload.')
+  return latest
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  setBrowserMocks()
+  mockOpenPdf.mockResolvedValue(pdfSession)
+  mockRenderThumbnail.mockResolvedValue(new Blob(['pdf-thumbnail'], { type: 'image/jpeg' }))
+  mockDestroyPdf.mockResolvedValue(undefined)
+  mockNormalizePhoto.mockImplementation(async () => ({
+    normalizedBlob: new Blob(['normalized-photo'], { type: 'image/jpeg' }),
+    thumbnailBlob: new Blob(['photo-thumbnail'], { type: 'image/jpeg' }),
+    width: 1200,
+    height: 900,
+    thumbnailWidth: 240,
+    thumbnailHeight: 180,
+  }))
+})
+
+afterEach(() => {
+  cleanup()
+  restoreBrowserMocks()
+})
+
+describe('ScanPage upload workspace', () => {
+  it('stages a PDF, lazily renders its thumbnail, and sends only the redacted page override', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const onReadyToScan = vi.fn()
+    renderScanPage({ onReadyToScan })
+
+    await user.upload(getFileInput(), new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }))
+    await screen.findByAltText('Page 1 thumbnail')
+    expect(mockRenderThumbnail).toHaveBeenCalledWith(1)
+
+    const pageOne = screen.getByRole('article', { name: 'Page 1' })
+    await user.click(within(pageOne).getByRole('button', { name: 'Blackout / Redact' }))
+    await user.click(screen.getByRole('button', { name: 'Save fixture redaction' }))
+
+    await waitFor(() => {
+      const payload = getLatestPayload(onReadyToScan)
+      expect(payload.mode).toBe('pdf')
+      if (payload.mode !== 'pdf') throw new Error('Expected PDF mode.')
+      expect(payload.pages.filter((page) => page.overrideBlob).map((page) => page.pageNumber)).toEqual([1])
+    })
+    expect(screen.getByText(/Prepared upload:/)).toBeTruthy()
+    expect(screen.getByText('Scan slot')).toBeTruthy()
+  })
+
+  it('replaces the normalized photo blob after blackout redaction', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const onReadyToScan = vi.fn()
+    renderScanPage({ onReadyToScan })
+
+    await user.upload(getFileInput(), new File(['raw-photo'], 'page.jpg', { type: 'image/jpeg' }))
+    await screen.findByAltText('Page 1 thumbnail')
+    const initialPayload = getLatestPayload(onReadyToScan)
+    if (initialPayload.mode !== 'images') throw new Error('Expected Photo Mode.')
+    const normalizedBlob = initialPayload.files[0]
+
+    const pageOne = screen.getByRole('article', { name: 'Page 1' })
+    await user.click(within(pageOne).getByRole('button', { name: 'Blackout / Redact' }))
+    await user.click(screen.getByRole('button', { name: 'Save fixture redaction' }))
+
+    await waitFor(async () => {
+      const payload = getLatestPayload(onReadyToScan)
+      expect(payload.mode).toBe('images')
+      if (payload.mode !== 'images') throw new Error('Expected Photo Mode.')
+      expect(payload.files[0]).not.toBe(normalizedBlob)
+      expect(payload.files[0].size).toBe(new Blob(['black-pixels']).size)
+    })
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-1')
+  })
+
+  it('revokes every generated thumbnail URL and destroys the PDF session on clear and unmount', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const { unmount } = renderScanPage()
+    await user.upload(getFileInput(), new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }))
+    await screen.findByAltText('Page 1 thumbnail')
+
+    await user.click(screen.getByRole('button', { name: 'Clear Upload' }))
+    await waitFor(() => expect(mockDestroyPdf).toHaveBeenCalledTimes(1))
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-1')
+    expect(screen.queryByRole('heading', { name: 'Review pages' })).toBeNull()
+
+    await user.upload(getFileInput(), new File(['%PDF-1.7'], 'lease-again.pdf', { type: 'application/pdf' }))
+    await screen.findByAltText('Page 1 thumbnail')
+    unmount()
+
+    expect(mockDestroyPdf).toHaveBeenCalledTimes(2)
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-2')
+  })
+})
