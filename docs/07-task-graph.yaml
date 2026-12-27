@@ -2893,7 +2893,7 @@ features:
       '.github/workflows/security.yml', '.github/workflows/live-eval.yml'); docs=[yaml.safe_load(pathlib.Path(p).read_text())
       for p in paths]; on_live=docs[2].get('on', docs[2].get(True)); assert list(on_live.keys())
       == ['workflow_dispatch']"
-    status: todo
+    status: done
   - id: F09-T07
     title: Add PR Non-Negotiable Invariants template and AGENTS.md engineering runbook
     type: infra

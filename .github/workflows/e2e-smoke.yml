@@ -1,0 +1,124 @@
+name: E2E Smoke
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    outputs:
+      e2e: ${{ steps.filter.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect application, contract, and E2E workflow changes
+        id: filter
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            git ls-files -z > "$RUNNER_TEMP/changed-paths"
+          else
+            git diff --no-renames --name-only -z "$BASE_SHA" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-paths"
+          fi
+          changed=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              frontend/*|backend/*|contracts/*|.github/workflows/e2e-smoke.yml)
+                changed=true
+                break
+                ;;
+            esac
+          done < "$RUNNER_TEMP/changed-paths"
+          printf 'e2e=%s\n' "$changed" >> "$GITHUB_OUTPUT"
+
+  e2e-checks:
+    needs: paths
+    if: needs.paths.outputs.e2e == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked backend workspace
+        run: uv sync --directory ../backend --frozen --all-packages
+      - name: Install locked frontend dependencies
+        run: npm ci
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Build Vite frontend
+        run: npm run build
+        env:
+          VITE_API_BASE_URL: http://127.0.0.1:8000
+          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      - name: Run browser-to-FastAPI smoke test
+        run: npm run test:e2e -- --reporter=list,html
+        env:
+          APP_ENV: development
+          LLM_MODE: mock
+          RATE_LIMIT_BACKEND: memory
+      - name: Upload Playwright traces and report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-smoke-failure
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-smoke:
+    name: e2e-smoke
+    if: always()
+    needs: [paths, e2e-checks]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require checks for relevant changes
+        shell: bash
+        env:
+          PATHS_RESULT: ${{ needs.paths.result }}
+          E2E_CHANGED: ${{ needs.paths.outputs.e2e }}
+          CHECKS_RESULT: ${{ needs.e2e-checks.result }}
+        run: |
+          if [[ "$PATHS_RESULT" != success ]]; then
+            printf 'E2E path detection failed: %s\n' "$PATHS_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$E2E_CHANGED" == true && "$CHECKS_RESULT" == success ]]; then
+            printf 'E2E smoke test passed.\n'
+          elif [[ "$E2E_CHANGED" == false && "$CHECKS_RESULT" == skipped ]]; then
+            printf 'No application, contract, or E2E workflow changes; smoke test skipped.\n'
+          else
+            printf 'E2E checks not satisfied (changed=%s, result=%s).\n' "$E2E_CHANGED" "$CHECKS_RESULT" >&2
+            exit 1
+          fi
