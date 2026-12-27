@@ -2351,9 +2351,9 @@ features:
       error banner, and SSE NO_VALID_ENGLISH_LEASE_PAGES skipped-pages display.'
     - Full frontend TypeScript check and Vitest suite pass with zero warnings or leaked
       timers.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run
-    status: todo
+    verification_command: npm --prefix frontend run typecheck && npm --prefix frontend
+      run test -- --run
+    status: done
 - id: F08
   name: Synthetic Fixtures, Playwright E2E Smoke & Golden Eval Suite
   goal: Create MIT-safe synthetic lease fixtures, a single-spec Playwright Chromium
