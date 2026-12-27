@@ -2592,7 +2592,7 @@ features:
     - Adds Makefile targets e2e and live-eval aligned with zero-cost contributor DX.
     verification_command: npm --prefix frontend exec playwright -- --version && npm
       --prefix frontend run typecheck
-    status: todo
+    status: done
   - id: F08-T07
     title: Implement single-spec Playwright Chromium E2E smoke test for upload, blackout,
       SSE scan, and Clear Scan

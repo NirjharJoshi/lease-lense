@@ -1,4 +1,4 @@
-.PHONY: setup dev dev-be dev-fe sync-contracts test lint format format-check stress-512m
+.PHONY: setup dev dev-be dev-fe sync-contracts test lint format format-check stress-512m e2e live-eval
 
 setup:
 	test -f .env || cp .env.example .env
@@ -38,3 +38,10 @@ lint: format-check
 
 stress-512m:
 	uv run --directory backend python scripts/stress_512m.py
+
+e2e:
+	npm --prefix frontend exec playwright -- install chromium
+	npm --prefix frontend run test:e2e
+
+live-eval:
+	uv run --directory backend pytest -m live_eval
