@@ -1,0 +1,101 @@
+name: Backend CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect backend and contract changes
+        id: filter
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            git ls-files -z > "$RUNNER_TEMP/changed-paths"
+          else
+            git diff --no-renames --name-only -z "$BASE_SHA" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-paths"
+          fi
+          changed=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              backend/*|contracts/*|.github/workflows/backend-ci.yml)
+                changed=true
+                break
+                ;;
+            esac
+          done < "$RUNNER_TEMP/changed-paths"
+          printf 'backend=%s\n' "$changed" >> "$GITHUB_OUTPUT"
+
+  backend-checks:
+    needs: paths
+    if: needs.paths.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install locked backend workspace
+        run: uv sync --frozen --all-packages
+      - name: Ruff lint
+        run: uv run --no-sync ruff check .
+      - name: Ruff formatting
+        run: uv run --no-sync ruff format --check .
+      - name: Strict mypy
+        run: uv run --no-sync mypy --strict packages/scanner-core/src apps/api/src
+      - name: Verify exported contracts
+        run: uv run --no-sync python scripts/export_contracts.py --check
+      - name: Unit, integration, boundary, and log-leak tests
+        run: uv run --no-sync pytest tests packages/scanner-core/tests apps/api/tests -m 'not live_eval'
+      - name: Audit production Python licenses
+        run: uv run --no-sync python scripts/check_licenses.py
+
+  backend-ci:
+    name: backend-ci
+    if: always()
+    needs: [paths, backend-checks]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require checks for relevant changes
+        shell: bash
+        env:
+          PATHS_RESULT: ${{ needs.paths.result }}
+          BACKEND_CHANGED: ${{ needs.paths.outputs.backend }}
+          CHECKS_RESULT: ${{ needs.backend-checks.result }}
+        run: |
+          if [[ "$PATHS_RESULT" != success ]]; then
+            printf 'Backend path detection failed: %s\n' "$PATHS_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$BACKEND_CHANGED" == true && "$CHECKS_RESULT" == success ]]; then
+            printf 'Backend checks passed.\n'
+          elif [[ "$BACKEND_CHANGED" == false && "$CHECKS_RESULT" == skipped ]]; then
+            printf 'No backend or contract changes; checks skipped.\n'
+          else
+            printf 'Backend checks not satisfied (changed=%s, result=%s).\n' "$BACKEND_CHANGED" "$CHECKS_RESULT" >&2
+            exit 1
+          fi

@@ -1,0 +1,97 @@
+name: Frontend CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect frontend and contract changes
+        id: filter
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            git ls-files -z > "$RUNNER_TEMP/changed-paths"
+          else
+            git diff --no-renames --name-only -z "$BASE_SHA" "$GITHUB_SHA" > "$RUNNER_TEMP/changed-paths"
+          fi
+          changed=false
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              frontend/*|contracts/*|.github/workflows/frontend-ci.yml)
+                changed=true
+                break
+                ;;
+            esac
+          done < "$RUNNER_TEMP/changed-paths"
+          printf 'frontend=%s\n' "$changed" >> "$GITHUB_OUTPUT"
+
+  frontend-checks:
+    needs: paths
+    if: needs.paths.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked frontend dependencies
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Vitest and golden contract parity
+        run: npm run test -- --run
+      - name: Production build
+        run: npm run build
+      - name: Audit production npm licenses
+        run: npm run check:licenses
+
+  frontend-ci:
+    name: frontend-ci
+    if: always()
+    needs: [paths, frontend-checks]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require checks for relevant changes
+        shell: bash
+        env:
+          PATHS_RESULT: ${{ needs.paths.result }}
+          FRONTEND_CHANGED: ${{ needs.paths.outputs.frontend }}
+          CHECKS_RESULT: ${{ needs.frontend-checks.result }}
+        run: |
+          if [[ "$PATHS_RESULT" != success ]]; then
+            printf 'Frontend path detection failed: %s\n' "$PATHS_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$FRONTEND_CHANGED" == true && "$CHECKS_RESULT" == success ]]; then
+            printf 'Frontend checks passed.\n'
+          elif [[ "$FRONTEND_CHANGED" == false && "$CHECKS_RESULT" == skipped ]]; then
+            printf 'No frontend or contract changes; checks skipped.\n'
+          else
+            printf 'Frontend checks not satisfied (changed=%s, result=%s).\n' "$FRONTEND_CHANGED" "$CHECKS_RESULT" >&2
+            exit 1
+          fi

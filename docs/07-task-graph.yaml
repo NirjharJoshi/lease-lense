@@ -2853,7 +2853,7 @@ features:
     verification_command: uv run --with pyyaml python -c "import yaml, pathlib; [yaml.safe_load(pathlib.Path(p).read_text())
       for p in ('.github/workflows/backend-ci.yml', '.github/workflows/frontend-ci.yml')];
       print('CI workflows valid')"
-    status: todo
+    status: done
   - id: F09-T06
     title: Create E2E Smoke, Gitleaks Security, and Manual Live-Eval GitHub Actions
       workflows
