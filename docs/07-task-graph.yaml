@@ -2627,7 +2627,7 @@ features:
       JSON payload that survives a page reload, then clicks Clear Scan and asserts
       rrs_active_report_v1 is removed and the UI resets cleanly to the upload screen.
     verification_command: npm --prefix frontend run test:e2e
-    status: todo
+    status: done
 - id: F09
   name: Production Runtime, 512 MB Stress Gate & CI/CD Automation
   goal: Package the single-worker 512 MB production Docker runtime, local Docker parity,
