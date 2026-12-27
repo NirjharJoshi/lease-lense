@@ -17,6 +17,7 @@
     "@marsidev/react-turnstile": "^1.7.0",
     "@tailwindcss/vite": "^4.3.5",
     "clsx": "^2.1.1",
+    "eventsource-parser": "^4.1.4",
     "lucide-react": "^1.96.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

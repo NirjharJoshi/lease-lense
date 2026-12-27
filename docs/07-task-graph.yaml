@@ -2045,9 +2045,9 @@ features:
       RATE_LIMIT_EXCEEDED) plus typed client-side error normalization helpers.
     - Unit tests verify valid parsing, Retry-After header fallback on 429 responses,
       and safe fallback formatting when a non-JSON 5xx proxy error body is returned.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/schemas/__tests__/httpErrors.test.ts
-    status: todo
+    verification_command: npm --prefix frontend run typecheck && npm --prefix frontend
+      run test -- --run src/schemas/__tests__/httpErrors.test.ts
+    status: done
   - id: F07-T02
     title: Implement on-demand TurnstileShield wrapper with 15s timeout and mandatory
       reset handle
