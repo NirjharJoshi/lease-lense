@@ -1496,7 +1496,7 @@ features:
       Retry-After header when exhausted, and wipes RAM buffers on any pre-stream error.
     verification_command: cd backend && uv run pytest apps/api/tests/test_scan_admission.py
       -v
-    status: todo
+    status: done
   - id: F05-T04
     title: Implement SSE event bridge, domain error mapper, and asyncio.to_thread
       scan runner
