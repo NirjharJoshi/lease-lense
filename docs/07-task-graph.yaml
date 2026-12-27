@@ -2155,9 +2155,9 @@ features:
     - Unit tests verify save/load round-trip, corrupt JSON auto-purge, clearActiveReport
       removal, exact rent-scan-<scan_id-short>.json filename format, and URL.revokeObjectURL
       cleanup.
-    verification_command: npm --prefix frontend exec tsc -- --noEmit && npm --prefix
-      frontend exec vitest run src/services/__tests__/reportStorage.test.ts
-    status: todo
+    verification_command: npm --prefix frontend run typecheck && npm --prefix frontend
+      run test -- --run src/services/__tests__/reportStorage.test.ts
+    status: done
   - id: F07-T05
     title: Build live SSE ScanProgressStepper and actionable ScanErrorBanner components
     type: ui
