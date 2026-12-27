@@ -236,6 +236,9 @@ def _fixture_pages() -> tuple[tuple[str, str, tuple[tuple[str, ...], ...]], ...]
             "The sample premises are used for an eleven-month residential term. Rent "
             "is due monthly, and the fictional parties will record repairs in a written "
             "handover note. This page supplies ordinary context for the test fixture.",
+            "The resident accepts an eleven-month non-cancellable lock-in period. If "
+            "the resident leaves early, rent for every remaining lock-in month is still "
+            "due even after the keys are returned to the fictional owner.",
             "No real tenant, landlord, address, account, or executed lease is represented.",
         ),
     )

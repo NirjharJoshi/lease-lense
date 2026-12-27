@@ -2525,7 +2525,7 @@ features:
       tests/evals/test_live_eval_digital.py && uv run --directory backend ruff check
       tests/evals/test_live_eval_digital.py && uv run --directory backend mypy --strict
       tests/evals/test_live_eval_digital.py
-    status: todo
+    status: done
   - id: F08-T05
     title: Implement live_eval golden assertion suite for vision, strikethrough, and
       mixed-junk triage leases (04, 05, 06)
