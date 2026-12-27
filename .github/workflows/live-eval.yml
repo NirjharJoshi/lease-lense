@@ -1,0 +1,51 @@
+name: Live Eval
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage1_model_primary:
+        description: Optional Stage 1 primary OpenRouter model
+        type: string
+        required: false
+      stage1_model_fallback:
+        description: Optional Stage 1 fallback OpenRouter model
+        type: string
+        required: false
+      stage2_model_primary:
+        description: Optional Stage 2 primary OpenRouter model
+        type: string
+        required: false
+      stage2_model_fallback:
+        description: Optional Stage 2 fallback OpenRouter model
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  live-eval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Install locked backend workspace
+        run: uv sync --frozen --all-packages
+      - name: Run live synthetic lease evals with strict ZDR
+        run: uv run pytest -m live_eval
+        env:
+          LLM_MODE: openrouter
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STAGE1_MODEL_PRIMARY: ${{ inputs.stage1_model_primary }}
+          STAGE1_MODEL_FALLBACK: ${{ inputs.stage1_model_fallback }}
+          STAGE2_MODEL_PRIMARY: ${{ inputs.stage2_model_primary }}
+          STAGE2_MODEL_FALLBACK: ${{ inputs.stage2_model_fallback }}
