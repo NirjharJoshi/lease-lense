@@ -44,20 +44,22 @@ afterEach(() => {
 })
 
 describe('AppShell', () => {
-  it('renders a responsive shell with the privacy badge and persistent disclaimer', () => {
+  it('renders the document-led shell with landing page navigation', () => {
     renderApp()
 
     const header = screen.getByRole('banner')
     expect(header).toBeTruthy()
-    expect(header.firstElementChild?.className).toContain('flex-wrap')
-    expect(header.firstElementChild?.className).toContain('px-4')
-    expect(header.firstElementChild?.className).toContain('sm:px-6')
-    expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeTruthy()
-    expect(screen.getByText('Private by design')).toBeTruthy()
+    expect(header.firstElementChild?.className).toContain('site-header-inner')
+    const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
+    expect(navigation).toBeTruthy()
+    expect(within(navigation).getByRole('link', { name: 'Overview' })).toBeTruthy()
+    expect(within(navigation).getByRole('link', { name: 'Scan a lease' })).toBeTruthy()
     expect(screen.getByRole('main')).toBeTruthy()
-    expect(screen.getByText('Informational review, not legal advice.')).toBeTruthy()
+    expect(screen.getByText('Informational review only. Not legal advice.')).toBeTruthy()
     expect(screen.getByRole('navigation', { name: 'Footer navigation' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Prepare your lease for review' })).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { name: 'Know what to discuss before you sign.' }),
+    ).toBeTruthy()
   })
 
   it('silently dispatches one health request on initial mount', async () => {
@@ -75,15 +77,17 @@ describe('AppShell', () => {
     expect(screen.queryByText('Health check failed')).toBeNull()
   })
 
-  it('navigates between the home and privacy views', async () => {
+  it('navigates between the overview, scan workspace, and privacy views', async () => {
     const user = userEvent.setup()
     renderApp()
+    const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
 
-    await user.click(
-      within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', {
-        name: 'Privacy',
-      }),
-    )
+    await user.click(within(navigation).getByRole('link', { name: 'Scan a lease' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Prepare your lease for review' }),
+    ).toBeTruthy()
+
+    await user.click(within(navigation).getByRole('link', { name: 'Privacy' }))
     expect(
       await screen.findByRole('heading', { name: "Your scan isn't stored by Lease Lense." }),
     ).toBeTruthy()
@@ -92,20 +96,16 @@ describe('AppShell', () => {
     expect(screen.getByRole('heading', { name: 'Analysis uses OpenRouter' })).toBeTruthy()
     expect(screen.getByText(/does not send request-level Zero Data Retention/)).toBeTruthy()
 
-    await user.click(
-      within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', {
-        name: 'Home',
-      }),
-    )
+    await user.click(within(navigation).getByRole('link', { name: 'Overview' }))
     expect(
-      await screen.findByRole('heading', { name: 'Prepare your lease for review' }),
+      await screen.findByRole('heading', { name: 'Know what to discuss before you sign.' }),
     ).toBeTruthy()
-    expect(screen.getByText('Informational review, not legal advice.')).toBeTruthy()
+    expect(screen.getByText('Informational review only. Not legal advice.')).toBeTruthy()
   })
 
   it('keeps the warmup state available to the child route', () => {
     fetchMock.mockImplementation(() => new Promise(() => undefined))
-    renderApp()
+    renderApp('/scan')
 
     expect(screen.getByRole('status').textContent).toContain('Waking up scanner...')
   })

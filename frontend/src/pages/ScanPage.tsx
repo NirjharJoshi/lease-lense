@@ -78,16 +78,11 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
     : builtInSubmissionSlot
 
   return (
-    <section aria-labelledby="scan-page-title" className="space-y-8">
+    <section aria-labelledby="scan-page-title" className="scan-page space-y-8">
       <div className="space-y-3">
         <WarmupStatusPill status={status} />
-        <p className="text-sm font-semibold uppercase tracking-[0.14em] text-emerald-800">
-          Rent agreement review
-        </p>
-        <h1
-          id="scan-page-title"
-          className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl"
-        >
+        <p className="page-kicker">Review workspace</p>
+        <h1 id="scan-page-title" className="scan-page-title">
           Prepare your lease for review
         </h1>
         <p className="max-w-2xl text-base leading-7 text-slate-600">
@@ -97,7 +92,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
-        <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="upload-panel space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-slate-950">Upload your lease</h2>
@@ -151,7 +146,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
           )}
         </div>
 
-        <aside className="h-fit rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-6">
+        <aside className="prep-panel h-fit rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-6">
           <h2 className="font-semibold text-emerald-950">On-device preparation</h2>
           <p className="mt-2 text-sm leading-6 text-emerald-950/80">
             Photos are normalized locally, and PDF pages are rendered only as needed. Redactions are

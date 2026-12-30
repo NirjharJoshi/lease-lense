@@ -15,6 +15,8 @@ describe('App', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByRole('heading', { name: 'Prepare your lease for review' })).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { name: 'Know what to discuss before you sign.' }),
+    ).toBeTruthy()
   })
 })

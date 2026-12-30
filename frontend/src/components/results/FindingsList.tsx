@@ -21,8 +21,8 @@ export function FindingsList({ report }: FindingsListProps) {
 
   return (
     <section aria-labelledby="findings-list-title" className="space-y-5">
-      <h2 className="text-xl font-semibold tracking-tight text-slate-950" id="findings-list-title">
-        Scan results
+      <h2 className="editorial-title text-2xl text-slate-950" id="findings-list-title">
+        What to review
       </h2>
 
       <ReportWarningsBanner
@@ -49,7 +49,9 @@ export function FindingsList({ report }: FindingsListProps) {
           {redFlags.length > 0 && (
             <section aria-labelledby="red-flag-findings-title" className="space-y-3">
               <h3 className="text-lg font-semibold text-slate-950" id="red-flag-findings-title">
-                Potentially {redFlags.length} unfair clauses
+                {redFlags.length === 1
+                  ? 'One potentially unfair clause'
+                  : `${redFlags.length} potentially unfair clauses`}
               </h3>
               <ul aria-label="Red flag findings" className="space-y-3">
                 {redFlags.map((finding) => (
