@@ -79,7 +79,8 @@ export function ScanErrorBanner({ error, onRetry }: ScanErrorBannerProps) {
   return (
     <section
       aria-labelledby="scan-error-title"
-      className="space-y-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-rose-950 sm:p-5"
+      className="error-arrival space-y-3 rounded-xl border border-rose-300 bg-rose-50 p-4 text-rose-950 sm:p-5"
+      key={`${errorCode}:${message}`}
       role="alert"
     >
       <div className="space-y-1">

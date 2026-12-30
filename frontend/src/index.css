@@ -137,6 +137,29 @@ a,
   outline-offset: 3px;
 }
 
+.error-arrival {
+  animation: error-arrival 360ms ease-in-out both;
+}
+
+@keyframes error-arrival {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  35% {
+    transform: translateX(-2px);
+  }
+
+  65% {
+    transform: translateX(2px);
+  }
+
+  85% {
+    transform: translateX(-1px);
+  }
+}
+
 .editorial-title {
   font-family: var(--display);
   font-weight: 500;
@@ -1070,6 +1093,10 @@ a,
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .error-arrival {
+    animation: none;
   }
 
   *,

@@ -319,7 +319,8 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
 
         {error && (
           <p
-            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+            className="error-arrival mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+            key={error}
             role="alert"
           >
             {error}

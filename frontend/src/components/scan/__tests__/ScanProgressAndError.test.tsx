@@ -106,9 +106,9 @@ describe('ScanErrorBanner', () => {
     }
     render(<ScanErrorBanner error={error} />)
 
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Please try again in 1 minute and 30 seconds.',
-    )
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toContain('Please try again in 1 minute and 30 seconds.')
+    expect(alert.classList.contains('error-arrival')).toBe(true)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 

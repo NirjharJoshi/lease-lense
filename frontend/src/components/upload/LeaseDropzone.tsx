@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
 import { MAX_PAGES } from '../../types/upload'
 import { validateUploadSelection, type UploadMode } from '../../lib/media/uploadValidation'
@@ -19,7 +19,8 @@ export function LeaseDropzone({
   photoCount = 0,
   onFilesAccepted,
 }: LeaseDropzoneProps) {
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ readonly id: number; readonly message: string } | null>(null)
+  const errorId = useRef(0)
   const atPhotoLimit = currentMode === 'images' && photoCount >= MAX_PAGES
   const isDisabled = atPhotoLimit
   const allowMultiple = currentMode !== 'pdf'
@@ -28,7 +29,8 @@ export function LeaseDropzone({
     (files: File[]) => {
       const result = validateUploadSelection(files, { currentMode, currentPhotoCount: photoCount })
       if (!result.valid) {
-        setError(result.error)
+        errorId.current += 1
+        setError({ id: errorId.current, message: result.error })
         return
       }
 
@@ -96,10 +98,11 @@ export function LeaseDropzone({
 
       {error && (
         <p
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+          className="error-arrival rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+          key={error.id}
           role="alert"
         >
-          {error}
+          {error.message}
         </p>
       )}
     </section>

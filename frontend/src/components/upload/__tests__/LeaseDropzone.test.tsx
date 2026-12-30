@@ -53,7 +53,15 @@ describe('LeaseDropzone', () => {
     await user.upload(getFileInput(), files)
 
     expect(onFilesAccepted).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert').textContent).toMatch(/cannot be mixed/i)
+    const firstAlert = screen.getByRole('alert')
+    expect(firstAlert.textContent).toMatch(/cannot be mixed/i)
+    expect(firstAlert.classList.contains('error-arrival')).toBe(true)
+
+    await user.upload(getFileInput(), [
+      new File(['%PDF-1.7'], 'another-lease.pdf', { type: 'application/pdf' }),
+      new File(['photo'], 'another-page.jpg', { type: 'image/jpeg' }),
+    ])
+    expect(screen.getByRole('alert')).not.toBe(firstAlert)
   })
 
   it('rejects more than 15 photos', async () => {

@@ -216,7 +216,8 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
           )}
           {staging.error && (
             <p
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+              className="error-arrival rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+              key={staging.error}
               role="alert"
             >
               {staging.error}
