@@ -56,7 +56,7 @@ export function PageThumbnailCard({
   }, [mode, onRequestThumbnail, page.pageNumber, page.thumbnailUrl])
 
   return (
-    <li className="min-w-52 snap-start sm:min-w-0">
+    <li className={mode === 'pdf' ? 'min-w-0' : 'min-w-52 snap-start sm:min-w-0'}>
       <article
         ref={cardRef}
         aria-label={`Page ${pageNumber}`}

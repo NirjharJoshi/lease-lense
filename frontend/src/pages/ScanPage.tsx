@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Info, X } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router-dom'
 import {
   BlackoutEditorModal,
   type BlackoutEditorSaveResult,
@@ -34,6 +35,87 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
+function PreparationInfoPopover() {
+  const [isOpen, setIsOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !containerRef.current?.contains(event.target)) {
+        setIsOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setIsOpen(false)
+      triggerRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen])
+
+  const closePopover = () => {
+    setIsOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  return (
+    <div className="prep-info" ref={containerRef}>
+      <button
+        aria-controls="preparation-info-panel"
+        aria-expanded={isOpen}
+        className="prep-info-trigger"
+        onClick={() => setIsOpen((open) => !open)}
+        ref={triggerRef}
+        type="button"
+      >
+        <Info aria-hidden="true" className="size-4" />
+        <span>Privacy details</span>
+      </button>
+      <div
+        aria-labelledby="preparation-info-title"
+        className="prep-info-popover"
+        hidden={!isOpen}
+        id="preparation-info-panel"
+        role="region"
+      >
+        <div className="prep-info-heading">
+          <h3 id="preparation-info-title">How your lease is handled</h3>
+          <button
+            aria-label="Close privacy details"
+            className="prep-info-close"
+            onClick={closePopover}
+            type="button"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+        <p>
+          Photos and redactions are prepared in your browser. Blackout marks are included in the
+          upload; PDF pages you leave untouched stay in the original document.
+        </p>
+        <p>
+          When you scan, your lease is sent to Lease Lense and OpenRouter for analysis. OpenRouter
+          and the selected model’s policies and account settings govern external data handling.
+          Lease Lense does not send per-request zero-retention settings. Per-user provider and
+          privacy settings are not available yet.
+        </p>
+        <Link className="prep-info-link" to="/privacy">
+          Read full privacy details
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   const { status } = useOutletContext<BackendWarmupState>()
   const staging = useUploadStaging()
@@ -65,7 +147,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
         onClick={handleScan}
         type="button"
       >
-        Scan Agreement
+        Scan my lease
       </button>
     </div>
   )
@@ -91,34 +173,41 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
-        <div className="upload-panel space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
+        <div className="upload-panel min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-slate-950">Upload your lease</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Choose one PDF or up to 15 JPG/PNG photos. Preparation stays in your browser.
-              </p>
+              <h2 className="text-lg font-semibold text-slate-950">
+                {staging.mode === 'pdf' ? 'Review pages' : 'Upload your lease'}
+              </h2>
+              {staging.mode !== 'pdf' && (
+                <p className="mt-1 text-sm text-slate-600">
+                  Choose one PDF or up to 15 JPG/PNG photos. Preparation stays in your browser.
+                </p>
+              )}
             </div>
             {staging.mode && (
               <button
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="clear-upload-button"
                 onClick={() => {
                   setActivePageNumber(null)
                   void staging.clearStaging()
                 }}
                 type="button"
               >
+                <X aria-hidden="true" className="size-4" />
                 Clear Upload
               </button>
             )}
           </div>
 
-          <LeaseDropzone
-            currentMode={staging.mode}
-            onFilesAccepted={staging.onFilesAccepted}
-            photoCount={staging.mode === 'images' ? staging.pages.length : 0}
-          />
+          {staging.mode !== 'pdf' && (
+            <LeaseDropzone
+              currentMode={staging.mode}
+              onFilesAccepted={staging.onFilesAccepted}
+              photoCount={staging.mode === 'images' ? staging.pages.length : 0}
+            />
+          )}
 
           {staging.isProcessing && (
             <p className="text-sm text-slate-600" role="status">
@@ -142,23 +231,25 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
               onRemovePage={staging.removePage}
               onRequestThumbnail={staging.requestThumbnail}
               pages={staging.pages}
+              showHeading={staging.mode !== 'pdf'}
             />
           )}
         </div>
 
         <aside className="prep-panel h-fit rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-6">
-          <h2 className="font-semibold text-emerald-950">On-device preparation</h2>
+          <div className="prep-panel-heading">
+            <h2 className="font-semibold text-emerald-950">Before you scan</h2>
+            <PreparationInfoPopover />
+          </div>
           <p className="mt-2 text-sm leading-6 text-emerald-950/80">
-            Photos are normalized locally, and PDF pages are rendered only as needed. Redactions are
-            burned into the prepared image before upload; untouched PDF pages remain in the original
-            document.
+            Review your pages and black out any personal details you don’t want included.
           </p>
           {staging.mode && (
             <p
               aria-live="polite"
               className="mt-4 rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700"
             >
-              Prepared upload: <strong>{formatBytes(staging.payloadBytes)}</strong> / 15 MB
+              Document size: <strong>{formatBytes(staging.payloadBytes)}</strong> of 15 MB
             </p>
           )}
           {submissionSlot && <div className="mt-5">{submissionSlot}</div>}

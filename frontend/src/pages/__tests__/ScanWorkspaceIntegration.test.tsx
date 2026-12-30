@@ -276,7 +276,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
     expect(mockTurnstileExecute).toHaveBeenCalledOnce()
 
@@ -331,7 +331,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
 
     if (!controlledStream) throw new Error('Expected the mocked SSE response to be created.')
@@ -349,7 +349,7 @@ describe('Scan workspace integration', () => {
 
     await waitFor(() => expect(requestSignal?.aborted).toBe(true))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Scan progress' })).toBeNull())
-    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
   })
 
@@ -368,7 +368,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
 
     expect(await screen.findByText('You have reached the current scan limit.')).toBeTruthy()
     expect(screen.getByText('Please try again in 45 seconds.')).toBeTruthy()
@@ -398,7 +398,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
 
     expect(
       await screen.findByText(

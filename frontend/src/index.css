@@ -741,6 +741,127 @@ a,
   box-shadow: none;
 }
 
+.clear-upload-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 2px solid var(--teal-line);
+  border-radius: 6px 11px 11px 11px;
+  background: var(--surface);
+  padding: 7px 12px;
+  color: var(--teal-deep);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clear-upload-button:hover {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.prep-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prep-info {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.prep-info-trigger {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--teal-line);
+  border-radius: 6px 11px 11px 11px;
+  background: var(--surface);
+  padding: 6px 9px;
+  color: var(--teal-deep);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.prep-info-trigger:hover {
+  background: var(--teal-soft);
+}
+
+.prep-info-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(22rem, calc(100vw - 64px));
+  max-height: min(70vh, 28rem);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--surface);
+  padding: 17px;
+  color: var(--ink);
+  box-shadow: 0 12px 28px rgb(23 52 59 / 16%);
+}
+
+.prep-info-popover[hidden] {
+  display: none;
+}
+
+.prep-info-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.prep-info-heading h3 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.prep-info-close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px 10px 10px 10px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.prep-info-close:hover {
+  background: var(--surface-soft);
+}
+
+.prep-info-popover p {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.prep-info-link {
+  display: inline-block;
+  margin-top: 13px;
+  color: var(--teal-deep);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .report-overview {
   display: flex;
   flex-wrap: wrap;

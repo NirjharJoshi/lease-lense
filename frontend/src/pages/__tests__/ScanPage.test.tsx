@@ -244,6 +244,19 @@ describe('ScanPage upload workspace', () => {
     )
     await screen.findByAltText('Page 1 thumbnail')
     expect(mockRenderThumbnail).toHaveBeenCalledWith(1)
+    expect(screen.queryByRole('region', { name: 'Lease document upload' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Upload your lease' })).toBeNull()
+    expect(screen.queryByText(/Choose one PDF or up to 15 JPG\/PNG photos/)).toBeNull()
+    const reviewHeading = screen.getByRole('heading', { name: 'Review pages' })
+    expect(reviewHeading.className).toContain('text-lg')
+    expect(reviewHeading.className).toContain('text-slate-950')
+    expect(screen.getAllByRole('heading', { name: 'Review pages' })).toHaveLength(1)
+    const pageList = screen
+      .getByRole('region', { name: 'Staged page thumbnails' })
+      .querySelector('ol')
+    expect(pageList?.classList.contains('grid-cols-1')).toBe(true)
+    expect(pageList?.classList.contains('overflow-x-auto')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Clear Upload' })).toBeTruthy()
 
     const pageOne = screen.getByRole('article', { name: 'Page 1' })
     await user.click(within(pageOne).getByRole('button', { name: 'Blackout / Redact' }))
@@ -257,8 +270,29 @@ describe('ScanPage upload workspace', () => {
         payload.pages.filter((page) => page.overrideBlob).map((page) => page.pageNumber),
       ).toEqual([1])
     })
-    expect(screen.getByText(/Prepared upload:/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
+    expect(screen.getByText(/Document size:/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
+  })
+
+  it('shows preparation and privacy details in an accessible dismissible popover', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderScanPage()
+
+    const infoButton = screen.getByRole('button', { name: 'Privacy details' })
+    expect(infoButton.getAttribute('aria-expanded')).toBe('false')
+    await user.click(infoButton)
+    expect(infoButton.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('region', { name: 'How your lease is handled' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Read full privacy details' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'How your lease is handled' })).toBeNull()
+    expect(infoButton.getAttribute('aria-expanded')).toBe('false')
+
+    await user.click(infoButton)
+    await user.click(screen.getByRole('heading', { name: 'Prepare your lease for review' }))
+    expect(screen.queryByRole('region', { name: 'How your lease is handled' })).toBeNull()
   })
 
   it('replaces the normalized photo blob after blackout redaction', async () => {
@@ -268,6 +302,7 @@ describe('ScanPage upload workspace', () => {
 
     await user.upload(getFileInput(), new File(['raw-photo'], 'page.jpg', { type: 'image/jpeg' }))
     await screen.findByAltText('Page 1 thumbnail')
+    expect(screen.getByRole('button', { name: 'Add More Photos' })).toBeTruthy()
     const initialPayload = getLatestPayload(onReadyToScan)
     if (initialPayload.mode !== 'images') throw new Error('Expected Photo Mode.')
     const normalizedBlob = initialPayload.files[0]
@@ -294,11 +329,15 @@ describe('ScanPage upload workspace', () => {
       new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }),
     )
     await screen.findByAltText('Page 1 thumbnail')
+    expect(screen.queryByRole('region', { name: 'Lease document upload' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Clear Upload' }))
     await waitFor(() => expect(mockDestroyPdf).toHaveBeenCalledTimes(1))
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-1')
     expect(screen.queryByRole('heading', { name: 'Review pages' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Lease document upload' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Upload your lease' })).toBeTruthy()
+    expect(screen.getByText(/Choose one PDF or up to 15 JPG\/PNG photos/)).toBeTruthy()
 
     await user.upload(
       getFileInput(),
@@ -317,7 +356,7 @@ describe('ScanPage upload workspace', () => {
 
     await user.upload(getFileInput(), new File(['photo'], 'page.jpg', { type: 'image/jpeg' }))
     await screen.findByAltText('Page 1 thumbnail')
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
 
     await screen.findByRole('heading', { name: 'Your scan results' })
     expect(mockTurnstileExecute).toHaveBeenCalledOnce()
@@ -342,7 +381,7 @@ describe('ScanPage upload workspace', () => {
 
     await user.upload(getFileInput(), new File(['photo'], 'page.jpg', { type: 'image/jpeg' }))
     await screen.findByAltText('Page 1 thumbnail')
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(mockStreamLeaseScan).toHaveBeenCalledOnce())
 
     const options = mockStreamLeaseScan.mock.calls[0]?.[0] as { signal: AbortSignal }
@@ -351,7 +390,7 @@ describe('ScanPage upload workspace', () => {
     await waitFor(() => expect(options.signal.aborted).toBe(true))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Scan progress' })).toBeNull())
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
   })
 
   it('hydrates a saved report and clears storage, upload resources, state, and Turnstile together', async () => {
