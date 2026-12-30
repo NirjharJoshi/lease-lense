@@ -127,6 +127,26 @@ describe('PageThumbnailStrip', () => {
     expect(screen.queryByRole('status', { name: 'Loading thumbnail for page 1' })).toBeNull()
   })
 
+  it('opens redaction from the rendered page area but not the page label', async () => {
+    const user = userEvent.setup()
+    const onOpenRedaction = vi.fn()
+    render(
+      <PageThumbnailStrip
+        mode="pdf"
+        onOpenRedaction={onOpenRedaction}
+        onRequestThumbnail={vi.fn()}
+        pages={pdfPages}
+      />,
+    )
+
+    const pageTwo = screen.getByRole('article', { name: 'Page 2' })
+    await user.click(within(pageTwo).getByText('Page 2'))
+    expect(onOpenRedaction).not.toHaveBeenCalled()
+
+    await user.click(within(pageTwo).getByRole('button', { name: 'Open page 2 to hide details' }))
+    expect(onOpenRedaction).toHaveBeenCalledExactlyOnceWith(2)
+  })
+
   it('shows saved redaction badges and sends the exact one-based page number', async () => {
     const user = userEvent.setup()
     const onOpenRedaction = vi.fn()

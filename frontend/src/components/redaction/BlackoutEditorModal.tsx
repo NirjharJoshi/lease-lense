@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
+} from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -323,6 +329,20 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
   const handleZoomIn = () =>
     zoomAroundPoint(Math.min(maxSharpZoom, viewRef.current.zoom + ZOOM_STEP))
   const handleZoomOut = () => zoomAroundPoint(Math.max(MIN_ZOOM, viewRef.current.zoom - ZOOM_STEP))
+  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    if (hideToolRef.current || isBusy || !isPageReady || event.deltaY === 0) return
+
+    const deltaMultiplier =
+      event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? event.currentTarget.clientHeight : 1
+    const deltaY = Math.max(-500, Math.min(500, event.deltaY * deltaMultiplier))
+    if (deltaY === 0) return
+
+    event.preventDefault()
+    zoomAroundPoint(viewRef.current.zoom * Math.exp(-deltaY * 0.0015), {
+      x: event.clientX,
+      y: event.clientY,
+    })
+  }
   const handleResetView = () =>
     queueViewUpdate({ zoom: Math.min(1, maxSharpZoom), panX: 0, panY: 0 })
 
@@ -717,7 +737,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
     setSavedMessage(null)
     let saveSucceeded = false
     try {
-      const burned = await burnRedactionsToJpeg(activeCanvas, boxes)
+      const burned = await burnRedactionsToJpeg(activeCanvas, boxes, mode)
       await onSave({
         mode,
         pageNumber,
@@ -836,7 +856,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
                 <kbd aria-hidden="true">H</kbd>
               </button>
               <p className="editor-keyboard-hints">
-                H toggles hide · +/− zoom · 0 fit page
+                H toggles hide · scroll to zoom · +/− zoom · 0 fit page
                 {hasMultiplePages && ' · ←/→ pages'} · Ctrl/Cmd+Z undo · Esc close
               </p>
             </div>
@@ -899,6 +919,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
                 : 'hidden'
             }
             id="page-canvas-scroll-area"
+            onWheel={handleWheel}
             ref={viewportRef}
           >
             {hasMultiplePages && (

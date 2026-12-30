@@ -80,8 +80,9 @@ export function redactionBoxToPixelRect(
   }
 }
 
-function fitWithinBounds(width: number, height: number, maxEdge: number) {
-  const scale = Math.min(1, maxEdge / Math.max(width, height))
+function fitThumbnailWithinBounds(width: number, height: number, mode: 'pdf' | 'images') {
+  const maxHeight = mode === 'pdf' ? EDITOR_MAX_EDGE : THUMBNAIL_MAX_WIDTH
+  const scale = Math.min(1, THUMBNAIL_MAX_WIDTH / width, maxHeight / height)
   return {
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
@@ -102,6 +103,7 @@ async function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<B
 export async function burnRedactionsToJpeg(
   sourceCanvas: HTMLCanvasElement,
   redactions: readonly RedactionBox[],
+  mode: 'pdf' | 'images',
 ): Promise<BurnedRedactionImage> {
   const { width, height } = sourceCanvas
   if (
@@ -140,7 +142,7 @@ export async function burnRedactionsToJpeg(
       }
     }
 
-    const thumbnailSize = fitWithinBounds(width, height, THUMBNAIL_MAX_WIDTH)
+    const thumbnailSize = fitThumbnailWithinBounds(width, height, mode)
     thumbnailCanvas.width = thumbnailSize.width
     thumbnailCanvas.height = thumbnailSize.height
     const thumbnailContext = thumbnailCanvas.getContext('2d')

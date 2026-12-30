@@ -61,19 +61,26 @@ export function PageThumbnailCard({
         <div
           className={`page-thumbnail-preview${mode === 'pdf' ? ' page-thumbnail-preview-pdf' : ''}`}
         >
-          {page.thumbnailUrl ? (
-            <img
-              alt={`Page ${pageNumber} thumbnail`}
-              className="page-thumbnail-image"
-              src={page.thumbnailUrl}
-            />
-          ) : (
-            <div
-              aria-label={`Loading thumbnail for page ${pageNumber}`}
-              className="page-thumbnail-placeholder animate-pulse"
-              role="status"
-            />
-          )}
+          <button
+            aria-label={`Open page ${pageNumber} to hide details`}
+            className="page-thumbnail-open"
+            onClick={() => onOpenRedaction(pageNumber)}
+            type="button"
+          >
+            {page.thumbnailUrl ? (
+              <img
+                alt={`Page ${pageNumber} thumbnail`}
+                className="page-thumbnail-image"
+                src={page.thumbnailUrl}
+              />
+            ) : (
+              <span
+                aria-label={`Loading thumbnail for page ${pageNumber}`}
+                className="page-thumbnail-placeholder animate-pulse"
+                role="status"
+              />
+            )}
+          </button>
           {page.isRedacted && <span className="page-thumbnail-badge">Details hidden</span>}
           <div className="page-thumbnail-overlay">
             <span className="page-thumbnail-number">Page {pageNumber}</span>

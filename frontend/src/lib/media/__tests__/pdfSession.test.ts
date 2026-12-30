@@ -184,8 +184,8 @@ describe('PdfDocumentSession', () => {
     expect(getPage).toHaveBeenNthCalledWith(2, 2)
     expect(second.render).toHaveBeenCalledOnce()
     expect(encodingCalls).toEqual([
-      { width: 240, height: 311, type: 'image/jpeg', quality: 0.72 },
-      { width: 120, height: 180, type: 'image/jpeg', quality: 0.72 },
+      { width: 240, height: 311, type: 'image/jpeg', quality: 0.9 },
+      { width: 120, height: 180, type: 'image/jpeg', quality: 0.9 },
     ])
     expect(first.cleanup).toHaveBeenCalledOnce()
     expect(second.cleanup).toHaveBeenCalledOnce()

@@ -101,6 +101,54 @@ describe('useUploadStaging', () => {
     expect(mockDestroyPdf).toHaveBeenCalledOnce()
   })
 
+  it('restores the original PDF thumbnail when all saved redactions are undone', async () => {
+    const initialThumbnail = new Blob(['initial thumbnail'], { type: 'image/jpeg' })
+    const redactedThumbnail = new Blob(['redacted thumbnail'], { type: 'image/jpeg' })
+    const restoredThumbnail = new Blob(['restored PDF thumbnail'], { type: 'image/jpeg' })
+    mockRenderThumbnail.mockResolvedValueOnce(initialThumbnail)
+    const { result } = renderHook(() => useUploadStaging())
+    const file = new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' })
+
+    act(() => result.current.onFilesAccepted('pdf', [file]))
+    await waitFor(() => expect(result.current.mode).toBe('pdf'))
+    act(() => result.current.requestThumbnail(1))
+    await waitFor(() => expect(result.current.pages[0].thumbnailUrl).toBe('blob:staging-1'))
+
+    await act(async () =>
+      result.current.saveRedaction({
+        mode: 'pdf',
+        pageNumber: 1,
+        redactions: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }],
+        flattenedBlob: new Blob(['redacted override'], { type: 'image/jpeg' }),
+        thumbnailBlob: redactedThumbnail,
+      }),
+    )
+    expect(result.current.pages[0]).toMatchObject({
+      isRedacted: true,
+      thumbnailUrl: 'blob:staging-2',
+    })
+
+    mockRenderThumbnail.mockResolvedValueOnce(restoredThumbnail)
+    await act(async () =>
+      result.current.saveRedaction({
+        mode: 'pdf',
+        pageNumber: 1,
+        redactions: [],
+        flattenedBlob: new Blob(['unused clean override'], { type: 'image/jpeg' }),
+        thumbnailBlob: new Blob(['editor thumbnail'], { type: 'image/jpeg' }),
+      }),
+    )
+
+    expect(mockRenderThumbnail).toHaveBeenNthCalledWith(2, 1)
+    expect(createObjectUrl).toHaveBeenLastCalledWith(restoredThumbnail)
+    expect(result.current.pages[0]).toMatchObject({
+      isRedacted: false,
+      redactions: [],
+      thumbnailUrl: 'blob:staging-3',
+    })
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:staging-2')
+  })
+
   it('uses normalized photo blobs and rejects a prepared payload over 15 MB', async () => {
     const { result } = renderHook(() => useUploadStaging())
     const file = new File(['raw'], 'page.jpg', { type: 'image/jpeg' })

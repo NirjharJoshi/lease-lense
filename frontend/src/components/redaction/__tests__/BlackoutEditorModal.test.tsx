@@ -158,7 +158,11 @@ describe('blackoutEngine', () => {
   it('burns solid black pixel rectangles and emits full-size and thumbnail JPEG blobs', async () => {
     const sourceCanvas = { width: 100, height: 40 } as HTMLCanvasElement
 
-    const result = await burnRedactionsToJpeg(sourceCanvas, [{ x: 0.25, y: 0.2, w: 0.5, h: 0.5 }])
+    const result = await burnRedactionsToJpeg(
+      sourceCanvas,
+      [{ x: 0.25, y: 0.2, w: 0.5, h: 0.5 }],
+      'pdf',
+    )
 
     expect(canvasContext.fillStyle).toBe('#000000')
     expect(fillRect).toHaveBeenCalledExactlyOnceWith(25, 8, 50, 20)
@@ -167,15 +171,31 @@ describe('blackoutEngine', () => {
     expect(result).toMatchObject({ width: 100, height: 40 })
     expect(encodingCalls).toEqual([
       { width: 100, height: 40, type: 'image/jpeg', quality: 0.85 },
-      { width: 100, height: 40, type: 'image/jpeg', quality: 0.72 },
+      { width: 100, height: 40, type: 'image/jpeg', quality: 0.9 },
     ])
     expect(canvasElements).toHaveLength(2)
     expect(canvasElements.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true)
   })
 
+  it('preserves full thumbnail width for saved PDF pages without redactions', async () => {
+    const sourceCanvas = { width: 1200, height: 1600 } as HTMLCanvasElement
+
+    await burnRedactionsToJpeg(sourceCanvas, [], 'pdf')
+    expect(encodingCalls).toEqual([
+      { width: 1200, height: 1600, type: 'image/jpeg', quality: 0.85 },
+      { width: 240, height: 320, type: 'image/jpeg', quality: 0.9 },
+    ])
+
+    await burnRedactionsToJpeg(sourceCanvas, [], 'images')
+    expect(encodingCalls.slice(2)).toEqual([
+      { width: 1200, height: 1600, type: 'image/jpeg', quality: 0.85 },
+      { width: 180, height: 240, type: 'image/jpeg', quality: 0.9 },
+    ])
+  })
+
   it('rejects an editor canvas larger than the single-canvas guardrail', async () => {
     await expect(
-      burnRedactionsToJpeg({ width: 1601, height: 800 } as HTMLCanvasElement, []),
+      burnRedactionsToJpeg({ width: 1601, height: 800 } as HTMLCanvasElement, [], 'pdf'),
     ).rejects.toMatchObject({ name: 'BlackoutEngineError', code: 'INVALID_CANVAS_SIZE' })
     expect(canvasElements).toHaveLength(0)
   })
@@ -254,6 +274,36 @@ describe('BlackoutEditorModal', () => {
     view.unmount()
     expect(document.body.style.position).toBe('')
     expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('zooms with the mouse wheel only while Hide details is inactive', async () => {
+    const { unmount } = openPdfEditor()
+    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    await waitFor(() => expect(canvas.width).toBe(100))
+    await waitForEditorReady()
+
+    const dialog = screen.getByRole('dialog')
+    allowZoomForTest(dialog.querySelector('.editor-canvas-stage') as HTMLDivElement)
+    const viewport = dialog.querySelector('#page-canvas-scroll-area') as HTMLDivElement
+
+    fireEvent.wheel(viewport, { clientX: 60, clientY: 45, deltaY: -100 })
+    await waitFor(() =>
+      expect(
+        Number(document.querySelector('.editor-zoom-value')?.textContent?.replace('%', '')),
+      ).toBeGreaterThan(100),
+    )
+
+    fireEvent.wheel(viewport, { clientX: 60, clientY: 45, deltaY: 100 })
+    await waitFor(() =>
+      expect(
+        Number(document.querySelector('.editor-zoom-value')?.textContent?.replace('%', '')),
+      ).toBe(100),
+    )
+
+    await userClick(within(dialog).getByRole('button', { name: 'Hide details tool' }))
+    fireEvent.wheel(viewport, { clientX: 60, clientY: 45, deltaY: -100 })
+    expect(document.querySelector('.editor-zoom-value')?.textContent).toBe('100%')
+    unmount()
   })
 
   it('pans by default, supports pinch zoom, and draws only when Hide details is active', async () => {

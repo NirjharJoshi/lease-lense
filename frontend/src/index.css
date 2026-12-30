@@ -805,6 +805,24 @@ a,
   aspect-ratio: 3 / 4;
 }
 
+.page-thumbnail-open {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: zoom-in;
+}
+
+.page-thumbnail-open:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: -4px;
+}
+
 .page-thumbnail-image,
 .page-thumbnail-placeholder {
   display: block;
@@ -814,7 +832,7 @@ a,
 
 .page-thumbnail-image {
   object-fit: contain;
-  padding: 10px;
+  padding: 4px;
 }
 
 .page-thumbnail-placeholder {
@@ -837,6 +855,7 @@ a,
 
 .page-thumbnail-overlay {
   position: absolute;
+  z-index: 2;
   inset-inline: 0;
   bottom: 0;
   display: flex;

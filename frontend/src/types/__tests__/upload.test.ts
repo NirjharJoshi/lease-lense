@@ -23,7 +23,7 @@ describe('upload contracts', () => {
     expect(EDITOR_MAX_EDGE).toBe(1600)
     expect(PHOTO_MAX_EDGE).toBe(1800)
     expect(JPEG_QUALITY).toBe(0.85)
-    expect(THUMBNAIL_JPEG_QUALITY).toBe(0.72)
+    expect(THUMBNAIL_JPEG_QUALITY).toBe(0.9)
   })
 
   it('builds PDF FormData with only redacted 1-based page overrides', () => {

@@ -112,7 +112,7 @@ describe('photoNormalizer', () => {
     expect(result.thumbnailBlob.type).toBe('image/jpeg')
     expect(encodingCalls).toEqual([
       { width: 1800, height: 900, type: 'image/jpeg', quality: 0.85 },
-      { width: 240, height: 120, type: 'image/jpeg', quality: 0.72 },
+      { width: 240, height: 120, type: 'image/jpeg', quality: 0.9 },
     ])
     expect(context.imageSmoothingEnabled).toBe(true)
     expect(context.imageSmoothingQuality).toBe('high')

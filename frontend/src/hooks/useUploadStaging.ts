@@ -353,9 +353,29 @@ export function useUploadStaging(): UseUploadStagingResult {
         throw sizeError
       }
 
+      let thumbnailBlob = result.thumbnailBlob
+      if (
+        currentMode === 'pdf' &&
+        currentPage.mode === 'pdf' &&
+        currentPage.isRedacted &&
+        result.redactions.length === 0
+      ) {
+        const activeSession = pdfSessionRef.current
+        if (!activeSession) throw new Error('The PDF session is unavailable.')
+        const generation = generationRef.current
+        thumbnailBlob = await activeSession.renderThumbnail(result.pageNumber)
+        if (
+          !mountedRef.current ||
+          generation !== generationRef.current ||
+          pdfSessionRef.current !== activeSession
+        ) {
+          throw new Error('The PDF page changed before its thumbnail could be restored.')
+        }
+      }
+
       let thumbnailUrl: string
       try {
-        thumbnailUrl = createObjectUrl(result.thumbnailBlob)
+        thumbnailUrl = createObjectUrl(thumbnailBlob)
       } catch {
         const urlError = new Error('The page thumbnail could not be updated. Please try again.')
         setError(urlError.message)

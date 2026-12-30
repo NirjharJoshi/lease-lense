@@ -4,7 +4,7 @@ export const THUMBNAIL_MAX_WIDTH = 240
 export const EDITOR_MAX_EDGE = 1600
 export const PHOTO_MAX_EDGE = 1800
 export const JPEG_QUALITY = 0.85
-export const THUMBNAIL_JPEG_QUALITY = 0.72
+export const THUMBNAIL_JPEG_QUALITY = 0.9
 
 /** Coordinates are normalized to the inclusive 0.0–1.0 range. */
 export interface RedactionBox {
