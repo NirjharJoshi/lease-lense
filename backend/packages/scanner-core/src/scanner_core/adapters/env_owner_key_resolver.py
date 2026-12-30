@@ -35,7 +35,9 @@ class EnvOwnerKeyResolver:
         )
 
     def resolve(self) -> LlmProviderConfig:
-        api_key = self._environment.get("OPENROUTER_API_KEY", "").strip()
+        api_key = self._environment.get("OPENROUTER_API_KEY_LEASE_LENSE", "").strip()
         if self._llm_mode == "openrouter" and not api_key:
-            raise LlmConfigurationError("OPENROUTER_API_KEY is required when LLM_MODE=openrouter")
+            raise LlmConfigurationError(
+                "OPENROUTER_API_KEY_LEASE_LENSE is required when LLM_MODE=openrouter"
+            )
         return LlmProviderConfig(api_key=api_key, routing=self._model_routing)

@@ -126,7 +126,7 @@ def make_client(
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(record_and_respond)),
     )
     resolver = EnvOwnerKeyResolver(
-        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY": "test-owner-key"},
+        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
         model_routing=ModelRoutingConfig(
             stage2_model_primary="provider/analysis-primary",
             stage2_model_fallback="provider/analysis-fallback",
@@ -223,7 +223,7 @@ def test_stage2_passes_configured_timeout_to_llm_call() -> None:
 
     rulebook = make_rulebook()
     resolver = EnvOwnerKeyResolver(
-        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY": "test-owner-key"},
+        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
         model_routing=ModelRoutingConfig(stage2_timeout_seconds=65.0),
     )
     client = OpenRouterLlmClient(

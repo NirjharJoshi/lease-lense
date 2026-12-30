@@ -44,15 +44,15 @@ features:
       - 'Unit tests for PII false-positive shielding, BBox table de-dup, and strikethrough routing'
 
   - id: F03
-    name: 'Indian 11-Month Rulebook, Two-Stage ZDR LLM Pipeline & Quote Verifier'
-    goal: 'Build the typed 12-category rulebook, strict-ZDR OpenRouter two-stage analysis pipeline with mock mode, prompt-injection isolation, and rapidfuzz quote verification.'
+    name: 'Indian 11-Month Rulebook, Two-Stage OpenRouter Pipeline & Quote Verifier'
+    goal: 'Build the typed 12-category rulebook, OpenRouter two-stage analysis pipeline with mock mode, prompt-injection isolation, external-provider privacy disclosure, and rapidfuzz quote verification.'
     depends_on_features:
       - F01
       - F02
     relevant_docs:
       - 'docs/01-prd-and-horizon.md#4. Scope & Horizon Matrix'
       - 'docs/02-data-anatomy-and-storage.md#1.2 Server-Side Per-Page Hybrid Dual-Path Pipeline (In-Memory Only)'
-      - 'docs/03-hld-and-tech-stack.md#4. LLM Provider, Model Routing & ZDR Governance'
+      - 'docs/03-hld-and-tech-stack.md#4. LLM Provider, Model Routing & Provider Data Handling'
       - 'docs/04-lld-and-contracts.md#3.3 in_residential_11m_v1 Rulebook Specification'
       - 'docs/04-lld-and-contracts.md#5.2 rapidfuzz Quote Verification Algorithm'
       - 'docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security Guardrails'
@@ -60,7 +60,7 @@ features:
       - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
     key_interfaces_produced:
       - 'Typed in_residential_11m_v1 rulebook module and InMemoryRulebookRegistry implementing RulebookRegistry'
-      - 'EnvOwnerKeyResolver implementing LlmKeyResolver plus strict-ZDR OpenRouter client (zdr: true, data_collection: deny) and MockLlmClient (LLM_MODE=mock)'
+      - 'EnvOwnerKeyResolver implementing LlmKeyResolver plus an OpenRouter client with no request-level ZDR/data-collection override, transparent provider-policy disclosure, and MockLlmClient (LLM_MODE=mock)'
       - 'Stage 1 batched page triage (Stage1TriageResult, <=600-char snippets / <=512px thumbs, skipped_pages filter, zero-valid-page abort)'
       - 'Stage 2 single-call multimodal whole-doc analyzer (<untrusted_lease_document> isolation, dual-tone soft/firm outreach drafts + 3-4 redlines, max 1 fallback retry boundary)'
       - 'Normalized rapidfuzz quote verifier (partial_ratio >= 88, cross-page digital fallback, visual_unverified) and deterministic post-processor (annotation/strikethrough warning merge, overall_confidence cap, severity sort & 12-finding cap, final PII scrub)'
@@ -159,7 +159,7 @@ features:
 
   - id: F08
     name: 'Synthetic Fixtures, Playwright E2E Smoke & Golden Eval Suite'
-    goal: 'Create MIT-safe synthetic lease fixtures, a single-spec Playwright Chromium smoke test against real mock FastAPI + Vite preview, and the on-demand live ZDR eval suite.'
+    goal: 'Create MIT-safe synthetic lease fixtures, a single-spec Playwright Chromium smoke test against real mock FastAPI + Vite preview, and the on-demand live OpenRouter eval suite.'
     depends_on_features:
       - F05
       - F07

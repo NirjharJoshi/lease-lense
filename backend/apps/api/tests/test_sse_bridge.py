@@ -168,7 +168,7 @@ def test_queued_event_uses_the_canonical_payload_shape() -> None:
         ),
         (
             LlmUpstreamError("private lease text"),
-            SseErrorCode.ZDR_PROVIDER_UNAVAILABLE,
+            SseErrorCode.LLM_PROVIDER_UNAVAILABLE,
             True,
         ),
         (
@@ -381,6 +381,6 @@ def test_runner_emits_sanitized_terminal_error_for_pipeline_failure() -> None:
     assert result is None
     assert [frame.event for frame in frames] == ["validating", "error"]
     terminal = json.loads(frames[-1].data)
-    assert terminal["error_code"] == SseErrorCode.ZDR_PROVIDER_UNAVAILABLE.value
+    assert terminal["error_code"] == SseErrorCode.LLM_PROVIDER_UNAVAILABLE.value
     assert "private lease text" not in frames[-1].data
     assert "internal response" not in frames[-1].data

@@ -41,7 +41,9 @@ describe('ScanReport contract parity', () => {
     'rejects missing_clause findings with quote_status %s',
     (quoteStatus) => {
       const report = ScanReportSchema.parse(readGoldenReport('multi_findings.json'))
-      const missingClause = report.findings.find((finding) => finding.finding_type === 'missing_clause')
+      const missingClause = report.findings.find(
+        (finding) => finding.finding_type === 'missing_clause',
+      )
 
       if (!missingClause) {
         throw new Error('multi_findings.json must include a missing_clause finding')
@@ -137,7 +139,7 @@ describe('SSE event contract parity', () => {
     'QUEUE_TIMEOUT',
     'PDF_CORRUPT_OR_ENCRYPTED',
     'NO_VALID_ENGLISH_LEASE_PAGES',
-    'ZDR_PROVIDER_UNAVAILABLE',
+    'LLM_PROVIDER_UNAVAILABLE',
     'ANALYSIS_SCHEMA_ERROR',
     'INTERNAL_ERROR',
   ])('accepts terminal error code %s', (errorCode) => {

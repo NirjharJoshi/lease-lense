@@ -45,7 +45,7 @@ class RootScaffoldTests(unittest.TestCase):
         )
         self.assertEqual(values["ALLOWED_ORIGINS"], "http://localhost:5173")
         self.assertEqual(values["IP_HASH_SALT"], "local-dev-salt-change-in-prod")
-        self.assertNotIn("OPENROUTER_API_KEY", values)
+        self.assertEqual(values["OPENROUTER_API_KEY_LEASE_LENSE"], "")
 
     def test_makefile_declares_required_targets(self) -> None:
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")

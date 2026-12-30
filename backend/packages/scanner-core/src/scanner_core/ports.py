@@ -49,10 +49,10 @@ class RulebookSpec:
 class ModelRoutingConfig:
     """Immutable model selection and timeout policy for both analysis stages."""
 
-    stage1_model_primary: str = "google/gemini-2.5-flash-lite"
-    stage1_model_fallback: str = "openai/gpt-5-mini"
-    stage2_model_primary: str = "google/gemini-2.5-flash"
-    stage2_model_fallback: str = "openai/gpt-5-mini"
+    stage1_model_primary: str = "openai/gpt-6-luna-20260922"
+    stage1_model_fallback: str = "openai/gpt-6-luna-20260922"
+    stage2_model_primary: str = "openai/gpt-6-luna-20260922"
+    stage2_model_fallback: str = "openai/gpt-6-luna-20260922"
     stage1_timeout_seconds: float = 25.0
     stage2_timeout_seconds: float = 65.0
 

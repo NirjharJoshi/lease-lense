@@ -12,7 +12,7 @@ _ENV_FIELDS = (
     "ALLOWED_ORIGINS",
     "MAX_UPLOAD_BYTES",
     "TURNSTILE_SECRET_KEY",
-    "OPENROUTER_API_KEY",
+    "OPENROUTER_API_KEY_LEASE_LENSE",
     "IP_HASH_SALT",
     "UPSTASH_REDIS_REST_URL",
     "UPSTASH_REDIS_REST_TOKEN",
@@ -36,7 +36,7 @@ def test_api_settings_have_safe_local_defaults(monkeypatch: pytest.MonkeyPatch) 
     assert settings.allowed_origins == ["http://localhost:5173"]
     assert settings.max_upload_bytes == 15_728_640
     assert settings.turnstile_secret_key == "1x0000000000000000000000000000000AA"
-    assert settings.openrouter_api_key == ""
+    assert settings.openrouter_api_key_lease_lense == ""
     assert settings.ip_hash_salt == "local-dev-salt-change-in-prod"
     assert settings.upstash_redis_rest_url == ""
     assert settings.upstash_redis_rest_token == ""
@@ -55,7 +55,7 @@ def test_api_settings_parse_environment_overrides(monkeypatch: pytest.MonkeyPatc
         "ALLOWED_ORIGINS": "https://lease.example, https://www.lease.example",
         "MAX_UPLOAD_BYTES": "1234",
         "TURNSTILE_SECRET_KEY": "production-turnstile-secret",
-        "OPENROUTER_API_KEY": "production-openrouter-key",
+        "OPENROUTER_API_KEY_LEASE_LENSE": "production-openrouter-key",
         "IP_HASH_SALT": "production-salt",
         "UPSTASH_REDIS_REST_URL": "https://redis.example",
         "UPSTASH_REDIS_REST_TOKEN": "redis-token",
@@ -79,7 +79,7 @@ def test_api_settings_parse_environment_overrides(monkeypatch: pytest.MonkeyPatc
     ]
     assert settings.max_upload_bytes == 1234
     assert settings.turnstile_secret_key == "production-turnstile-secret"
-    assert settings.openrouter_api_key == "production-openrouter-key"
+    assert settings.openrouter_api_key_lease_lense == "production-openrouter-key"
     assert settings.ip_hash_salt == "production-salt"
     assert settings.upstash_redis_rest_url == "https://redis.example"
     assert settings.upstash_redis_rest_token == "redis-token"
@@ -105,7 +105,7 @@ def test_mock_llm_delay_rejects_invalid_values(monkeypatch: pytest.MonkeyPatch, 
         {"turnstile_secret_key": "1x0000-production-test"},
         {"turnstile_secret_key": "2x0000-production-test"},
         {"turnstile_secret_key": "3x0000-production-test"},
-        {"openrouter_api_key": ""},
+        {"openrouter_api_key_lease_lense": ""},
         {"ip_hash_salt": ""},
         {"ip_hash_salt": "local-dev-salt-change-in-prod"},
         {"allowed_origins": []},
@@ -119,7 +119,7 @@ def test_production_boot_guard_rejects_unsafe_settings(
         "app_env": "production",
         "llm_mode": "openrouter",
         "turnstile_secret_key": "production-turnstile-secret",
-        "openrouter_api_key": "production-openrouter-key",
+        "openrouter_api_key_lease_lense": "production-openrouter-key",
         "ip_hash_salt": "production-salt",
         "allowed_origins": ["https://lease.example"],
     }
@@ -136,7 +136,7 @@ def test_production_boot_guard_accepts_valid_production_settings() -> None:
         app_env="production",
         llm_mode="openrouter",
         turnstile_secret_key="production-turnstile-secret",
-        openrouter_api_key="production-openrouter-key",
+        openrouter_api_key_lease_lense="production-openrouter-key",
         ip_hash_salt="production-salt",
         allowed_origins=["https://lease.example"],
     )

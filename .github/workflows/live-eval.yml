@@ -40,11 +40,11 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - name: Install locked backend workspace
         run: uv sync --frozen --all-packages
-      - name: Run live synthetic lease evals with strict ZDR
+      - name: Run live synthetic lease evals with configured provider policy
         run: uv run pytest -m live_eval
         env:
           LLM_MODE: openrouter
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_API_KEY_LEASE_LENSE: ${{ secrets.OPENROUTER_API_KEY_LEASE_LENSE }}
           STAGE1_MODEL_PRIMARY: ${{ inputs.stage1_model_primary }}
           STAGE1_MODEL_FALLBACK: ${{ inputs.stage1_model_fallback }}
           STAGE2_MODEL_PRIMARY: ${{ inputs.stage2_model_primary }}

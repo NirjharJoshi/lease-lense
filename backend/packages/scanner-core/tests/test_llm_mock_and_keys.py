@@ -50,7 +50,7 @@ def test_env_owner_key_resolver_uses_injected_environment_and_model_routes() -> 
     resolver = EnvOwnerKeyResolver(
         {
             "LLM_MODE": "openrouter",
-            "OPENROUTER_API_KEY": "owner-secret-key",
+            "OPENROUTER_API_KEY_LEASE_LENSE": "owner-secret-key",
             "STAGE1_MODEL_PRIMARY": "provider/triage-primary",
             "STAGE1_MODEL_FALLBACK": "provider/triage-fallback",
             "STAGE2_MODEL_PRIMARY": "provider/analysis-primary",
@@ -73,7 +73,9 @@ def test_env_owner_key_resolver_uses_injected_environment_and_model_routes() -> 
 
 
 def test_env_owner_key_resolver_fails_cleanly_when_live_key_is_missing() -> None:
-    with pytest.raises(LlmConfigurationError, match="OPENROUTER_API_KEY is required") as error:
+    with pytest.raises(
+        LlmConfigurationError, match="OPENROUTER_API_KEY_LEASE_LENSE is required"
+    ) as error:
         EnvOwnerKeyResolver({"LLM_MODE": "openrouter"}).resolve()
 
     assert "None" not in str(error.value)

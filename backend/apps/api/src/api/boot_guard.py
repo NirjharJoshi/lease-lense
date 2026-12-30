@@ -19,8 +19,8 @@ def validate_production_boot_guard(settings: ApiSettings) -> None:
     if not turnstile_secret or turnstile_secret.startswith(_CLOUDFLARE_TEST_SECRET_PREFIXES):
         problems.append("TURNSTILE_SECRET_KEY must be a production secret")
 
-    if not settings.openrouter_api_key.strip():
-        problems.append("OPENROUTER_API_KEY must be set")
+    if not settings.openrouter_api_key_lease_lense.strip():
+        problems.append("OPENROUTER_API_KEY_LEASE_LENSE must be set")
 
     ip_hash_salt = settings.ip_hash_salt.strip()
     if not ip_hash_salt or ip_hash_salt == _DEFAULT_IP_HASH_SALT:

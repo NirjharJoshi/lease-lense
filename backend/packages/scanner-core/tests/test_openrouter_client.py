@@ -132,7 +132,7 @@ def make_client(
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(record_and_respond)),
     )
     resolver = EnvOwnerKeyResolver(
-        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY": "test-owner-key"},
+        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
         model_routing=routing,
     )
     return OpenRouterLlmClient(resolver, client=sdk_client), requests
@@ -149,7 +149,7 @@ def run_closed[T](awaitable: Awaitable[T], client: OpenRouterLlmClient) -> T:
     return asyncio.run(_close_after(awaitable, client))
 
 
-def test_both_stages_hard_lock_zdr_temperature_schema_and_stage_timeout() -> None:
+def test_both_stages_use_provider_defaults_with_temperature_and_schema() -> None:
     responses = iter(
         [
             completion_response(json.dumps(triage_payload())),
@@ -168,13 +168,9 @@ def test_both_stages_hard_lock_zdr_temperature_schema_and_stage_timeout() -> Non
     for request in requests:
         assert request["temperature"] == 0.1
         assert request["response_format"]["type"] == "json_schema"  # type: ignore[index]
-        assert request["provider"] == {
-            "zdr": True,
-            "data_collection": "deny",
-            "allow_fallbacks": True,
-        }
-    assert requests[0]["model"] == "google/gemini-2.5-flash-lite"
-    assert requests[1]["model"] == "google/gemini-2.5-flash"
+        assert "provider" not in request
+    assert requests[0]["model"] == "openai/gpt-6-luna-20260922"
+    assert requests[1]["model"] == "openai/gpt-6-luna-20260922"
 
 
 def test_per_stage_timeouts_are_passed_to_each_openai_call() -> None:
@@ -201,7 +197,7 @@ def test_per_stage_timeouts_are_passed_to_each_openai_call() -> None:
 
     fake = FakeOpenAI()
     resolver = EnvOwnerKeyResolver(
-        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY": "test-owner-key"},
+        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
         model_routing=ModelRoutingConfig(
             stage1_timeout_seconds=25.0,
             stage2_timeout_seconds=65.0,
@@ -218,13 +214,7 @@ def test_per_stage_timeouts_are_passed_to_each_openai_call() -> None:
     calls = fake.chat.completions.calls
     assert [call["timeout"] for call in calls] == [25.0, 65.0]
     for call in calls:
-        assert call["extra_body"] == {
-            "provider": {
-                "zdr": True,
-                "data_collection": "deny",
-                "allow_fallbacks": True,
-            }
-        }
+        assert "extra_body" not in call
 
 
 def test_native_json_schema_rejection_falls_back_to_json_object_and_validates() -> None:
@@ -243,11 +233,8 @@ def test_native_json_schema_rejection_falls_back_to_json_object_and_validates() 
         "json_schema",
         "json_object",
     ]
-    assert all(request["model"] == "google/gemini-2.5-flash-lite" for request in requests)
-    assert all(
-        request["provider"] == {"zdr": True, "data_collection": "deny", "allow_fallbacks": True}
-        for request in requests
-    )
+    assert all(request["model"] == "openai/gpt-6-luna-20260922" for request in requests)
+    assert all("provider" not in request for request in requests)
 
 
 def test_retryable_server_failure_uses_fallback_model_at_most_once() -> None:
@@ -263,8 +250,8 @@ def test_retryable_server_failure_uses_fallback_model_at_most_once() -> None:
 
     assert result.decisions[0].status == "valid_english_lease"
     assert [request["model"] for request in requests] == [
-        "google/gemini-2.5-flash-lite",
-        "openai/gpt-5-mini",
+        "openai/gpt-6-luna-20260922",
+        "openai/gpt-6-luna-20260922",
     ]
 
 
@@ -281,7 +268,7 @@ def test_malformed_json_retries_once_on_fallback_model() -> None:
 
     assert result.decisions[0].status == "valid_english_lease"
     assert len(requests) == 2
-    assert requests[1]["model"] == "openai/gpt-5-mini"
+    assert requests[1]["model"] == "openai/gpt-6-luna-20260922"
 
 
 @pytest.mark.parametrize("status_code", [400, 401, 403])

@@ -45,7 +45,7 @@ MVP ships lean and stateless while isolating high-churn capabilities behind 6 ex
 | `scanner-core` | `DocumentExtractor` | `HybridPdfImageExtractor` (`pdfplumber` + `pypdfium2` + `page_overrides`)             | `MultilingualVisionExtractor` (Hindi/regional/bilingual), `DocxExtractor`      | Single adapter + extraction unit tests                  |
 | `scanner-core` | `PiiSanitizer`      | `IndianRegexPiiSanitizer` (Verhoeff checksum, PAN, mobile, PSP UPI, context Bank A/C) | `NerHybridPiiSanitizer`, script-aware Indic sanitizer, domain-specific maskers | Single adapter + false-positive/log-leak tests          |
 | `scanner-core` | `RulebookRegistry`  | `in_residential_11m_v1` (code-first typed module, 12 `clause_category` enums)         | `in_pg_v1`, `in_commercial_v1`, `in_offer_letter_v1`, `freelance_v1`           | New rulebook module + eval fixtures + `contracts/` sync |
-| `scanner-core` | `LlmKeyResolver`    | `EnvOwnerKeyResolver` (server OpenRouter key + ENV models + strict ZDR)               | `ByokUserKeyResolver` (per-request user API key)                               | Resolver adapter + API header handling                  |
+| `scanner-core` | `LlmKeyResolver`    | `EnvOwnerKeyResolver` (server OpenRouter key + ENV models; no request-level ZDR override) | `ByokUserKeyResolver` (per-request user API key and provider-policy disclosure) | Resolver adapter + API header handling                  |
 | `scanner-core` | `ReportStore`       | `NoOpReportStore` (strict zero-retention no-op)                                       | `EncryptedVaultStore` (opt-in account vault, history, renewal reminders)       | Store adapter + opt-in auth routes in `apps/api`        |
 | `apps/api`     | `RateLimiter`       | `UpstashRateLimiter` + `InMemoryEmergencyRateLimiter` fallback                        | `CloudflareKvRateLimiter`, `RedisRateLimiter`, `TieredSaasQuotaLimiter`        | Single edge module (`apps/api`)                         |
 
@@ -104,7 +104,7 @@ When a landlord returns a revised draft after negotiations, tenants need to veri
 
 1. **Extraction (`DocumentExtractor` Swap):**
    - Do **not** bundle heavy local OCR engines (Tesseract/EasyOCR/PaddleOCR) inside the 512 MB Render Free container—they risk OOM kills (`ADR-008`, `ADR-029`).
-   - Implement `MultilingualVisionExtractor` to route non-Latin or legacy-font Devanagari/regional PDF pages directly to `pypdfium2` 150 DPI Vision LLM pages via OpenRouter ZDR, or offload OCR to a separate higher-memory worker tier if moving off Render Free.
+   - Implement `MultilingualVisionExtractor` to route non-Latin or legacy-font Devanagari/regional PDF pages directly to `pypdfium2` 150 DPI Vision LLM pages via the configured provider/account policy, or offload OCR to a separate higher-memory worker tier if moving off Render Free.
 2. **Stage 1 Triage Update:**
    - Parameterize allowed scripts/languages (`accepted_languages: list[str]`) so Stage 1 accepts `hi` / regional scripts instead of dropping them as `non_english`.
 3. **PII & Quote Verification Upgrades:**
@@ -120,7 +120,7 @@ When a landlord returns a revised draft after negotiations, tenants need to veri
 
 1. **Model & Routing Strategy:**
    - Keep `ADR-021`'s deterministic strikethrough/annotation router to send affected pages to `pypdfium2` Vision images (optionally raising DPI from 150 to 200 only on flagged pages if memory headroom permits under `make stress-512m`).
-   - Route flagged pages to a higher-accuracy ZDR Vision model via `STAGE2_MODEL_*` env config rather than adding local handwriting OCR libraries.
+   - Route flagged pages to a higher-accuracy Vision model via `STAGE2_MODEL_*` env config rather than adding local handwriting OCR libraries; the configured provider/account policy applies.
 2. **Additive Schema Extension (`schema_version="1.2.0"`):**
    - Extend `handwriting_warnings[]` with optional fields (`printed_text_crossed_out`, `handwritten_replacement`, `requires_manual_check: true`) rather than silently mutating printed clause quotes.
 3. **Safety Cap:** Keep `overall_confidence` capped below `"high"` whenever handwritten modifications affect financial or notice terms, reminding tenants to verify physical initials next to pen edits.
@@ -129,7 +129,7 @@ When a landlord returns a revised draft after negotiations, tenants need to veri
 
 ### 4.4 Adding Bring Your Own Key (BYOK) (`ADR-005`)
 
-**Goal:** Let power users supply their own OpenRouter (or compatible) API key, capping owner spend exposure while maintaining zero-retention trust.
+**Goal:** Let power users supply their own OpenRouter (or compatible) API key, capping owner spend exposure and allowing each key owner to manage their provider/account privacy settings. Do not promise provider-side zero retention unless the user's selected provider policy actually supplies it.
 
 1. **Implement `ByokUserKeyResolver` (`scanner-core`):**
    - Resolves API key and optional model override from an ephemeral `ScanRequestContext` passed into `scanner-core` rather than reading `os.environ`.
@@ -137,7 +137,7 @@ When a landlord returns a revised draft after negotiations, tenants need to veri
 2. **Edge Transport & Security (`apps/api`):**
    - Accept the user key strictly via HTTPS request header (`X-OpenRouter-Key`)—never in URL query params or multipart fields that could appear in proxy logs.
    - Confirm the key is excluded from the structured JSON log allowlist (`ADR-029`) and cleared in `finally`.
-   - Keep `provider: { zdr: true, data_collection: "deny" }` enforced by default; only allow relaxing ZDR behind an explicit user opt-in toggle with a clear privacy warning.
+   - Do not inject request-level `provider.zdr` or `provider.data_collection` overrides. Explain that the key owner manages provider/account privacy settings and that provider/model retention is governed by their terms; obtain clear user acknowledgment before sending a document to an external LLM.
 3. **Frontend Storage:** Store the key in `sessionStorage` by default (optional `localStorage` only behind an explicit "Remember on this device" checkbox) with a one-click **Forget Key** action.
 4. **Rate-Limit Adjustment:** Keep Turnstile verification and `asyncio.Semaphore` concurrency guards active for BYOK requests (to protect backend CPU/RAM), while granting higher daily request limits in `RateLimiter`.
 
@@ -227,7 +227,7 @@ Before merging any V1.1 or Future Horizon PR, verify all 8 invariants remain int
 
 - [ ] **Product Red Lines Respected:** No legal advice claims, full binding lease generation, stamp duty/e-registration, or Aadhaar e-Sign (`docs/01`).
 - [ ] **Zero-Retention Default:** Anonymous scans do not write files, text, images, or PII to disk, DB, or logs (`ADR-002`, `ADR-011`).
-- [ ] **ZDR Fail-Closed:** Outbound OpenRouter calls enforce `zdr: true` and `data_collection: "deny"` unless a future BYOK user explicitly opts out (`ADR-015`).
+- [ ] **V2 BYOK / Provider Privacy Scope:** The MVP makes no app-level ZDR guarantee and offers no per-user key or provider-retention controls. Disclose that scans are sent to OpenRouter under the server-managed key and follow the applicable provider/account/model policies; keep user-selected keys and privacy controls explicitly scoped to V2.
 - [ ] **Hexagonal Purity:** `packages/scanner-core` passes `test_architecture_boundaries.py` with zero web/bot/CLI framework imports (`ADR-012`, `ADR-026`).
 - [ ] **Zero-PII Telemetry:** All new log events use the strict JSON allowlist and pass `test_zero_pii_log_leak.py` (`ADR-029`).
 - [ ] **Contract Parity:** `export_contracts.py --check` and frontend `Zod` golden tests pass with zero drift (`ADR-025`).

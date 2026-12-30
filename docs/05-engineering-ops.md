@@ -14,11 +14,11 @@ The test suite prioritizes fast, deterministic feedback on every PR while isolat
 | Layer                         | Tooling                                 | Execution Trigger                                                   | Cost / Target Runtime           | Primary Verification Scope                                                                                                                                                                                                                                                                                           |
 | ----------------------------- | --------------------------------------- | ------------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Backend Unit & Boundary**   | `pytest` (via `uv run`)                 | Every backend/contract PR                                           | ₹0 / < 15s                      | Verhoeff checksum & PII false-positive tests, `pdfplumber` BBox table de-dup, strikethrough vector routing, `rapidfuzz` quote verification (`partial_ratio >= 88` & cross-page digital fallback), AST hexagonal import guard, log-leak test.                                                                         |
-| **Backend Integration**       | `pytest` + `httpx.AsyncClient` (ASGI)   | Every backend/contract PR                                           | ₹0 / < 15s                      | `POST /api/scan` strict mode split (`pdf` vs `images`), 15 MB ASGI streaming body cap, `asyncio.Semaphore(2)` bounded wait queue & `QUEUE_TIMEOUT`, client disconnect cancellation without quota refund, Upstash outage fallback to in-memory emergency limiter, OpenRouter ZDR payload lock & 1-retry schema guard. |
+| **Backend Integration**       | `pytest` + `httpx.AsyncClient` (ASGI)   | Every backend/contract PR                                           | ₹0 / < 15s                      | `POST /api/scan` strict mode split (`pdf` vs `images`), 15 MB ASGI streaming body cap, `asyncio.Semaphore(2)` bounded wait queue & `QUEUE_TIMEOUT`, client disconnect cancellation without quota refund, Upstash outage fallback to in-memory emergency limiter, no request-level OpenRouter privacy override, and 1-retry schema guard. |
 | **Contract Parity**           | Python export script + `Vitest` + `Zod` | Every PR touching `backend/`, `frontend/`, or `contracts/`          | ₹0 / < 5s                       | Verifies `contracts/*.schema.json` matches `Pydantic v2` models and FE `Zod` schemas validate shared golden payloads.                                                                                                                                                                                                |
 | **Frontend Unit & Component** | `Vitest` + React Testing Library        | Every frontend/contract PR                                          | ₹0 / < 15s                      | Upload mode guards, Canvas EXIF/resize utilities, `pdf.js` single-active-canvas cleanup (`revokeObjectURL()`), `eventsource-parser` SSE chunk reassembly, `sessionStorage` (`rrs_active_report_v1`) persistence/clear, Turnstile `execute()`/`reset()` lifecycle.                                                    |
 | **Browser E2E Smoke**         | Playwright (Chromium, 1 spec)           | Every PR touching `frontend/`, `backend/apps/api/`, or `contracts/` | ₹0 / ~45–60s                    | Runs against **real FastAPI** (`LLM_MODE=mock`, `RATE_LIMIT_BACKEND=memory`, Cloudflare always-pass Turnstile test key) + built Vite preview: upload synthetic PDF, draw `#000000` blackout rectangle, stream SSE stages to `done`, verify findings & `sessionStorage`, click **Clear Scan**.                        |
-| **Live LLM Golden Evals**     | `pytest -m live_eval`                   | On-demand local or manual GitHub `workflow_dispatch`                | Low OpenRouter spend / ~1–2 min | End-to-end validation of Stage 1 triage, Stage 2 extraction, clean-lease `0`-finding calibration, prompt-injection defense, and PII non-leakage on real ZDR models.                                                                                                                                                  |
+| **Live LLM Golden Evals**     | `pytest -m live_eval`                   | On-demand local or manual GitHub `workflow_dispatch`                | Low OpenRouter spend / ~1–2 min | End-to-end validation of Stage 1 triage, Stage 2 extraction, clean-lease `0`-finding calibration, prompt-injection defense, and PII non-leakage using configured OpenRouter models/account policy.                                                                                                                                                  |
 
 ### Critical Backend Unit Test Invariants
 
@@ -34,8 +34,8 @@ The test suite prioritizes fast, deterministic feedback on every PR while isolat
    - Simulate 2 active scans + 1 queued scan (`queued` SSE event) + timeout expiry (`QUEUE_TIMEOUT`).
    - Simulate mid-stream client disconnect: assert server cancels downstream work, releases semaphore slot, and does **not** refund rate-limit quota.
    - Simulate Upstash REST timeout/5xx: assert automatic switch to stricter `InMemoryEmergencyRateLimiter` (never fails open).
-5. **OpenRouter ZDR & Retry Guard (`ADR-015`, `ADR-023`):**
-   - Assert every outbound OpenRouter request payload explicitly includes `provider: {"zdr": true, "data_collection": "deny", "allow_fallbacks": true}`.
+5. **OpenRouter Provider-Policy Disclosure & Retry Guard (`ADR-030`, `ADR-023`):**
+   - Assert outbound OpenRouter requests do not inject request-level `provider.zdr` or `provider.data_collection` overrides; privacy behavior follows the configured account/model policy and is disclosed in the Privacy page.
    - Assert fallback retry triggers **at most once** strictly on transport errors, 5xx, timeout, or schema failure—and never on HTTP 4xx or valid 0-finding reports.
 
 ### Manual Pre-Release Device Verification (Before Major Releases)
@@ -82,7 +82,7 @@ To keep the public MIT repository safe, **no real tenant leases or real personal
 ### Execution Policy
 
 - Excluded from default `pytest` runs (`addopts = "-m 'not live_eval'"` in `backend/pyproject.toml`).
-- Executed locally before merging prompt or model routing changes (`uv run pytest -m live_eval`) or via manual GitHub Actions `workflow_dispatch` (using repository secret `OPENROUTER_API_KEY` bounded by OpenRouter's monthly hard cap).
+- Executed locally before merging prompt or model routing changes (`uv run pytest -m live_eval`) or via manual GitHub Actions `workflow_dispatch` (using repository secret `OPENROUTER_API_KEY_LEASE_LENSE` bounded by OpenRouter's monthly hard cap).
 
 ---
 
@@ -124,7 +124,7 @@ To prevent accidental copyleft contamination (such as `PyMuPDF` / AGPL-3.0) in a
 | `.github/workflows/frontend-ci.yml` | `frontend/**`, `contracts/**`               | `npm ci`, `npm run lint` (`eslint`), `npx tsc --noEmit`, `npm run test` (`vitest` + contract golden Zod tests), `npm run build` (`vite build`), frontend prod license denylist.                                                     |
 | `.github/workflows/e2e-smoke.yml`   | `frontend/**`, `backend/**`, `contracts/**` | Boots FastAPI (`LLM_MODE=mock`, `RATE_LIMIT_BACKEND=memory`, Turnstile test key) + `vite preview`, installs Playwright Chromium (cached), runs 1 end-to-end smoke spec.                                                             |
 | `.github/workflows/security.yml`    | All PRs & pushes to `main`                  | `gitleaks` secret scanning across git diff/history.                                                                                                                                                                                 |
-| `.github/workflows/live-eval.yml`   | `workflow_dispatch` only                    | Manual trigger running `uv run pytest -m live_eval` against OpenRouter ZDR with configurable model override inputs.                                                                                                                 |
+| `.github/workflows/live-eval.yml`   | `workflow_dispatch` only                    | Manual trigger running `uv run pytest -m live_eval` against the configured OpenRouter account/model policy with configurable model override inputs.                                                                             |
 
 ### Branch Protection on `main`
 
@@ -167,7 +167,7 @@ services:
         sync: false
       - key: STAGE2_MODEL_FALLBACK
         sync: false
-      - key: OPENROUTER_API_KEY
+      - key: OPENROUTER_API_KEY_LEASE_LENSE
         sync: false
       - key: TURNSTILE_SECRET_KEY
         sync: false
@@ -191,7 +191,7 @@ Contributors should be able to clone the repo and run the full upload, blackout,
 
 - `.env.example` ships pre-configured for local development with:
   - `APP_ENV=development`
-  - `LLM_MODE=mock` (routes `scanner-core` through `MockLlmClient`, streaming realistic staged SSE delays and returning a valid golden `ScanReport`; switching to live calls requires only `LLM_MODE=openrouter` + `OPENROUTER_API_KEY`)
+  - `LLM_MODE=mock` (routes `scanner-core` through `MockLlmClient`, streaming realistic staged SSE delays and returning a valid golden `ScanReport`; switching to live calls requires only `LLM_MODE=openrouter` + `OPENROUTER_API_KEY_LEASE_LENSE`)
   - `RATE_LIMIT_BACKEND=memory` (no Upstash account needed locally)
   - Cloudflare's official always-pass Turnstile test site key (`1x00000000000000000000AA`) and test secret key (`1x0000000000000000000000000000000AA`)
   - `ALLOWED_ORIGINS=http://localhost:5173`
@@ -202,7 +202,7 @@ Contributors should be able to clone the repo and run the full upload, blackout,
 To prevent `MockLlmClient` or test Turnstile keys from accidentally shipping to production, FastAPI startup lifespan enforces fail-fast checks:
 
 - If `APP_ENV == "production"` and `LLM_MODE != "openrouter"` -> raise `RuntimeError` and abort boot.
-- If `APP_ENV == "production"` and `TURNSTILE_SECRET_KEY` starts with Cloudflare's test prefix (`1x0000...` / `2x0000...` / `3x0000...`) or `OPENROUTER_API_KEY` / `IP_HASH_SALT` is missing or default -> raise `RuntimeError` and abort boot.
+- If `APP_ENV == "production"` and `TURNSTILE_SECRET_KEY` starts with Cloudflare's test prefix (`1x0000...` / `2x0000...` / `3x0000...`) or `OPENROUTER_API_KEY_LEASE_LENSE` / `IP_HASH_SALT` is missing or default -> raise `RuntimeError` and abort boot.
 
 ### Dual Local Workflows (`Makefile` + `docker-compose.yml`)
 
@@ -278,7 +278,7 @@ All backend logs route through a single structured JSON formatter emitting to `s
 | `skipped_pages`      | integer                | Pages dropped by Stage 1 triage                                                                     |
 | `findings_count`     | integer                | Count of findings in final `ScanReport`                                                             |
 | `http_status`        | integer (optional)     | `200`, `400`, `403`, `413`, `422`, `429`, `503`                                                     |
-| `error_code`         | enum string (optional) | Typed application error code (`QUEUE_TIMEOUT`, `ZDR_PROVIDER_UNAVAILABLE`, etc.)                    |
+| `error_code`         | enum string (optional) | Typed application error code (`QUEUE_TIMEOUT`, `LLM_PROVIDER_UNAVAILABLE`, etc.)                    |
 | `model_used`         | string (optional)      | OpenRouter model identifier                                                                         |
 | `rate_limit_backend` | enum string            | `"upstash" \| "memory_fallback" \| "memory"`                                                        |
 
@@ -292,10 +292,10 @@ All backend logs route through a single structured JSON formatter emitting to `s
 
 ### Pre-Launch Production Checklist
 
-1. **OpenRouter Account Hardening:**
-   - Enable strict Zero Data Retention / disable prompt & completion logging in OpenRouter account privacy settings (`ADR-015`).
-   - Set a mandatory **monthly hard dollar spend cap** on the production API key (`ADR-018`).
-   - Verify `STAGE1_MODEL_*` and `STAGE2_MODEL_*` resolve to active ZDR-capable endpoints.
+1. **OpenRouter Account & Disclosure Review:**
+   - Review the provider/account and selected model's current data-handling terms/settings; the app sends no request-level ZDR or data-collection override, so do not claim ZDR as an app guarantee (`ADR-030`).
+   - Confirm the frontend Privacy page discloses OpenRouter processing under the server-managed key and that per-user key/privacy controls are deferred to V2.
+   - Set a mandatory **monthly hard dollar spend cap** on the production API key (`ADR-018`) and verify configured `STAGE1_MODEL_*` / `STAGE2_MODEL_*` IDs are available.
 2. **Cloudflare Turnstile & Pages:**
    - Create production Turnstile widget bound strictly to the production Cloudflare Pages hostname (and custom domain if configured).
    - Set `VITE_API_BASE_URL` and `VITE_TURNSTILE_SITE_KEY` in Cloudflare Pages production environment; configure separate test keys for Preview branches.
@@ -310,15 +310,15 @@ All backend logs route through a single structured JSON formatter emitting to `s
 | Secret / Incident                                                | Procedure & User Impact                                                                                                                                                                                                 |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **`IP_HASH_SALT` rotation**                                      | Generate new 32-byte hex value in Render env vars and redeploy. Zero downtime; resets active 24h IP rate-limit windows cleanly.                                                                                         |
-| **`OPENROUTER_API_KEY` rotation**                                | Mint new capped key in OpenRouter, update Render env var, redeploy, revoke old key after health check confirms active traffic.                                                                                          |
+| **`OPENROUTER_API_KEY_LEASE_LENSE` rotation**                                | Mint new capped key in OpenRouter, update Render env var, redeploy, revoke old key after health check confirms active traffic.                                                                                          |
 | **`UPSTASH_REDIS_REST_TOKEN` / `TURNSTILE_SECRET_KEY` rotation** | Update Render env var (and Cloudflare Pages `VITE_TURNSTILE_SITE_KEY` if rotating site key) and redeploy.                                                                                                               |
 | **Upstash Redis outage**                                         | Automatic degradation to `InMemoryEmergencyRateLimiter` (stricter per-IP burst cap, logged via `rate_limit_backend="memory_fallback"`). No manual intervention needed unless outage persists beyond 24h.                |
-| **OpenRouter ZDR provider outage**                               | System fails closed with SSE `error` (`ZDR_PROVIDER_UNAVAILABLE`)—never downgrades to non-ZDR (`ADR-015`). Swap `STAGE1_MODEL_*` or `STAGE2_MODEL_*` env vars on Render to an alternate ZDR model without code changes. |
+| **OpenRouter/provider outage or policy rejection**               | System returns a generic retryable SSE `error` (`LLM_PROVIDER_UNAVAILABLE`) without exposing provider response bodies or lease content. Review provider status/settings and configured model IDs; the app does not implement ZDR fallback semantics (`ADR-030`). |
 | **Abuse / bot traffic spike**                                    | Lower per-IP daily quota via env var, raise Turnstile widget challenge sensitivity in Cloudflare dashboard, or temporarily reduce `MAX_CONCURRENT_SCANS=1` on Render while spend cap protects OpenRouter balance.       |
 
 ---
 
-## 9. Architecture Decision Records (`ADR-025` through `ADR-029`)
+## 9. Architecture Decision Records (`ADR-025` through `ADR-030`)
 
 | ADR ID      | Decision                                                                                                          | Rationale                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Rejected Alternatives                                                                                                                      |
 | ----------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -327,3 +327,4 @@ All backend logs route through a single structured JSON formatter emitting to `s
 | **ADR-027** | **Path-Filtered GitHub Actions CI (`ruff`, `mypy --strict`, `gitleaks`) & Native Path-Filtered Auto-Deploy**      | Pure-Python `mypy --strict` + `pydantic.mypy` fits `uv` CI and Pydantic-heavy contracts cleanly. Path-filtered workflows + `main` branch protection pair with native Cloudflare Pages PR previews and Render `render.yaml` (`buildFilter.paths: ["backend/**"]`) without storing deploy secrets in GitHub.                                                                                                                                                                      | Unfiltered monolith CI; `pyright` Node-coupled backend CI; CI-driven webhook deploy scripts; manual production deploys.                    |
 | **ADR-028** | **Dual-Mode Zero-Cost Local Dev (`LLM_MODE=mock`) with Fail-Fast Production Boot Guard**                          | `.env.example` provides Cloudflare always-pass Turnstile test keys, `RATE_LIMIT_BACKEND=memory`, and `LLM_MODE=mock` for zero-cost contributor onboarding, paired with both native HMR and `docker-compose.yml` parity. Startup raises `RuntimeError` if mock mode or test Turnstile keys are enabled in `production`.                                                                                                                                                          | Requiring paid OpenRouter keys for local UI work; native-only local setup without Docker parity.                                           |
 | **ADR-029** | **Hardened Single-Worker 512 MB Runtime (`asyncio.to_thread()` + Zero-Swap Gate) & Zero-PII Allowlist Telemetry** | Multi-stage `uv` Dockerfile running strictly `uvicorn --workers 1 --no-access-log` preserves the shared `asyncio.Semaphore(2)` and 512 MB ceiling. Sync extraction offloads to `asyncio.to_thread()` with `finally` cleanup, verified via a local `512m` zero-swap Docker stress test (target peak RSS < 380 MB). Strict JSON allowlist logging + sanitized Pydantic exception handlers (stripping `input_value`) + automated log-leak `pytest` enforce zero-PII observability. | Multi-worker `uvicorn`; subprocess-per-scan spawning; skipping local 512 MB stress verification; regex-scrubbing raw exception tracebacks. |
+| **ADR-030** | **OpenRouter Provider Data Handling: No Request-Level ZDR Override in MVP; BYOK / Provider Controls Deferred to V2** | MVP scans use a server-managed key and do not force `zdr` or `data_collection` request flags; OpenRouter/account/model policies govern external handling. Require explicit Privacy-page disclosure, preserve app-side no-persistence, and defer user-selected keys and provider privacy settings to V2. | Forcing privacy flags on an operator-managed key; claiming provider-level zero retention without control; hiding external provider processing. |

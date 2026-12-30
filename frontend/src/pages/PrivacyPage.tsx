@@ -5,11 +5,12 @@ export function PrivacyPage() {
         Privacy
       </p>
       <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
-        Your lease stays temporary.
+        Your scan isn't stored by Lease Lense.
       </h1>
       <p className="mt-4 text-lg leading-8 text-slate-600">
-        Lease Lense is designed to review a document without creating an account or keeping a copy
-        of your lease on the server.
+        Lease Lense does not require an account or keep uploaded lease files and reports on its own
+        server. To analyze a scan, however, processed lease content is sent to an external AI
+        provider as explained below.
       </p>
 
       <div className="mt-10 space-y-8">
@@ -34,6 +35,23 @@ export function PrivacyPage() {
             reports in a server-side account or report store. Processing buffers are discarded when
             the request finishes. The active report is kept in this browser session so you can
             review it, and you can clear it when you are done.
+          </p>
+        </section>
+
+        <section aria-labelledby="external-provider-title">
+          <h2 className="text-xl font-semibold text-slate-900" id="external-provider-title">
+            Analysis uses OpenRouter
+          </h2>
+          <p className="mt-3 leading-7 text-slate-600">
+            To analyze a scan, the backend sends relevant lease text and page images to OpenRouter
+            using a service-managed key. Text pages receive PII scrubbing, but images and
+            handwriting may still contain personal information unless you redact it before scanning.
+            This version does not send request-level Zero Data Retention or data-collection settings
+            and does not let you choose the API key or provider privacy settings. Handling is
+            governed by OpenRouter's and the selected model's applicable policies and account
+            settings; Lease Lense cannot promise provider-side zero retention. User-supplied keys
+            and provider privacy controls are planned for V2. Only scan a document if you are
+            comfortable with this external processing.
           </p>
         </section>
 

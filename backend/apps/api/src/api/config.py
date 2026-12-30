@@ -17,7 +17,7 @@ class ApiSettings(BaseSettings):
     allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     max_upload_bytes: int = 15_728_640
     turnstile_secret_key: str = "1x0000000000000000000000000000000AA"
-    openrouter_api_key: str = ""
+    openrouter_api_key_lease_lense: str = ""
     ip_hash_salt: str = "local-dev-salt-change-in-prod"
     upstash_redis_rest_url: str = ""
     upstash_redis_rest_token: str = ""

@@ -49,7 +49,7 @@ class _RetryableRequestError(Exception):
 
 
 class OpenRouterLlmClient(LlmClient):
-    """OpenRouter adapter with fail-closed ZDR and bounded schema retries."""
+    """OpenRouter adapter using configured account policy and bounded schema retries."""
 
     def __init__(
         self,
@@ -238,13 +238,6 @@ class OpenRouterLlmClient(LlmClient):
                     messages=messages,
                     temperature=0.1,
                     timeout=timeout,
-                    extra_body={
-                        "provider": {
-                            "zdr": True,
-                            "data_collection": "deny",
-                            "allow_fallbacks": True,
-                        }
-                    },
                     response_format=self._response_format(response_model, response_format),
                 )
             except BadRequestError as error:
