@@ -225,6 +225,24 @@ describe('PdfDocumentSession', () => {
     await session.destroy()
   })
 
+  it('renders small PDF pages at editor resolution for sharper zoom without exceeding 1600px', async () => {
+    const page = makePage(612, 792)
+    const { canvas: offscreenCanvas } = makeCanvas()
+    vi.spyOn(document, 'createElement').mockReturnValue(offscreenCanvas)
+    const { session } = await openSession(1, [page.page])
+    const { canvas } = makeCanvas()
+
+    await session.renderFullPageToCanvas(1, canvas, 2400)
+
+    expect(canvas.width).toBe(1236)
+    expect(canvas.height).toBe(1600)
+    expect(page.render).toHaveBeenCalledWith({
+      canvas,
+      viewport: expect.objectContaining({ width: expect.closeTo(1236.364, 2), height: 1600 }),
+    })
+    await session.destroy()
+  })
+
   it('cancels queued work, clears the shared canvas, and destroys the document', async () => {
     const activeRender = deferred<void>()
     const cancel = vi.fn(() => activeRender.reject(new Error('render cancelled')))

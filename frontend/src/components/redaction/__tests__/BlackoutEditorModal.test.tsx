@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PdfDocumentSession } from '../../../lib/media/pdfSession'
+import type { RedactionBox } from '../../../types/upload'
 import {
   burnRedactionsToJpeg,
   normalizeRedactionBox,
@@ -44,6 +46,8 @@ function openPdfEditor(
       readonly w: number
       readonly h: number
     }[]
+    readonly pageNumbers?: readonly number[]
+    readonly onNavigatePage?: (pageNumber: number) => void
     readonly onSave?: (result: BlackoutEditorSaveResult) => void | Promise<void>
     readonly onClose?: () => void
   } = {},
@@ -57,14 +61,23 @@ function openPdfEditor(
       isOpen
       mode="pdf"
       onClose={onClose}
+      onNavigatePage={options.onNavigatePage}
       onSave={onSave}
       pageNumber={2}
+      pageNumbers={options.pageNumbers}
       pdfSession={session}
       redactions={options.redactions}
     />,
   )
 
   return { ...view, onClose, onSave, renderFullPageToCanvas }
+}
+
+async function waitForEditorReady() {
+  await waitFor(() => {
+    const tool = screen.getByRole('button', { name: 'Hide details tool' }) as HTMLButtonElement
+    expect(tool.disabled).toBe(false)
+  })
 }
 
 function setEditorBounds(element: Element) {
@@ -82,6 +95,12 @@ function setEditorBounds(element: Element) {
       toJSON: () => ({}),
     }),
   })
+}
+
+function allowZoomForTest(stage: Element) {
+  Object.defineProperty(stage, 'clientWidth', { configurable: true, value: 40 })
+  Object.defineProperty(stage, 'clientHeight', { configurable: true, value: 20 })
+  fireEvent(window, new Event('resize'))
 }
 
 beforeEach(() => {
@@ -167,10 +186,14 @@ describe('BlackoutEditorModal', () => {
     const { onSave, renderFullPageToCanvas } = openPdfEditor()
     const dialog = screen.getByRole('dialog')
     const svg = within(dialog).getByRole('application')
+    for (const name of ['Undo', 'Reset Page', 'Cancel', 'Save changes']) {
+      expect(within(dialog).getByRole('button', { name }).querySelector('svg')).toBeTruthy()
+    }
 
     await waitFor(() =>
       expect(screen.getByLabelText('Page 2 redaction canvas')).toHaveProperty('width', 100),
     )
+    await waitForEditorReady()
     expect(renderFullPageToCanvas).toHaveBeenCalledExactlyOnceWith(
       2,
       expect.any(HTMLCanvasElement),
@@ -178,6 +201,7 @@ describe('BlackoutEditorModal', () => {
     )
     expect(dialog.querySelectorAll('canvas')).toHaveLength(1)
 
+    await userClick(within(dialog).getByRole('button', { name: 'Hide details tool' }))
     setEditorBounds(svg)
     fireEvent.pointerDown(svg, { button: 0, clientX: 20, clientY: 25, pointerId: 4 })
     fireEvent.pointerMove(svg, { button: 0, clientX: 80, clientY: 45, pointerId: 4 })
@@ -193,13 +217,244 @@ describe('BlackoutEditorModal', () => {
 
     await userClick(within(dialog).getByRole('button', { name: 'Reset Page' }))
     expect(svg.querySelectorAll('rect')).toHaveLength(0)
-    await userClick(within(dialog).getByRole('button', { name: 'Save Redactions' }))
+    await userClick(within(dialog).getByRole('button', { name: 'Save changes' }))
 
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ mode: 'pdf', pageNumber: 2, redactions: [] }),
     )
     expect((screen.getByLabelText('Page 2 redaction canvas') as HTMLCanvasElement).width).toBe(0)
+  })
+
+  it('zooms the page and locks background scrolling until the editor closes', async () => {
+    const view = openPdfEditor()
+    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    await waitFor(() => expect(canvas.width).toBe(100))
+    await waitForEditorReady()
+
+    expect(document.body.style.position).toBe('fixed')
+    expect(document.documentElement.style.overflow).toBe('hidden')
+    const dialog = screen.getByRole('dialog')
+    allowZoomForTest(dialog.querySelector('.editor-canvas-stage') as HTMLDivElement)
+    expect(
+      (within(dialog).getByRole('button', { name: 'Zoom in' }) as HTMLButtonElement).disabled,
+    ).toBe(false)
+    await userClick(within(dialog).getByRole('button', { name: 'Zoom in' }))
+    await waitFor(() =>
+      expect(document.querySelector('.editor-zoom-value')?.textContent).toBe('125%'),
+    )
+    expect(dialog.querySelector('.editor-canvas-stage')?.getAttribute('style')).toContain(
+      'scale(1.25)',
+    )
+    await userClick(within(dialog).getByRole('button', { name: 'Zoom out' }))
+    await waitFor(() =>
+      expect(document.querySelector('.editor-zoom-value')?.textContent).toBe('100%'),
+    )
+
+    view.unmount()
+    expect(document.body.style.position).toBe('')
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
+  it('pans by default, supports pinch zoom, and draws only when Hide details is active', async () => {
+    const { unmount } = openPdfEditor()
+    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    await waitFor(() => expect(canvas.width).toBe(100))
+    await waitForEditorReady()
+    const drawingArea = screen.getByRole('application')
+    allowZoomForTest(
+      screen.getByRole('dialog').querySelector('.editor-canvas-stage') as HTMLDivElement,
+    )
+    setEditorBounds(drawingArea)
+
+    fireEvent.pointerDown(drawingArea, {
+      button: 0,
+      clientX: 30,
+      clientY: 30,
+      pointerId: 10,
+      pointerType: 'touch',
+    })
+    fireEvent.pointerMove(drawingArea, {
+      button: 0,
+      clientX: 50,
+      clientY: 40,
+      pointerId: 10,
+      pointerType: 'touch',
+    })
+    fireEvent.pointerUp(drawingArea, {
+      button: 0,
+      clientX: 50,
+      clientY: 40,
+      pointerId: 10,
+      pointerType: 'touch',
+    })
+    expect(drawingArea.querySelectorAll('rect')).toHaveLength(0)
+    await waitFor(() =>
+      expect(
+        screen.getByLabelText('Page 2 redaction canvas').parentElement?.getAttribute('style'),
+      ).toContain('translate3d(20px, 10px, 0)'),
+    )
+
+    fireEvent.pointerDown(drawingArea, {
+      button: 0,
+      clientX: 30,
+      clientY: 35,
+      pointerId: 11,
+      pointerType: 'touch',
+    })
+    fireEvent.pointerDown(drawingArea, {
+      button: 0,
+      clientX: 70,
+      clientY: 35,
+      pointerId: 12,
+      pointerType: 'touch',
+    })
+    fireEvent.pointerMove(drawingArea, {
+      button: 0,
+      clientX: 90,
+      clientY: 35,
+      pointerId: 12,
+      pointerType: 'touch',
+    })
+    await waitFor(() =>
+      expect(document.querySelector('.editor-zoom-value')?.textContent).toBe('150%'),
+    )
+    fireEvent.pointerUp(drawingArea, {
+      button: 0,
+      clientX: 30,
+      clientY: 35,
+      pointerId: 11,
+      pointerType: 'touch',
+    })
+    fireEvent.pointerUp(drawingArea, {
+      button: 0,
+      clientX: 90,
+      clientY: 35,
+      pointerId: 12,
+      pointerType: 'touch',
+    })
+
+    await userClick(screen.getByRole('button', { name: 'Hide details tool' }))
+    fireEvent.pointerDown(drawingArea, { button: 0, clientX: 20, clientY: 25, pointerId: 13 })
+    fireEvent.pointerUp(drawingArea, { button: 0, clientX: 80, clientY: 45, pointerId: 13 })
+    expect(drawingArea.querySelectorAll('rect')).toHaveLength(1)
+    unmount()
+  })
+
+  it('supports desktop shortcuts for hide mode, zoom, page changes, undo, and close', async () => {
+    const onNavigatePage = vi.fn()
+    const { onClose } = openPdfEditor({ pageNumbers: [1, 2, 3], onNavigatePage })
+    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    await waitFor(() => expect(canvas.width).toBe(100))
+    await waitForEditorReady()
+    allowZoomForTest(
+      screen.getByRole('dialog').querySelector('.editor-canvas-stage') as HTMLDivElement,
+    )
+
+    const hideTool = screen.getByRole('button', { name: 'Hide details tool' })
+    expect(hideTool.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.keyDown(document, { key: 'h' })
+    expect(hideTool.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.keyDown(document, { key: 'h' })
+    expect(hideTool.getAttribute('aria-pressed')).toBe('false')
+
+    fireEvent.keyDown(document, { key: '=' })
+    await waitFor(() =>
+      expect(document.querySelector('.editor-zoom-value')?.textContent).toBe('125%'),
+    )
+    fireEvent.keyDown(document, { key: '0' })
+    await waitFor(() =>
+      expect(document.querySelector('.editor-zoom-value')?.textContent).toBe('100%'),
+    )
+    fireEvent.keyDown(document, { key: 'ArrowLeft' })
+    expect(onNavigatePage).toHaveBeenCalledExactlyOnceWith(1)
+    fireEvent.keyDown(document, { key: 'z', ctrlKey: true })
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('navigates PDF pages in place and saves edits before moving on', async () => {
+    const { session, renderFullPageToCanvas } = makePdfSession()
+    const onSave = vi.fn<(result: BlackoutEditorSaveResult) => void>()
+    const onClose = vi.fn()
+
+    function PdfCarouselHarness() {
+      const [pageNumber, setPageNumber] = useState(1)
+      const [savedRedactions, setSavedRedactions] = useState<
+        Record<number, readonly RedactionBox[]>
+      >({})
+
+      const savePage = async (result: BlackoutEditorSaveResult) => {
+        onSave(result)
+        setSavedRedactions((current) => ({ ...current, [result.pageNumber]: result.redactions }))
+      }
+
+      return (
+        <BlackoutEditorModal
+          isOpen
+          mode="pdf"
+          onClose={onClose}
+          onNavigatePage={setPageNumber}
+          onSave={savePage}
+          pageNumber={pageNumber}
+          pageNumbers={[1, 2, 3]}
+          pdfSession={session}
+          redactions={savedRedactions[pageNumber]}
+        />
+      )
+    }
+
+    render(<PdfCarouselHarness />)
+    const pageOneCanvas = (await screen.findByLabelText(
+      'Page 1 redaction canvas',
+    )) as HTMLCanvasElement
+    await waitFor(() => expect(pageOneCanvas.width).toBe(100))
+    await waitForEditorReady()
+    expect(screen.getByText('Page 1 of 3')).toBeTruthy()
+    expect(
+      (screen.getByRole('button', { name: 'Previous Page' }) as HTMLButtonElement).disabled,
+    ).toBe(true)
+
+    const firstPageDrawing = screen.getByRole('application')
+    await userClick(screen.getByRole('button', { name: 'Hide details tool' }))
+    setEditorBounds(firstPageDrawing)
+    fireEvent.pointerDown(firstPageDrawing, { button: 0, clientX: 20, clientY: 25, pointerId: 9 })
+    fireEvent.pointerUp(firstPageDrawing, { button: 0, clientX: 80, clientY: 45, pointerId: 9 })
+
+    await userClick(screen.getByRole('button', { name: 'Next Page' }))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Page 2 redaction canvas')).toHaveProperty('width', 100),
+    )
+    expect(onSave).toHaveBeenCalledOnce()
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({ pageNumber: 1 })
+    expect(screen.getByText('Page 2 of 3')).toBeTruthy()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await userClick(screen.getByRole('button', { name: 'Previous Page' }))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Page 1 redaction canvas')).toHaveProperty('width', 100),
+    )
+    await waitFor(() =>
+      expect(screen.getByRole('application').querySelectorAll('rect')).toHaveLength(1),
+    )
+
+    await userClick(screen.getByRole('button', { name: 'Next Page' }))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Page 2 redaction canvas')).toHaveProperty('width', 100),
+    )
+    await userClick(screen.getByRole('button', { name: 'Next Page' }))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Page 3 redaction canvas')).toHaveProperty('width', 100),
+    )
+    expect((screen.getByRole('button', { name: 'Next Page' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+
+    await userClick(screen.getByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Changes saved for page 3.')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(renderFullPageToCanvas).toHaveBeenCalledTimes(5)
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('zeros the editor canvas even when saving fails', async () => {
@@ -210,7 +465,7 @@ describe('BlackoutEditorModal', () => {
     const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(100))
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save Redactions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
     await screen.findByRole('alert')
     expect(onSave).toHaveBeenCalledOnce()

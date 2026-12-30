@@ -277,6 +277,8 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
           onClose={() => setActivePageNumber(null)}
           onSave={handleRedactionSave}
           pageNumber={activePage.pageNumber}
+          pageNumbers={staging.pages.map((page) => page.pageNumber)}
+          onNavigatePage={setActivePageNumber}
           pdfSession={staging.pdfSession}
           redactions={activePage.redactions}
         />

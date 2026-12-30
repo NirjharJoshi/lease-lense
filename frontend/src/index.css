@@ -785,6 +785,481 @@ a,
   background: var(--teal-soft);
 }
 
+.page-thumbnail-card {
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(23 52 59 / 8%);
+}
+
+.page-thumbnail-preview {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--surface-soft);
+}
+
+.page-thumbnail-preview-pdf {
+  aspect-ratio: 3 / 4;
+}
+
+.page-thumbnail-image,
+.page-thumbnail-placeholder {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.page-thumbnail-image {
+  object-fit: contain;
+  padding: 10px;
+}
+
+.page-thumbnail-placeholder {
+  background: var(--line-soft);
+}
+
+.page-thumbnail-badge {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 999px;
+  background: rgb(23 52 59 / 88%);
+  padding: 5px 9px;
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.page-thumbnail-overlay {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid rgb(255 255 255 / 65%);
+  background: rgb(241 246 245 / 82%);
+  padding: 10px;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.page-thumbnail-number {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.page-thumbnail-action {
+  display: inline-flex;
+  min-height: 38px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--teal-deep);
+  border-radius: 6px 10px 10px 10px;
+  background: var(--teal-deep);
+  padding: 7px 10px;
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.page-thumbnail-action:hover {
+  background: var(--teal-darker);
+}
+
+.page-thumbnail-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+}
+
+.blackout-editor-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 60%);
+  padding: 12px;
+}
+
+.blackout-editor-dialog {
+  width: 100%;
+  max-width: 768px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 4px 18px 18px 18px;
+  background: var(--surface);
+  padding: 16px;
+  color: var(--ink);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 28%);
+}
+
+.editor-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--line-soft);
+  padding-bottom: 14px;
+}
+
+.editor-dialog-header h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(20px, 4vw, 26px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.editor-dialog-header p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.editor-dialog-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-page-position {
+  border-radius: 999px;
+  background: var(--surface-soft);
+  padding: 6px 10px;
+  color: var(--ink-soft) !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.editor-close-button,
+.editor-zoom-button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px 12px 12px 12px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.editor-close-button {
+  width: 38px;
+  height: 38px;
+}
+
+.editor-close-button:hover,
+.editor-zoom-button:hover:not(:disabled) {
+  background: var(--surface-soft);
+}
+
+.editor-canvas-frame {
+  display: flex;
+  min-height: 12rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--paper);
+  padding: 12px;
+}
+
+.editor-canvas-toolbar {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.editor-save-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.editor-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.editor-zoom-label {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.editor-zoom-button {
+  width: 34px;
+  height: 34px;
+}
+
+.editor-zoom-button:disabled,
+.editor-close-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.editor-zoom-value {
+  min-width: 42px;
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: center;
+}
+
+.editor-loading-status {
+  margin: 0;
+  padding: 24px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.editor-canvas-viewport {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: min(65vh, 520px);
+  min-height: 180px;
+  place-items: center;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+}
+
+.editor-canvas-viewport:not(.hide-tool-active) {
+  cursor: grab;
+}
+
+.editor-canvas-viewport.is-panning {
+  cursor: grabbing;
+}
+
+.editor-canvas-viewport.hide-tool-active {
+  cursor: crosshair;
+}
+
+.editor-canvas-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  max-height: 100%;
+  transform-origin: center center;
+  transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.editor-canvas-viewport.is-interacting .editor-canvas-stage {
+  transition: none;
+}
+
+.editor-canvas-stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: min(65vh, 520px);
+  image-rendering: auto;
+}
+
+.editor-tool-controls {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.editor-hide-tool {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px 12px 12px 12px;
+  background: var(--surface);
+  padding: 7px 10px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.editor-hide-tool:hover:not(:disabled) {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.editor-hide-tool.is-active {
+  border-color: var(--teal-deep);
+  background: var(--teal-deep);
+  color: var(--surface);
+}
+
+.editor-hide-tool:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.editor-hide-tool kbd {
+  border-radius: 4px;
+  background: rgb(23 52 59 / 8%);
+  padding: 2px 5px;
+  color: inherit;
+  font-family: var(--body);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.editor-hide-tool.is-active kbd {
+  background: rgb(255 255 255 / 18%);
+}
+
+.editor-keyboard-hints {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.editor-dialog-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 14px;
+}
+
+.editor-page-tools,
+.editor-save-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.editor-secondary-button,
+.editor-cancel-button,
+.editor-save-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 6px 11px 11px 11px;
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.editor-secondary-button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+.editor-secondary-button:hover:not(:disabled),
+.editor-cancel-button:hover:not(:disabled) {
+  background: var(--surface-soft);
+}
+
+.editor-cancel-button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+}
+
+.editor-save-button {
+  border: 1px solid var(--teal-deep);
+  background: var(--teal-deep);
+  color: var(--surface);
+}
+
+.editor-save-button:hover:not(:disabled) {
+  background: var(--teal-darker);
+}
+
+.editor-secondary-button:disabled,
+.editor-cancel-button:disabled,
+.editor-save-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.editor-page-nav {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  display: inline-flex;
+  width: 68px;
+  min-height: 64px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transform: translateY(-50%);
+  border: 1px solid rgb(255 255 255 / 75%);
+  border-radius: 8px 12px 12px 12px;
+  background: rgb(255 255 255 / 90%);
+  padding: 8px 4px;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 3px 12px rgb(23 52 59 / 15%);
+}
+
+.editor-page-nav-previous {
+  left: 8px;
+}
+
+.editor-page-nav-next {
+  right: 8px;
+}
+
+.editor-page-nav:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
 .prep-panel-heading {
   display: flex;
   align-items: center;
@@ -1087,6 +1562,76 @@ a,
 
   .landing-final-cta {
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 520px) {
+  .blackout-editor-backdrop {
+    padding: 8px;
+  }
+
+  .blackout-editor-dialog {
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: 12px;
+  }
+
+  .editor-dialog-header {
+    gap: 8px;
+  }
+
+  .editor-keyboard-hints {
+    display: none;
+  }
+
+  .editor-dialog-header-actions {
+    gap: 5px;
+  }
+
+  .editor-page-position {
+    padding: 5px 7px;
+    font-size: 11px !important;
+  }
+
+  .editor-canvas-viewport {
+    height: min(55vh, 420px);
+    min-height: 160px;
+  }
+
+  .editor-canvas-stage {
+    max-width: 100%;
+  }
+
+  .editor-canvas-stage canvas {
+    max-height: min(55vh, 420px);
+  }
+
+  .editor-page-nav {
+    width: 64px;
+    min-height: 52px;
+    gap: 2px;
+    background: rgb(255 255 255 / 90%);
+    padding: 5px 3px;
+    font-size: 10px;
+    line-height: 1.05;
+    white-space: normal;
+  }
+
+  .editor-dialog-footer {
+    align-items: stretch;
+  }
+
+  .editor-page-tools,
+  .editor-save-tools {
+    flex: 1 1 100%;
+  }
+
+  .editor-save-tools {
+    justify-content: space-between;
+  }
+
+  .editor-save-button {
+    flex: 1 1 auto;
   }
 }
 

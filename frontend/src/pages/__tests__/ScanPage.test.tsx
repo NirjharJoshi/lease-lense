@@ -259,7 +259,7 @@ describe('ScanPage upload workspace', () => {
     expect(screen.getByRole('button', { name: 'Clear Upload' })).toBeTruthy()
 
     const pageOne = screen.getByRole('article', { name: 'Page 1' })
-    await user.click(within(pageOne).getByRole('button', { name: 'Blackout / Redact' }))
+    await user.click(within(pageOne).getByRole('button', { name: 'Hide details on page 1' }))
     await user.click(screen.getByRole('button', { name: 'Save fixture redaction' }))
 
     await waitFor(() => {
@@ -308,7 +308,7 @@ describe('ScanPage upload workspace', () => {
     const normalizedBlob = initialPayload.files[0]
 
     const pageOne = screen.getByRole('article', { name: 'Page 1' })
-    await user.click(within(pageOne).getByRole('button', { name: 'Blackout / Redact' }))
+    await user.click(within(pageOne).getByRole('button', { name: 'Hide details on page 1' }))
     await user.click(screen.getByRole('button', { name: 'Save fixture redaction' }))
 
     await waitFor(async () => {

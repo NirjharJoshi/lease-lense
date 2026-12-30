@@ -1,4 +1,16 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  EyeOff,
+  RotateCcw,
+  Save,
+  Scan,
+  Undo2,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
 import { EDITOR_MAX_EDGE, PHOTO_MAX_EDGE, type RedactionBox } from '../../types/upload'
 import { burnRedactionsToJpeg, normalizeRedactionBox } from '../../lib/media/blackoutEngine'
 import type { PdfDocumentSession } from '../../lib/media/pdfSession'
@@ -14,7 +26,9 @@ export interface BlackoutEditorSaveResult {
 interface CommonBlackoutEditorProps {
   readonly isOpen: boolean
   readonly pageNumber: number
+  readonly pageNumbers?: readonly number[]
   readonly redactions?: readonly RedactionBox[]
+  readonly onNavigatePage?: (pageNumber: number) => void
   readonly onSave: (result: BlackoutEditorSaveResult) => void | Promise<void>
   readonly onClose: () => void
 }
@@ -38,6 +52,43 @@ interface DragState {
   readonly pointerId: number
   readonly start: { readonly x: number; readonly y: number }
   readonly end: { readonly x: number; readonly y: number }
+}
+
+interface GesturePoint {
+  readonly x: number
+  readonly y: number
+}
+
+interface PanGesture {
+  readonly pointerId: number
+  readonly start: GesturePoint
+  readonly panX: number
+  readonly panY: number
+}
+
+interface PinchGesture {
+  readonly startDistance: number
+  readonly startZoom: number
+  readonly worldX: number
+  readonly worldY: number
+}
+
+interface EditorView {
+  readonly zoom: number
+  readonly panX: number
+  readonly panY: number
+}
+
+interface EditorKeyboardActions {
+  readonly close: () => void
+  readonly canClose: boolean
+  readonly undo: () => void
+  readonly zoomIn: () => void
+  readonly zoomOut: () => void
+  readonly resetView: () => void
+  readonly toggleHideTool: () => void
+  readonly previousPage: (() => void) | null
+  readonly nextPage: (() => void) | null
 }
 
 function fitPhotoWithinEditor(width: number, height: number) {
@@ -104,26 +155,237 @@ function getEditorPoint(event: ReactPointerEvent<SVGSVGElement>) {
   }
 }
 
+function sameRedactions(left: readonly RedactionBox[], right: readonly RedactionBox[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      (box, index) =>
+        box.x === right[index]?.x &&
+        box.y === right[index]?.y &&
+        box.w === right[index]?.w &&
+        box.h === right[index]?.h,
+    )
+  )
+}
+
+const MIN_ZOOM = 0.75
+const MAX_ZOOM = 2.5
+const ZOOM_STEP = 0.25
+
 export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
-  const { isOpen, mode, pageNumber, redactions, pdfSession, sourceBlob, onSave, onClose } = props
+  const {
+    isOpen,
+    mode,
+    pageNumber,
+    pageNumbers,
+    redactions,
+    onNavigatePage,
+    pdfSession,
+    sourceBlob,
+    onSave,
+    onClose,
+  } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const activeRedactionsRef = useRef(redactions)
   activeRedactionsRef.current = redactions
-  const activePointerRef = useRef<number | null>(null)
+  const savedBoxesRef = useRef<readonly RedactionBox[]>([...(redactions ?? [])])
+  const activePointersRef = useRef(new Map<number, GesturePoint>())
+  const activeDragRef = useRef<DragState | null>(null)
+  const dragPointerRef = useRef<number | null>(null)
+  const panGestureRef = useRef<PanGesture | null>(null)
+  const pinchGestureRef = useRef<PinchGesture | null>(null)
+  const pendingViewRef = useRef<EditorView | null>(null)
+  const viewFrameRef = useRef<number | null>(null)
+  const pendingDragRef = useRef<DragState | null>(null)
+  const dragFrameRef = useRef<number | null>(null)
   const [boxes, setBoxes] = useState<readonly RedactionBox[]>([])
   const [drag, setDrag] = useState<DragState | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [isPageReady, setIsPageReady] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [view, setView] = useState<EditorView>({ zoom: 1, panX: 0, panY: 0 })
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const [maxSharpZoom, setMaxSharpZoom] = useState(MAX_ZOOM)
+  const [isHideToolActive, setIsHideToolActive] = useState(false)
+  const hideToolRef = useRef(isHideToolActive)
+  hideToolRef.current = isHideToolActive
+  const [isPanning, setIsPanning] = useState(false)
+  const [isInteracting, setIsInteracting] = useState(false)
+  const [savedMessage, setSavedMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const keyboardActionsRef = useRef<EditorKeyboardActions>({
+    close: () => undefined,
+    canClose: false,
+    undo: () => undefined,
+    zoomIn: () => undefined,
+    zoomOut: () => undefined,
+    resetView: () => undefined,
+    toggleHideTool: () => undefined,
+    previousPage: null,
+    nextPage: null,
+  })
+  const availablePageNumbers = pageNumbers?.length ? pageNumbers : [pageNumber]
+  const currentPageIndex = availablePageNumbers.indexOf(pageNumber)
+  const currentPagePosition = currentPageIndex < 0 ? 1 : currentPageIndex + 1
+  const hasMultiplePages = availablePageNumbers.length > 1 && onNavigatePage !== undefined
+  const previousPageNumber =
+    currentPageIndex > 0 ? availablePageNumbers[currentPageIndex - 1] : null
+  const nextPageNumber =
+    currentPageIndex >= 0 && currentPageIndex < availablePageNumbers.length - 1
+      ? availablePageNumbers[currentPageIndex + 1]
+      : null
+
+  const constrainView = (candidate: EditorView, zoomLimit = maxSharpZoom): EditorView => {
+    const zoom = Math.max(MIN_ZOOM, Math.min(zoomLimit, candidate.zoom))
+    const viewport = viewportRef.current
+    const stage = stageRef.current
+    if (!viewport || !stage || stage.clientWidth < 1 || stage.clientHeight < 1) {
+      return { ...candidate, zoom }
+    }
+
+    const maxPanX = Math.max(0, (stage.clientWidth * zoom - viewport.clientWidth) / 2)
+    const maxPanY = Math.max(0, (stage.clientHeight * zoom - viewport.clientHeight) / 2)
+    return {
+      zoom,
+      panX: Math.min(maxPanX, Math.max(-maxPanX, candidate.panX)),
+      panY: Math.min(maxPanY, Math.max(-maxPanY, candidate.panY)),
+    }
+  }
+
+  const queueViewUpdate = (candidate: EditorView, zoomLimit = maxSharpZoom) => {
+    const nextView = constrainView(candidate, zoomLimit)
+    viewRef.current = nextView
+    pendingViewRef.current = nextView
+    if (viewFrameRef.current !== null) return
+
+    const flush = () => {
+      viewFrameRef.current = null
+      const pending = pendingViewRef.current
+      pendingViewRef.current = null
+      if (pending) setView(pending)
+    }
+    if (typeof window.requestAnimationFrame === 'function') {
+      viewFrameRef.current = window.requestAnimationFrame(flush)
+    } else {
+      flush()
+    }
+  }
+
+  const queueDragUpdate = (nextDrag: DragState | null) => {
+    activeDragRef.current = nextDrag
+    pendingDragRef.current = nextDrag
+    if (dragFrameRef.current !== null) return
+
+    const flush = () => {
+      dragFrameRef.current = null
+      const pending = pendingDragRef.current
+      pendingDragRef.current = null
+      setDrag(pending)
+    }
+    if (typeof window.requestAnimationFrame === 'function') {
+      dragFrameRef.current = window.requestAnimationFrame(flush)
+    } else {
+      flush()
+    }
+  }
+
+  const cancelPendingDrag = () => {
+    if (dragFrameRef.current !== null && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(dragFrameRef.current)
+    }
+    dragFrameRef.current = null
+    pendingDragRef.current = null
+    activeDragRef.current = null
+    setDrag(null)
+  }
+
+  const zoomAroundPoint = (requestedZoom: number, point?: GesturePoint) => {
+    const viewport = viewportRef.current
+    const current = viewRef.current
+    const bounds = viewport?.getBoundingClientRect()
+    const anchorX =
+      point && bounds && viewport ? point.x - bounds.left - viewport.clientWidth / 2 : 0
+    const anchorY =
+      point && bounds && viewport ? point.y - bounds.top - viewport.clientHeight / 2 : 0
+    const worldX = (anchorX - current.panX) / current.zoom
+    const worldY = (anchorY - current.panY) / current.zoom
+    const zoom = Math.max(MIN_ZOOM, Math.min(maxSharpZoom, requestedZoom))
+    queueViewUpdate({
+      zoom,
+      panX: anchorX - worldX * zoom,
+      panY: anchorY - worldY * zoom,
+    })
+  }
+
+  const handleZoomIn = () =>
+    zoomAroundPoint(Math.min(maxSharpZoom, viewRef.current.zoom + ZOOM_STEP))
+  const handleZoomOut = () => zoomAroundPoint(Math.max(MIN_ZOOM, viewRef.current.zoom - ZOOM_STEP))
+  const handleResetView = () =>
+    queueViewUpdate({ zoom: Math.min(1, maxSharpZoom), panX: 0, panY: 0 })
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const body = document.body
+    const root = document.documentElement
+    const scrollY = window.scrollY
+    const scrollbarWidth = Math.max(0, window.innerWidth - root.clientWidth)
+    const previousBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+      paddingRight: body.style.paddingRight,
+    }
+    const previousRootOverflow = root.style.overflow
+
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.left = '0'
+    body.style.right = '0'
+    body.style.width = '100%'
+    body.style.overflow = 'hidden'
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`
+    root.style.overflow = 'hidden'
+
+    return () => {
+      Object.assign(body.style, previousBodyStyles)
+      root.style.overflow = previousRootOverflow
+      if (scrollY > 0) window.scrollTo({ top: scrollY, behavior: 'instant' })
+    }
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return
 
     let cancelled = false
     const canvas = canvasRef.current
-    setBoxes([...(activeRedactionsRef.current ?? [])])
+    const initialBoxes = [...(activeRedactionsRef.current ?? [])]
+    savedBoxesRef.current = initialBoxes
+    cancelPendingDrag()
+    activePointersRef.current.clear()
+    dragPointerRef.current = null
+    panGestureRef.current = null
+    pinchGestureRef.current = null
+    setIsPanning(false)
+    setIsInteracting(false)
+    setMaxSharpZoom(MAX_ZOOM)
+    const resetPan = { ...viewRef.current, panX: 0, panY: 0 }
+    viewRef.current = resetPan
+    pendingViewRef.current = null
+    if (viewFrameRef.current !== null && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(viewFrameRef.current)
+    }
+    viewFrameRef.current = null
+    setView(resetPan)
+    setBoxes(initialBoxes)
     setDrag(null)
+    setSavedMessage(null)
     setError(null)
     setIsLoading(true)
     setIsPageReady(false)
@@ -160,49 +422,284 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
     }
   }, [isOpen, mode, pageNumber, pdfSession, sourceBlob])
 
+  useEffect(() => {
+    if (!isOpen || !isPageReady) return
+
+    const updateSharpZoomLimit = () => {
+      const canvas = canvasRef.current
+      const viewport = viewportRef.current
+      const stage = stageRef.current
+      if (!canvas || !viewport || !stage || stage.clientWidth < 1 || stage.clientHeight < 1) return
+
+      const deviceScale = Math.max(1, window.devicePixelRatio || 1)
+      const pixelLimit = Math.min(
+        canvas.width / (stage.clientWidth * deviceScale),
+        canvas.height / (stage.clientHeight * deviceScale),
+      )
+      const limit = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, pixelLimit))
+      setMaxSharpZoom(limit)
+
+      const current = viewRef.current
+      if (current.zoom > limit) {
+        const maxPanX = Math.max(0, (stage.clientWidth * limit - viewport.clientWidth) / 2)
+        const maxPanY = Math.max(0, (stage.clientHeight * limit - viewport.clientHeight) / 2)
+        const nextView = {
+          zoom: limit,
+          panX: Math.min(maxPanX, Math.max(-maxPanX, current.panX)),
+          panY: Math.min(maxPanY, Math.max(-maxPanY, current.panY)),
+        }
+        viewRef.current = nextView
+        pendingViewRef.current = null
+        setView(nextView)
+      }
+    }
+
+    updateSharpZoomLimit()
+    window.addEventListener('resize', updateSharpZoomLimit)
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateSharpZoomLimit)
+    if (observer && viewportRef.current) observer.observe(viewportRef.current)
+    if (observer && stageRef.current) observer.observe(stageRef.current)
+
+    return () => {
+      window.removeEventListener('resize', updateSharpZoomLimit)
+      observer?.disconnect()
+    }
+  }, [isOpen, isPageReady])
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleKeyboardShortcut = (event: KeyboardEvent) => {
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
+      ) {
+        return
+      }
+
+      const actions = keyboardActionsRef.current
+      if (event.key === 'Escape') {
+        if (actions.canClose) {
+          event.preventDefault()
+          actions.close()
+        }
+        return
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault()
+        actions.undo()
+        return
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault()
+        actions.zoomIn()
+      } else if (event.key === '-' || event.key === '_') {
+        event.preventDefault()
+        actions.zoomOut()
+      } else if (event.key === '0') {
+        event.preventDefault()
+        actions.resetView()
+      } else if (event.key.toLowerCase() === 'h') {
+        event.preventDefault()
+        actions.toggleHideTool()
+      } else if (event.key === 'ArrowLeft' && actions.previousPage) {
+        event.preventDefault()
+        actions.previousPage()
+      } else if (event.key === 'ArrowRight' && actions.nextPage) {
+        event.preventDefault()
+        actions.nextPage()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyboardShortcut)
+    return () => document.removeEventListener('keydown', handleKeyboardShortcut)
+  }, [isOpen])
+
+  useEffect(
+    () => () => {
+      if (viewFrameRef.current !== null && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(viewFrameRef.current)
+      }
+      if (dragFrameRef.current !== null && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(dragFrameRef.current)
+      }
+    },
+    [],
+  )
+
   if (!isOpen) return null
 
   const isBusy = isLoading || isSaving
 
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (isBusy || event.button !== 0) return
-    const point = getEditorPoint(event)
-    if (!point) return
     event.preventDefault()
-    activePointerRef.current = event.pointerId
+    const pointer = { x: event.clientX, y: event.clientY }
+    const activePointers = activePointersRef.current
+    activePointers.set(event.pointerId, pointer)
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
       // Pointer capture is an enhancement; pointer events still work without it.
     }
-    setDrag({ pointerId: event.pointerId, start: point, end: point })
+
+    if (activePointers.size >= 2) {
+      const [first, second] = [...activePointers.values()].slice(-2)
+      const viewport = viewportRef.current
+      if (!viewport || !first || !second) return
+      const bounds = viewport.getBoundingClientRect()
+      const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }
+      const anchorX = midpoint.x - bounds.left - viewport.clientWidth / 2
+      const anchorY = midpoint.y - bounds.top - viewport.clientHeight / 2
+      const currentView = viewRef.current
+      pinchGestureRef.current = {
+        startDistance: Math.max(1, Math.hypot(second.x - first.x, second.y - first.y)),
+        startZoom: currentView.zoom,
+        worldX: (anchorX - currentView.panX) / currentView.zoom,
+        worldY: (anchorY - currentView.panY) / currentView.zoom,
+      }
+      panGestureRef.current = null
+      dragPointerRef.current = null
+      cancelPendingDrag()
+      setIsPanning(true)
+      setIsInteracting(true)
+      return
+    }
+
+    pinchGestureRef.current = null
+    if (hideToolRef.current) {
+      const point = getEditorPoint(event)
+      if (!point) return
+      dragPointerRef.current = event.pointerId
+      panGestureRef.current = null
+      queueDragUpdate({ pointerId: event.pointerId, start: point, end: point })
+      setIsPanning(false)
+    } else {
+      dragPointerRef.current = null
+      panGestureRef.current = {
+        pointerId: event.pointerId,
+        start: pointer,
+        panX: viewRef.current.panX,
+        panY: viewRef.current.panY,
+      }
+      setIsPanning(true)
+    }
+    setIsInteracting(true)
   }
 
   const handlePointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (!drag || activePointerRef.current !== event.pointerId) return
-    const point = getEditorPoint(event)
-    if (point) setDrag({ ...drag, end: point })
+    const activePointers = activePointersRef.current
+    if (!activePointers.has(event.pointerId)) return
+    event.preventDefault()
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+
+    if (activePointers.size >= 2 && pinchGestureRef.current) {
+      const [first, second] = [...activePointers.values()].slice(-2)
+      const viewport = viewportRef.current
+      const pinch = pinchGestureRef.current
+      if (!viewport || !first || !second || !pinch) return
+      const bounds = viewport.getBoundingClientRect()
+      const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 }
+      const anchorX = midpoint.x - bounds.left - viewport.clientWidth / 2
+      const anchorY = midpoint.y - bounds.top - viewport.clientHeight / 2
+      const distance = Math.max(1, Math.hypot(second.x - first.x, second.y - first.y))
+      const zoom = Math.max(
+        MIN_ZOOM,
+        Math.min(maxSharpZoom, pinch.startZoom * (distance / pinch.startDistance)),
+      )
+      queueViewUpdate({
+        zoom,
+        panX: anchorX - pinch.worldX * zoom,
+        panY: anchorY - pinch.worldY * zoom,
+      })
+      return
+    }
+
+    if (dragPointerRef.current === event.pointerId) {
+      const activeDrag = activeDragRef.current
+      const point = getEditorPoint(event)
+      if (activeDrag && point) queueDragUpdate({ ...activeDrag, end: point })
+      return
+    }
+
+    const pan = panGestureRef.current
+    if (pan?.pointerId === event.pointerId) {
+      queueViewUpdate({
+        ...viewRef.current,
+        panX: pan.panX + event.clientX - pan.start.x,
+        panY: pan.panY + event.clientY - pan.start.y,
+      })
+    }
   }
 
   const handlePointerUp = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (!drag || activePointerRef.current !== event.pointerId) return
-    const point = getEditorPoint(event)
-    if (point) {
-      const nextBox = normalizeRedactionBox(drag.start, point)
-      if (nextBox.w > 0 && nextBox.h > 0) {
-        setBoxes((current) => [...current, nextBox])
+    const activePointers = activePointersRef.current
+    if (!activePointers.has(event.pointerId)) return
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+
+    const activeDrag = activeDragRef.current
+    if (dragPointerRef.current === event.pointerId && activeDrag) {
+      const point = getEditorPoint(event)
+      if (point) {
+        const nextBox = normalizeRedactionBox(activeDrag.start, point)
+        if (nextBox.w > 0 && nextBox.h > 0) {
+          setBoxes((current) => [...current, nextBox])
+        }
       }
+      cancelPendingDrag()
+      dragPointerRef.current = null
     }
-    activePointerRef.current = null
-    setDrag(null)
+
+    activePointers.delete(event.pointerId)
+    if (activePointers.size === 0) {
+      panGestureRef.current = null
+      pinchGestureRef.current = null
+      setIsPanning(false)
+      setIsInteracting(false)
+      return
+    }
+
+    pinchGestureRef.current = null
+    cancelPendingDrag()
+    const remaining = [...activePointers.entries()][0]
+    if (!remaining) return
+    const [pointerId, point] = remaining
+    if (!hideToolRef.current) {
+      panGestureRef.current = {
+        pointerId,
+        start: point,
+        panX: viewRef.current.panX,
+        panY: viewRef.current.panY,
+      }
+      setIsPanning(true)
+    } else {
+      panGestureRef.current = null
+      setIsPanning(false)
+    }
+    setIsInteracting(true)
   }
 
   const handlePointerCancel = () => {
-    activePointerRef.current = null
-    setDrag(null)
+    activePointersRef.current.clear()
+    dragPointerRef.current = null
+    panGestureRef.current = null
+    pinchGestureRef.current = null
+    cancelPendingDrag()
+    setIsPanning(false)
+    setIsInteracting(false)
   }
 
   const handleClose = () => {
+    cancelPendingDrag()
+    activePointersRef.current.clear()
+    panGestureRef.current = null
+    pinchGestureRef.current = null
+    setIsPanning(false)
+    setIsInteracting(false)
     const activeCanvas = canvasRef.current
     if (activeCanvas) {
       activeCanvas.width = 0
@@ -211,12 +708,14 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
     onClose()
   }
 
-  const handleSave = async () => {
+  const saveCurrentPage = async (): Promise<boolean> => {
     const activeCanvas = canvasRef.current
-    if (!activeCanvas || isBusy || activeCanvas.width < 1 || activeCanvas.height < 1) return
+    if (!activeCanvas || isBusy || activeCanvas.width < 1 || activeCanvas.height < 1) return false
 
     setIsSaving(true)
     setError(null)
+    setSavedMessage(null)
+    let saveSucceeded = false
     try {
       const burned = await burnRedactionsToJpeg(activeCanvas, boxes)
       await onSave({
@@ -226,94 +725,259 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
         flattenedBlob: burned.blob,
         thumbnailBlob: burned.thumbnailBlob,
       })
-      handleClose()
+      savedBoxesRef.current = [...boxes]
+      setSavedMessage(`Changes saved for page ${pageNumber}.`)
+      saveSucceeded = true
+      return true
     } catch {
       setIsPageReady(false)
-      setError('The redacted page could not be saved. Close and reopen the page to retry.')
+      setError('Changes could not be saved. Close and reopen this page to try again.')
+      return false
     } finally {
-      activeCanvas.width = 0
-      activeCanvas.height = 0
+      if (!saveSucceeded) {
+        activeCanvas.width = 0
+        activeCanvas.height = 0
+      }
       setIsSaving(false)
     }
+  }
+
+  const handleSave = async () => {
+    const saved = await saveCurrentPage()
+    if (saved && !hasMultiplePages) handleClose()
+  }
+
+  const handleNavigatePage = async (targetPageNumber: number) => {
+    if (isBusy || !onNavigatePage) return
+    if (!sameRedactions(boxes, savedBoxesRef.current)) {
+      const saved = await saveCurrentPage()
+      if (!saved) return
+    }
+    setSavedMessage(null)
+    onNavigatePage(targetPageNumber)
+  }
+
+  const toggleHideTool = () =>
+    setIsHideToolActive((current) => {
+      const next = !current
+      hideToolRef.current = next
+      return next
+    })
+
+  keyboardActionsRef.current = {
+    close: handleClose,
+    canClose: !isSaving,
+    undo: () => setBoxes((current) => current.slice(0, -1)),
+    zoomIn: handleZoomIn,
+    zoomOut: handleZoomOut,
+    resetView: handleResetView,
+    toggleHideTool,
+    previousPage:
+      !hasMultiplePages || previousPageNumber === null
+        ? null
+        : () => void handleNavigatePage(previousPageNumber),
+    nextPage:
+      !hasMultiplePages || nextPageNumber === null
+        ? null
+        : () => void handleNavigatePage(nextPageNumber),
   }
 
   const draftBox = drag ? normalizeRedactionBox(drag.start, drag.end) : null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <div className="blackout-editor-backdrop">
       <section
         aria-labelledby="blackout-editor-title"
         aria-modal="true"
-        className="max-h-full w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6"
+        className="blackout-editor-dialog"
         role="dialog"
       >
-        <header className="flex items-start justify-between gap-4">
+        <header className="editor-dialog-header">
           <div>
-            <h2 id="blackout-editor-title" className="text-lg font-semibold text-slate-950">
-              Blackout redaction · Page {pageNumber}
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Drag over private details to cover them with solid black rectangles.
+            <h2 id="blackout-editor-title">Cover personal details</h2>
+            <p>
+              {isHideToolActive
+                ? 'Drag over the details you want to cover.'
+                : 'Drag to move the page. Select Hide details to draw a cover.'}
             </p>
           </div>
-          <button
-            aria-label="Close redaction editor"
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            disabled={isSaving}
-            onClick={handleClose}
-            type="button"
-          >
-            Close
-          </button>
+          <div className="editor-dialog-header-actions">
+            <p aria-live="polite" className="editor-page-position">
+              Page {currentPagePosition} of {availablePageNumbers.length}
+            </p>
+            <button
+              aria-label="Close editor"
+              className="editor-close-button"
+              disabled={isSaving}
+              onClick={handleClose}
+              type="button"
+            >
+              <X aria-hidden="true" size={18} />
+            </button>
+          </div>
         </header>
 
-        <div className="mt-4 flex min-h-48 items-center justify-center rounded-xl bg-slate-100 p-3">
+        <div className="editor-canvas-frame">
+          <div className="editor-canvas-toolbar">
+            <div className="editor-tool-controls">
+              {hasMultiplePages && (
+                <p className="editor-save-note">Changes save when you move to another page.</p>
+              )}
+              <button
+                aria-label="Hide details tool"
+                aria-pressed={isHideToolActive}
+                className={`editor-hide-tool${isHideToolActive ? ' is-active' : ''}`}
+                disabled={!isPageReady || isBusy}
+                onClick={toggleHideTool}
+                type="button"
+              >
+                <EyeOff aria-hidden="true" size={16} />
+                <span>Hide details</span>
+                <kbd aria-hidden="true">H</kbd>
+              </button>
+              <p className="editor-keyboard-hints">
+                H toggles hide · +/− zoom · 0 fit page
+                {hasMultiplePages && ' · ←/→ pages'} · Ctrl/Cmd+Z undo · Esc close
+              </p>
+            </div>
+            <div aria-label="Zoom controls" className="editor-zoom-controls" role="group">
+              <span className="editor-zoom-label">Zoom</span>
+              <button
+                aria-controls="page-canvas-scroll-area"
+                aria-label="Zoom out"
+                className="editor-zoom-button"
+                disabled={!isPageReady || view.zoom <= MIN_ZOOM}
+                onClick={handleZoomOut}
+                type="button"
+              >
+                <ZoomOut aria-hidden="true" size={18} />
+              </button>
+              <output
+                aria-live="polite"
+                className="editor-zoom-value"
+                title="Zoom is limited to the page’s available resolution for clearer text."
+              >
+                {Math.round(view.zoom * 100)}%
+              </output>
+              <button
+                aria-controls="page-canvas-scroll-area"
+                aria-label="Fit page"
+                className="editor-zoom-button"
+                disabled={
+                  !isPageReady ||
+                  (Math.abs(view.zoom - Math.min(1, maxSharpZoom)) < 0.001 &&
+                    Math.abs(view.panX) < 1 &&
+                    Math.abs(view.panY) < 1)
+                }
+                onClick={handleResetView}
+                type="button"
+              >
+                <Scan aria-hidden="true" size={18} />
+              </button>
+              <button
+                aria-controls="page-canvas-scroll-area"
+                aria-label="Zoom in"
+                className="editor-zoom-button"
+                disabled={!isPageReady || view.zoom >= maxSharpZoom - 0.001}
+                onClick={handleZoomIn}
+                type="button"
+              >
+                <ZoomIn aria-hidden="true" size={18} />
+              </button>
+            </div>
+          </div>
+
           {isLoading && (
-            <p className="text-sm text-slate-600" role="status">
+            <p className="editor-loading-status" role="status">
               Loading page…
             </p>
           )}
-          <div className={!isPageReady ? 'hidden' : 'relative mx-auto max-w-full'}>
-            <canvas
-              ref={canvasRef}
-              aria-label={`Page ${pageNumber} redaction canvas`}
-              className="block max-h-[65vh] max-w-full"
-              style={{ height: 'auto', width: 'auto' }}
-            />
-            <svg
-              aria-label="Redaction drawing area"
-              className="absolute inset-0 h-full w-full touch-none"
-              onPointerCancel={handlePointerCancel}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              preserveAspectRatio="none"
-              role="application"
-              viewBox="0 0 1 1"
+          <div
+            className={
+              isPageReady
+                ? `editor-canvas-viewport${view.zoom > 1 || view.panX !== 0 || view.panY !== 0 ? ' is-zoomed' : ''}${isHideToolActive ? ' hide-tool-active' : ''}${isPanning ? ' is-panning' : ''}${isInteracting ? ' is-interacting' : ''}`
+                : 'hidden'
+            }
+            id="page-canvas-scroll-area"
+            ref={viewportRef}
+          >
+            {hasMultiplePages && (
+              <button
+                aria-label="Previous Page"
+                className="editor-page-nav editor-page-nav-previous"
+                disabled={isBusy || previousPageNumber === null}
+                onClick={() => {
+                  if (previousPageNumber !== null) void handleNavigatePage(previousPageNumber)
+                }}
+                type="button"
+              >
+                <ArrowLeft aria-hidden="true" size={16} />
+                <span>Previous Page</span>
+              </button>
+            )}
+            <div
+              className="editor-canvas-stage"
+              ref={stageRef}
+              style={{
+                transform: `translate3d(${view.panX}px, ${view.panY}px, 0) scale(${view.zoom})`,
+                transition: isInteracting ? 'none' : undefined,
+              }}
             >
-              {boxes.map((box, index) => (
-                <rect
-                  key={`${box.x}-${box.y}-${box.w}-${box.h}-${index}`}
-                  fill="#000000"
-                  height={box.h}
-                  pointerEvents="none"
-                  width={box.w}
-                  x={box.x}
-                  y={box.y}
-                />
-              ))}
-              {draftBox && draftBox.w > 0 && draftBox.h > 0 && (
-                <rect
-                  fill="#000000"
-                  height={draftBox.h}
-                  opacity="0.75"
-                  pointerEvents="none"
-                  width={draftBox.w}
-                  x={draftBox.x}
-                  y={draftBox.y}
-                />
-              )}
-            </svg>
+              <canvas
+                ref={canvasRef}
+                aria-label={`Page ${pageNumber} redaction canvas`}
+                className="block max-h-[65vh] max-w-full"
+                style={{ height: 'auto', width: 'auto' }}
+              />
+              <svg
+                aria-label="Redaction drawing area"
+                className="absolute inset-0 h-full w-full touch-none"
+                onPointerCancel={handlePointerCancel}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                preserveAspectRatio="none"
+                role="application"
+                viewBox="0 0 1 1"
+              >
+                {boxes.map((box, index) => (
+                  <rect
+                    key={`${box.x}-${box.y}-${box.w}-${box.h}-${index}`}
+                    fill="#000000"
+                    height={box.h}
+                    pointerEvents="none"
+                    width={box.w}
+                    x={box.x}
+                    y={box.y}
+                  />
+                ))}
+                {draftBox && draftBox.w > 0 && draftBox.h > 0 && (
+                  <rect
+                    fill="#000000"
+                    height={draftBox.h}
+                    opacity="0.75"
+                    pointerEvents="none"
+                    width={draftBox.w}
+                    x={draftBox.x}
+                    y={draftBox.y}
+                  />
+                )}
+              </svg>
+            </div>
+            {hasMultiplePages && (
+              <button
+                aria-label="Next Page"
+                className="editor-page-nav editor-page-nav-next"
+                disabled={isBusy || nextPageNumber === null}
+                onClick={() => {
+                  if (nextPageNumber !== null) void handleNavigatePage(nextPageNumber)
+                }}
+                type="button"
+              >
+                <span>Next Page</span>
+                <ArrowRight aria-hidden="true" size={16} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -326,42 +990,51 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
             {error}
           </p>
         )}
+        {savedMessage && (
+          <p className="mt-3 text-sm font-medium text-emerald-800" role="status">
+            {savedMessage}
+          </p>
+        )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
+        <div className="editor-dialog-footer">
+          <div className="editor-page-tools">
             <button
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="editor-secondary-button"
               disabled={isBusy || !isPageReady || boxes.length === 0}
               onClick={() => setBoxes((current) => current.slice(0, -1))}
               type="button"
             >
+              <Undo2 aria-hidden="true" size={16} />
               Undo
             </button>
             <button
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="editor-secondary-button"
               disabled={isBusy || !isPageReady}
               onClick={() => setBoxes([])}
               type="button"
             >
+              <RotateCcw aria-hidden="true" size={16} />
               Reset Page
             </button>
           </div>
-          <div className="flex gap-2">
+          <div className="editor-save-tools">
             <button
-              className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+              className="editor-cancel-button"
               disabled={isSaving}
               onClick={handleClose}
               type="button"
             >
+              <X aria-hidden="true" size={16} />
               Cancel
             </button>
             <button
-              className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="editor-save-button"
               disabled={isBusy || !isPageReady}
               onClick={() => void handleSave()}
               type="button"
             >
-              {isSaving ? 'Saving…' : 'Save Redactions'}
+              <Save aria-hidden="true" size={16} />
+              {isSaving ? 'Saving…' : 'Save changes'}
             </button>
           </div>
         </div>

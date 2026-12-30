@@ -40,8 +40,8 @@ export function PageThumbnailStrip({
         <ol
           className={
             mode === 'pdf'
-              ? 'grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4'
-              : 'flex min-w-0 snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible md:grid-cols-3 lg:grid-cols-4'
+              ? 'grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3'
+              : 'flex min-w-0 snap-x gap-3 overflow-x-auto pb-2 sm:grid sm:grid-flow-row sm:grid-cols-2 sm:overflow-visible xl:grid-cols-3'
           }
         >
           {orderedPages.map((page, index) => {

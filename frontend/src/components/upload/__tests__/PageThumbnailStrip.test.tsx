@@ -140,17 +140,19 @@ describe('PageThumbnailStrip', () => {
     )
 
     expect(
-      within(screen.getByRole('article', { name: 'Page 1' })).getByText('Redacted'),
+      within(screen.getByRole('article', { name: 'Page 1' })).getByText('Details hidden'),
     ).toBeTruthy()
-    expect(
-      within(screen.getByRole('article', { name: 'Page 2' })).queryByText('Redacted'),
-    ).toBeNull()
+    const pageTwo = screen.getByRole('article', { name: 'Page 2' })
+    expect(within(pageTwo).queryByText('Details hidden')).toBeNull()
+    const pageLabel = within(pageTwo).getByText('Page 2')
+    const hideDetailsButton = within(pageTwo).getByRole('button', {
+      name: 'Hide details on page 2',
+    })
+    expect(hideDetailsButton.textContent).toContain('Hide details')
+    expect(hideDetailsButton.textContent).not.toMatch(/blackout|redact/i)
+    expect(pageLabel.parentElement).toBe(hideDetailsButton.parentElement)
 
-    await user.click(
-      within(screen.getByRole('article', { name: 'Page 2' })).getByRole('button', {
-        name: 'Blackout / Redact',
-      }),
-    )
+    await user.click(hideDetailsButton)
 
     expect(onOpenRedaction).toHaveBeenCalledExactlyOnceWith(2)
   })
@@ -179,7 +181,7 @@ describe('PageThumbnailStrip', () => {
       'Page 1',
       'Page 2',
     ])
-    expect(within(secondCard).getByText('Redacted')).toBeTruthy()
+    expect(within(secondCard).getByText('Details hidden')).toBeTruthy()
     expect(
       (within(firstCard).getByRole('button', { name: 'Move page 1 up' }) as HTMLButtonElement)
         .disabled,

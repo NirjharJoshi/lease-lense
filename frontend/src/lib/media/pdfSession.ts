@@ -180,7 +180,8 @@ export class PdfDocumentSession {
       }
       try {
         const baseViewport = page.getViewport({ scale: 1 })
-        const scale = Math.min(1, maxEdge / Math.max(baseViewport.width, baseViewport.height))
+        const renderEdge = Math.min(maxEdge, EDITOR_MAX_EDGE)
+        const scale = renderEdge / Math.max(baseViewport.width, baseViewport.height)
         const viewport = page.getViewport({ scale })
         targetCanvas.width = Math.max(1, Math.round(viewport.width))
         targetCanvas.height = Math.max(1, Math.round(viewport.height))
