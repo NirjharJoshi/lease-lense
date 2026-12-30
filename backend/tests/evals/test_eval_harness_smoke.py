@@ -70,7 +70,7 @@ def test_default_pytest_deselects_live_eval_tests(tmp_path: Path) -> None:
 
 def test_live_eval_without_key_fails_with_clear_preflight(tmp_path: Path) -> None:
     environment = os.environ.copy()
-    environment.pop("OPENROUTER_API_KEY", None)
+    environment.pop("OPENROUTER_API_KEY_LEASE_LENSE", None)
     result = subprocess.run(
         [
             sys.executable,
@@ -91,7 +91,7 @@ def test_live_eval_without_key_fails_with_clear_preflight(tmp_path: Path) -> Non
     )
     output = result.stdout + result.stderr
     assert result.returncode != 0
-    assert "OPENROUTER_API_KEY is required to run tests marked live_eval" in output
+    assert "OPENROUTER_API_KEY_LEASE_LENSE is required to run tests marked live_eval" in output
 
 
 @pytest.mark.live_eval

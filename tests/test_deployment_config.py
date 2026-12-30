@@ -30,7 +30,7 @@ class DeploymentConfigTests(unittest.TestCase):
             **os.environ,
             "LLM_MODE": "mock",
             "RATE_LIMIT_BACKEND": "memory",
-            "OPENROUTER_API_KEY": "",
+            "OPENROUTER_API_KEY_LEASE_LENSE": "",
             "UPSTASH_REDIS_REST_URL": "http://redis-rest:80",
             "UPSTASH_REDIS_REST_TOKEN": "local-dev-token",
         }
@@ -126,7 +126,7 @@ class DeploymentConfigTests(unittest.TestCase):
             "STAGE1_MODEL_FALLBACK",
             "STAGE2_MODEL_PRIMARY",
             "STAGE2_MODEL_FALLBACK",
-            "OPENROUTER_API_KEY",
+            "OPENROUTER_API_KEY_LEASE_LENSE",
             "TURNSTILE_SECRET_KEY",
             "UPSTASH_REDIS_REST_URL",
             "UPSTASH_REDIS_REST_TOKEN",

@@ -9,7 +9,7 @@ dev:
 	$(MAKE) --jobs=2 dev-be dev-fe
 
 dev-be:
-	uv run --directory backend uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+	uv run --directory backend $(if $(wildcard .env),--env-file ../.env) uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
 
 dev-fe:
 	npm --prefix frontend run dev -- --host 127.0.0.1
@@ -18,7 +18,7 @@ sync-contracts:
 	uv run --directory backend python scripts/export_contracts.py
 
 test:
-	python -m unittest discover -s tests -v
+	uv run --directory backend python -m unittest discover -s ../tests -v
 	uv run --directory backend pytest
 	npm --prefix frontend test -- --run
 

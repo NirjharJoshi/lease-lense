@@ -1,8 +1,8 @@
 # 03 — High-Level Design (HLD) & Tech Stack
 
 - **Project:** Rent Agreement Red-Flag Scanner (Indian 11-Month Residential Leases)
-- **Status:** LOCKED (Round 3 Finalized)
-- **Scope:** Tech Stack, Library Selection, LLM Routing & ZDR Governance, Free-Tier Hosting Topology, Edge Trust Boundary, Resilience & Monorepo Layout
+- **Status:** Updated by ADR-030 (provider data-handling policy)
+- **Scope:** Tech Stack, Library Selection, LLM Routing & Provider Data-Handling, Free-Tier Hosting Topology, Edge Trust Boundary, Resilience & Monorepo Layout
 - **ADRs Covered:** ADR-013 through ADR-018
 - **Depends On:**
   - `docs/01-prd-and-horizon.md` (ADR-001 through ADR-007)
@@ -12,7 +12,7 @@
 
 ## 1. High-Level System Architecture
 
-The system follows a **stateless, browser-heavy, edge-protected** topology that minimizes backend RAM usage (512 MB ceiling) and preserves strict zero-retention privacy (ADR-002, ADR-008).
+The system follows a **stateless, browser-heavy, edge-protected** topology that minimizes backend RAM usage (512 MB ceiling) and prevents app-side document persistence (ADR-002, ADR-008). External LLM provider retention is governed separately by ADR-030 and the user-facing Privacy disclosure.
 
 ```mermaid
 flowchart TB
@@ -43,7 +43,7 @@ flowchart TB
     subgraph External["External Services"]
         CF["Cloudflare Siteverify API"]
         Upstash["Upstash Redis (Free REST)\nSHA256(IP+salt) + Count + 24h TTL"]
-        OR["OpenRouter API\nStrict ZDR + data_collection: deny\n(Primary + Secondary Vision Fallback)"]
+        OR["OpenRouter API\nProvider/account policy (no request override)\n(Primary + Secondary Vision Fallback)"]
     end
 
     UI -. "Silent GET /api/health on load" .-> Edge
@@ -83,7 +83,7 @@ flowchart TB
    - `validating` → Magic-byte & page-count cap validation (max 12–15 pages).
    - `extracting` → Per-page hybrid extraction (`pdfplumber` text + Markdown tables for clean digital pages; `pypdfium2` image rasterization for scanned, garbled, annotation/strikethrough-flagged, or redacted pages; `page.flush_cache()` after every page).
    - `triaging_pages` → Stage 1 single batched multimodal call across all pages; drops non-lease pages (selfies, IDs, blank sheets) and emits notice; aborts cleanly if 0 valid lease pages remain.
-   - `analyzing_clauses` → Stage 2 single whole-document structured LLM call using `in_residential_11m_v1`, validated via Pydantic v2 (max 1 automatic retry on secondary ZDR model if malformed).
+   - `analyzing_clauses` → Stage 2 single whole-document structured LLM call using `in_residential_11m_v1`, validated via Pydantic v2 (max 1 automatic retry on configured fallback model if malformed).
    - `verifying_quotes` → `rapidfuzz` quote check on text pages (`verified` / `unverified`), honest `visual_unverified` tagging on image pages, and final output PII regex scrub.
    - `done` → Final versioned `ScanReport` streamed to client; `finally:` block explicitly clears in-memory byte buffers and triggers cleanup.
 6. **Client Persistence:** Frontend saves the active `ScanReport` strictly in browser `sessionStorage` with one-click **"Clear Scan"** and **"Download Report JSON"**.
@@ -115,7 +115,7 @@ flowchart TB
 | **Contracts & Validation**      | `pydantic` v2                           | MIT                       | Canonical `ScanReport` schema validation, LLM structured output enforcement, and settings typing.                                                                            |
 | **Digital PDF Text & Tables**   | `pdfplumber`                            | MIT                       | Layout-aware text and structured table extraction (inventory lists, deposit/escalation schedules). Bounding-box filtering prevents duplicating table text inside body prose. |
 | **Scanned PDF Rendering**       | `pypdfium2`                             | Apache-2.0 / BSD-3-Clause | Chrome's C++ PDFium engine via prebuilt wheels; fast, low-RAM per-page rasterization with zero OS Poppler/OpenCV dependencies.                                               |
-| **LLM Client**                  | `openai` (official Python SDK)          | Apache-2.0                | Pointed at OpenRouter's OpenAI-compatible endpoint (`base_url`) with explicit `extra_body` ZDR routing parameters.                                                           |
+| **LLM Client**                  | `openai` (official Python SDK)          | Apache-2.0                | Pointed at OpenRouter's OpenAI-compatible endpoint (`base_url`); the MVP sends no request-level ZDR or data-collection overrides.                                            |
 | **Quote Verification**          | `rapidfuzz`                             | MIT                       | Fast C++-backed fuzzy string matching for Day-1 server-side verbatim quote verification (ADR-009).                                                                           |
 | **Rate Limit Store**            | `upstash-redis`                         | MIT                       | Stateless HTTP/REST Redis client — immune to broken TCP pools across Render sleep/wake cycles.                                                                               |
 | **HTTP Client**                 | `httpx`                                 | BSD-3-Clause              | Async Turnstile `siteverify` requests and clean timeout control.                                                                                                             |
@@ -127,13 +127,11 @@ flowchart TB
 
 ---
 
-## 4. LLM Provider, Model Routing & ZDR Governance
+## 4. LLM Provider, Model Routing & Provider Data Handling
 
-- **Provider Gateway:** **OpenRouter** (chosen to support immediate owner-funded testing and seamless **BYOK** expansion in Future Horizon via `LlmKeyResolver`).
-- **Strict Zero-Data-Retention Enforcement:**
-  - Every LLM request hard-codes OpenRouter routing flags: `provider: { "zdr": true, "data_collection": "deny", "allow_fallbacks": true }`.
-  - Account-level prompt/completion logging in the OpenRouter dashboard must be kept **OFF**.
-  - **Fail-Closed Privacy Invariant:** The router must _never_ silently downgrade to a non-ZDR provider. If no ZDR endpoint is available across the primary and secondary fallback models, the scan fails cleanly with a retryable SSE error.
+- **Provider Gateway:** **OpenRouter**. The MVP uses the service-managed key through `LlmKeyResolver`; per-user BYOK is deferred to V2.
+- **MVP External Data Handling (ADR-030):** Requests do not inject `provider.zdr` or `provider.data_collection` flags. OpenRouter and the selected model handle scan content according to the applicable provider/account/model policies and key permissions. The MVP does not give tenants control over those settings and makes no app-enforced ZDR guarantee.
+- **Privacy Disclosure:** The Privacy page must explain that processed lease content is sent to OpenRouter under the service-managed key and that provider-side retention/data-use is outside Lease Lense's control. App-side zero-persistence remains a separate invariant (ADR-002/011). Review the service account's settings, but do not claim request-level or model-level ZDR enforcement.
 - **Two-Stage ENV-Configurable Routing:**
 
 | Pipeline Stage                    | ENV Config Keys                                 | Default MVP Tier                                                                                | Purpose                                                                                                                  |
@@ -145,7 +143,7 @@ _(Heavier frontier reasoning models can be swapped in via ENV config or user-sup
 
 - **Structured Output & Malformed JSON Guard:**
   - Stage 2 responses are validated immediately against the canonical Pydantic v2 `ScanReport` schema.
-  - On JSON/schema validation failure, `scanner-core` performs **at most 1 automatic retry** routed to `STAGE2_MODEL_FALLBACK` (still under strict ZDR). If the retry also fails validation, the backend emits a clean SSE error event without leaking raw model text.
+  - On JSON/schema validation failure, `scanner-core` performs **at most 1 automatic retry** routed to `STAGE2_MODEL_FALLBACK`. Provider data-handling policy remains determined by OpenRouter/account/model settings; retries do not change or claim a ZDR guarantee. If the retry also fails validation, the backend emits a clean SSE error event without leaking raw model text.
 
 ---
 
@@ -181,8 +179,8 @@ A peak 15-page hybrid PDF scan can consume roughly 120–180 MB RAM during extra
 | Failure Scenario                                                           | System Behavior                                                                                                                                          | User Experience                                                                                                             |
 | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | **Upstash Redis unreachable or quota hit**                                 | Falls back to an in-memory **stricter emergency rate limiter** (e.g., `1 scan / hashed-IP / hour`) and emits a structured warning log. Never fails open. | Normal single scans continue working; abuse/wallet exposure stays bounded.                                                  |
-| **Primary ZDR model returns `429`/`503` or timeout**                       | OpenRouter routes to configured secondary ZDR model (`zdr: true`, `data_collection: "deny"` locked).                                                     | Transparent recovery; slight latency increase.                                                                              |
-| **All ZDR providers unavailable**                                          | Fails closed (zero downgrade to non-ZDR).                                                                                                                | Clean SSE error: _"Privacy-protected AI providers are temporarily busy. Please retry in 30 seconds."_                       |
+| **Primary model returns `429`/`503` or timeout**                           | The client retries once on the configured fallback model; provider handling follows OpenRouter/account/model policies.                                   | Transparent recovery when the provider is available; otherwise a generic retryable LLM-provider error.                      |
+| **Provider/model is unavailable or rejects the request**                   | No ZDR-specific downgrade or routing behavior is imposed by the app; generic upstream errors are returned without raw provider or lease content.            | Clean retryable SSE error; provider-side privacy settings remain outside the app's control.                                  |
 | **Stage 2 returns invalid JSON / schema mismatch**                         | Max 1 automatic retry against `STAGE2_MODEL_FALLBACK`.                                                                                                   | Seamless recovery, or clean retryable SSE error if second attempt fails.                                                    |
 | **Scanned/garbled PDF page or digital strikethrough/annotations detected** | `HybridPdfImageExtractor` auto-routes _only that page_ to `pypdfium2` image mode for Vision LLM inspection.                                              | Preserves ADR-004 handwriting/strikethrough detection and table accuracy without wasting Vision tokens on clean text pages. |
 | **Concurrency bulkhead saturated > 15–20s**                                | Bounded queue times out cleanly without touching `scanner-core`.                                                                                         | Clean busy response with retry guidance.                                                                                    |
@@ -238,7 +236,7 @@ rent-redflag-scanner/
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **ADR-013** | **Library-First Stack (`React + TS` FE, `Python + uv + FastAPI` BE), `pdfplumber` + `pypdfium2`, MIT License (NOW), AdSense (Future Horizon)** | Maximizes mature library support, accurately handles digital text + tables + scanned PDF rendering within 512 MB RAM, keeps the open-source license cleanly MIT, and avoids ad trackers in MVP.                                                                                           | `PyMuPDF` (AGPL-3.0 copyleft conflicts with MIT license); `pypdf` alone (weak table extraction + no scanned-page rasterization); TypeScript-only backend; Next.js SSR.                                   |
 | **ADR-014** | **Cloudflare Pages (FE) + Render Free (BE) + Silent `/api/health` Warm-Up**                                                                    | Meets ₹0 infra constraint, natively supports 15 MB multipart uploads + SSE, avoids Render's 750 free hrs/month exhaustion and outbound-ping policy risks, and hides most cold-start latency behind file selection/redaction.                                                              | Vercel Hobby for backend (4.5 MB request body cap breaks 15 MB uploads); Cloud Run (requires linked billing card); 14-minute backend self-ping or 24/7 external cron (burns ~744/750 shared free hours). |
-| **ADR-015** | **OpenRouter Strict ZDR Routing, ENV-Driven Lean Fast-Vision Default & 1-Retry Schema Guard**                                                  | Keeps owner API spend lean, enforces hard `zdr: true` + `data_collection: "deny"` across primary + secondary vision fallbacks (fail-closed privacy), prevents malformed JSON crashes via 1 fallback retry, and aligns directly with Future Horizon BYOK.                                  | Non-ZDR free LLM API tiers (violates ADR-002/008 privacy); hardcoded model IDs; heavier frontier reasoning models as MVP default; silent downgrade to non-ZDR on outage.                                 |
+| **ADR-015 (updated by ADR-030)** | **OpenRouter Owner-Key Routing, ENV-Driven Lean Fast-Vision Defaults & 1-Retry Schema Guard** | Keeps owner API spend bounded, uses ENV-configured primary/fallback models, and prevents malformed JSON crashes via one fallback retry. The MVP does not inject request-level ZDR or data-collection settings; provider/account/model policy applies and must be disclosed. | Hardcoded model IDs; heavier frontier reasoning models as MVP default; app claims of provider-side retention guarantees without BYOK/control. |
 | **ADR-016** | **Stateless SSE `POST /api/scan` + `asyncio.Semaphore` Bounded Concurrency Queue**                                                             | Eliminates server job-queue/DB state, prevents mobile/proxy timeouts with live progress & heartbeats, and protects the 512 MB Render container from concurrent OOM crashes via `MAX_CONCURRENT_SCANS=2` + 15–20s wait queue.                                                              | Synchronous blocking JSON `POST` (poor wait UX + timeout risk); uncapped concurrent scans (512 MB OOM risk); immediate fail-fast `503` without short wait queue.                                         |
 | **ADR-017** | **3-Part Edge Trust Boundary + Swappable `RateLimiter` with Stricter In-Memory Fallback**                                                      | Blocks direct-to-Render script abuse via server-side Turnstile `siteverify`, keeps CORS and 15 MB body limits at ASGI edge, isolates Upstash REST behind a 1-file swappable interface, and degrades safely to a strict in-memory emergency cap (e.g., 1 scan/IP/hr) if Upstash goes down. | Client-only bot checks; failing open when Redis is unreachable (exposes owner API key); hard-coding Upstash calls inside route handlers.                                                                 |
 | **ADR-018** | **Single MIT Monorepo (`uv` Workspace + `docker-compose.yml`) & Zero-PII Stdout Observability + OpenRouter Spend Cap**                         | Simplifies open-source contribution, enforces `scanner-core` transport decoupling (ADR-012), enables path-filtered dual deploys + one-command local dev, and maintains strict ADR-002 zero-PII logging without extra third-party SaaS overhead in MVP.                                    | Two separate Git repositories (higher maintenance & contract drift); Sentry in MVP (extra PII scrubbing audit overhead); logging request/document payloads for debugging.                                |

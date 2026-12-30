@@ -259,7 +259,7 @@ def _openrouter_client(
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond)),
     )
     resolver = EnvOwnerKeyResolver(
-        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY": "synthetic-test-key"}
+        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "synthetic-test-key"}
     )
     return OpenRouterLlmClient(resolver, client=sdk_client), requests
 
@@ -505,15 +505,12 @@ def test_real_stage2_adapter_recovers_with_one_mocked_fallback_inside_pipeline()
 
     assert report.findings == []
     assert [request["model"] for request in requests] == [
-        "google/gemini-2.5-flash-lite",
-        "google/gemini-2.5-flash",
-        "openai/gpt-5-mini",
+        "openai/gpt-6-luna-20260922",
+        "openai/gpt-6-luna-20260922",
+        "openai/gpt-6-luna-20260922",
     ]
     assert len(requests) == 3
-    assert all(
-        request["provider"] == {"zdr": True, "data_collection": "deny", "allow_fallbacks": True}
-        for request in requests
-    )
+    assert all("provider" not in request for request in requests)
     _assert_buffers_cleared(pages)
 
 

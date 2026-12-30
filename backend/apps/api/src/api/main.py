@@ -55,7 +55,9 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
             rulebook_registry = InMemoryRulebookRegistry()
             environment = dict(os.environ)
             environment["LLM_MODE"] = app_settings.llm_mode
-            environment["OPENROUTER_API_KEY"] = app_settings.openrouter_api_key
+            environment["OPENROUTER_API_KEY_LEASE_LENSE"] = (
+                app_settings.openrouter_api_key_lease_lense
+            )
             if app_settings.llm_mode.strip().lower() == "mock":
                 environment["MOCK_LLM_DELAY_SECONDS"] = str(app_settings.mock_llm_delay_seconds)
             app.state.settings = app_settings

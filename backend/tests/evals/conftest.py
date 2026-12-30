@@ -106,10 +106,10 @@ def load_lease_fixture(fixture_id: str) -> LeaseFixture:
 
 
 def _require_openrouter_api_key() -> str:
-    api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    api_key = os.environ.get("OPENROUTER_API_KEY_LEASE_LENSE", "").strip()
     if not api_key:
         raise pytest.UsageError(
-            "OPENROUTER_API_KEY is required to run tests marked live_eval. "
+            "OPENROUTER_API_KEY_LEASE_LENSE is required to run tests marked live_eval. "
             "Set it only for an explicitly requested live eval run."
         )
     return api_key
@@ -138,9 +138,9 @@ def lease_fixture_ids_in_manifest() -> tuple[str, ...]:
 
 @pytest.fixture(scope="session")
 def live_scan_pipeline() -> ScanPipeline:
-    """Build the production OpenRouter pipeline, whose adapter locks strict ZDR."""
+    """Build the live OpenRouter pipeline using the configured provider policy."""
     api_key = _require_openrouter_api_key()
     environment = os.environ.copy()
     environment["LLM_MODE"] = "openrouter"
-    environment["OPENROUTER_API_KEY"] = api_key
+    environment["OPENROUTER_API_KEY_LEASE_LENSE"] = api_key
     return build_scan_pipeline(environment=environment)

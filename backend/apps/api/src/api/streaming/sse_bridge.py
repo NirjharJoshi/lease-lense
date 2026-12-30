@@ -110,7 +110,7 @@ def map_domain_error(error: Exception) -> SseErrorEvent:
         )
     if isinstance(error, LlmUpstreamError):
         return SseErrorEvent(
-            error_code=SseErrorCode.ZDR_PROVIDER_UNAVAILABLE,
+            error_code=SseErrorCode.LLM_PROVIDER_UNAVAILABLE,
             message="The analysis service is temporarily unavailable. Please try again.",
             retryable=True,
         )

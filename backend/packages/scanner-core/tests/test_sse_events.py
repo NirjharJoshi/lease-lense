@@ -111,7 +111,7 @@ def test_error_code_enum_contains_all_contract_codes() -> None:
         "QUEUE_TIMEOUT",
         "PDF_CORRUPT_OR_ENCRYPTED",
         "NO_VALID_ENGLISH_LEASE_PAGES",
-        "ZDR_PROVIDER_UNAVAILABLE",
+        "LLM_PROVIDER_UNAVAILABLE",
         "ANALYSIS_SCHEMA_ERROR",
         "INTERNAL_ERROR",
     }

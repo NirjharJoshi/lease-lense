@@ -334,7 +334,7 @@ def test_build_factory_selects_mock_and_openrouter_modes() -> None:
     live_pipeline = build_scan_pipeline(
         environment={
             "LLM_MODE": "openrouter",
-            "OPENROUTER_API_KEY": "synthetic-test-key",
+            "OPENROUTER_API_KEY_LEASE_LENSE": "synthetic-test-key",
             "MOCK_LLM_DELAY_SECONDS": "not-a-number",
         }
     )

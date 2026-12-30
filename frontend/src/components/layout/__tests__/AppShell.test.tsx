@@ -57,9 +57,7 @@ describe('AppShell', () => {
     expect(screen.getByRole('main')).toBeTruthy()
     expect(screen.getByText('Informational review, not legal advice.')).toBeTruthy()
     expect(screen.getByRole('navigation', { name: 'Footer navigation' })).toBeTruthy()
-    expect(
-      screen.getByRole('heading', { name: 'Prepare your lease for review' }),
-    ).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Prepare your lease for review' })).toBeTruthy()
   })
 
   it('silently dispatches one health request on initial mount', async () => {
@@ -86,9 +84,13 @@ describe('AppShell', () => {
         name: 'Privacy',
       }),
     )
-    expect(await screen.findByRole('heading', { name: 'Your lease stays temporary.' })).toBeTruthy()
+    expect(
+      await screen.findByRole('heading', { name: "Your scan isn't stored by Lease Lense." }),
+    ).toBeTruthy()
     expect(screen.getByText(/Preparation happens in your browser/)).toBeTruthy()
     expect(screen.getByText(/processes each submission in memory/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Analysis uses OpenRouter' })).toBeTruthy()
+    expect(screen.getByText(/does not send request-level Zero Data Retention/)).toBeTruthy()
 
     await user.click(
       within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', {

@@ -27,7 +27,7 @@ const SSE_ERROR_COPY: Record<SseErrorEvent['error_code'], string> = {
     'We could not open this PDF. Check that it is not damaged or password-protected, then try again.',
   NO_VALID_ENGLISH_LEASE_PAGES:
     'We could not identify any readable English lease pages. Review the pages below or upload clearer pages from your lease.',
-  ZDR_PROVIDER_UNAVAILABLE:
+  LLM_PROVIDER_UNAVAILABLE:
     'The analysis service is temporarily unavailable. Please try again shortly.',
   ANALYSIS_SCHEMA_ERROR: 'We could not complete the analysis this time. Please try again.',
   INTERNAL_ERROR: 'Something went wrong while scanning. Please try again.',

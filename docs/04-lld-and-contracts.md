@@ -103,7 +103,7 @@ Once edge checks pass, FastAPI returns an `EventSourceResponse` (`sse-starlette`
 | `validating`        | No        | `{"stage":"validating","message":"Checking document pages and structure...","total_pages":6}`                                        | PDF/photo integrity and page-count verification complete.                                   |
 | `extracting`        | No        | `{"stage":"extracting","message":"Reading text, tables, and visual layouts...","pages_processed":6,"text_pages":4,"vision_pages":2}` | Hybrid `pdfplumber` + `pypdfium2` + `override_page_<n>` merge & pre-LLM PII scrub complete. |
 | `triaging_pages`    | No        | `{"stage":"triaging_pages","message":"Filtering valid English lease pages...","valid_pages":5,"skipped_pages":1}`                    | Stage-1 batched triage finished; skipped pages identified.                                  |
-| `analyzing_clauses` | No        | `{"stage":"analyzing_clauses","message":"Scanning clauses for hidden traps and missing safeguards..."}`                              | Stage-2 single-call multimodal analysis running on OpenRouter ZDR.                          |
+| `analyzing_clauses` | No        | `{"stage":"analyzing_clauses","message":"Scanning clauses for hidden traps and missing safeguards..."}`                              | Stage-2 single-call multimodal analysis running via OpenRouter under provider/account policy; no request-level ZDR override.                          |
 | `verifying_quotes`  | No        | `{"stage":"verifying_quotes","message":"Cross-checking quoted clauses and scrubbing PII..."}`                                        | Server-side `rapidfuzz` quote check + output PII sanitizer running.                         |
 | `done`              | **Yes**   | Full canonical **`ScanReport`** JSON (Section 3.1)                                                                                   | Stream closes cleanly; FE persists to `sessionStorage` and renders report.                  |
 | `error`             | **Yes**   | `{"error_code":"<CODE>","message":"<user-friendly message>","retryable":true,"skipped_pages":[...]}`                                 | Stream closes cleanly; FE displays actionable error banner.                                 |
@@ -115,7 +115,7 @@ Once edge checks pass, FastAPI returns an `EventSourceResponse` (`sse-starlette`
 | `QUEUE_TIMEOUT`                | `true`      | Semaphore slot unavailable within `QUEUE_WAIT_TIMEOUT_SECONDS` (default: `20s`).                                                                                    |
 | `PDF_CORRUPT_OR_ENCRYPTED`     | `false`     | `pdfplumber`/`pypdfium2` failed to open PDF or password required.                                                                                                   |
 | `NO_VALID_ENGLISH_LEASE_PAGES` | `false`     | Stage-1 triage returned `0` `valid_english_lease` pages (includes `skipped_pages[]` reasons so UI explains whether upload was non-English, blurry, or not a lease). |
-| `ZDR_PROVIDER_UNAVAILABLE`     | `true`      | Both primary and fallback OpenRouter strict-ZDR endpoints failed or returned `5xx`/timeout.                                                                         |
+| `LLM_PROVIDER_UNAVAILABLE`     | `true`      | The configured OpenRouter request or fallback failed with an upstream `5xx`/timeout or provider rejection.                                                           |
 | `ANALYSIS_SCHEMA_ERROR`        | `true`      | Stage-2 primary and 1 fallback retry both failed Pydantic schema validation.                                                                                        |
 | `INTERNAL_ERROR`               | `true`      | Unexpected server exception (no stack trace or document data leaked).                                                                                               |
 
@@ -461,19 +461,9 @@ Executed **twice**: (1) on every `digital_text` page before Stage-1/Stage-2 LLM 
 
 ## 6. Two-Stage LLM Prompts, Retry Boundaries & Security Guardrails
 
-### 6.1 OpenRouter Request Policy (Hard-Locked on Both Stages)
+### 6.1 OpenRouter Request Data Handling (ADR-030)
 
-Every OpenRouter `chat.completions.create(...)` call via `openai` Python SDK must inject:
-
-```python
-extra_body={
-    "provider": {
-        "zdr": True,
-        "data_collection": "deny",
-        "allow_fallbacks": True,
-    }
-}
-```
+The MVP does **not** inject request-level `provider.zdr` or `provider.data_collection` flags into OpenRouter calls. The service-managed key and selected model are handled according to the applicable provider/account/model policies. Lease content is sent to OpenRouter for analysis; the user-facing Privacy page must disclose that the app does not guarantee ZDR and does not offer per-user key or retention controls in MVP. V2 BYOK may let users supply a key and manage provider settings themselves; the app must not override those choices.
 
 - `temperature=0.1` (deterministic extraction & structured JSON).
 - `response_format={"type": "json_schema", ...}` (with automatic fallback to strict JSON mode + Pydantic parse if a configured ENV model lacks native `json_schema` strict mode).
