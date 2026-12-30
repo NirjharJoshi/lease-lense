@@ -12,7 +12,7 @@ dev-be:
 	uv run --directory backend $(if $(wildcard .env),--env-file ../.env) uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
 
 dev-fe:
-	npm --prefix frontend run dev -- --host 127.0.0.1
+	npm --prefix frontend run dev -- --host
 
 sync-contracts:
 	uv run --directory backend python scripts/export_contracts.py

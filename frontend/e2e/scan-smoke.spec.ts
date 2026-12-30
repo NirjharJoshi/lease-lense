@@ -65,7 +65,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   const healthResponsePromise = page.waitForResponse(
     (response) => response.url().endsWith('/api/health') && response.request().method() === 'GET',
   )
-  await page.goto('/')
+  await page.goto('/scan')
   const healthResponse = await healthResponsePromise
   expect(healthResponse.ok()).toBe(true)
   await expect(page.getByRole('heading', { name: 'Prepare your lease for review' })).toBeVisible()
@@ -126,8 +126,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   expect(scanResponse.headers()['content-type']).toContain('text/event-stream')
   const getCapturedSseBody = () =>
     page.evaluate(
-      () =>
-        (window as Window & { __leaseLenseScanSseBody?: string }).__leaseLenseScanSseBody ?? '',
+      () => (window as Window & { __leaseLenseScanSseBody?: string }).__leaseLenseScanSseBody ?? '',
     )
   await expect.poll(getCapturedSseBody, { timeout: 15_000 }).toContain('event: done')
   const frames = parseSseFrames(await getCapturedSseBody())
@@ -144,9 +143,14 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   expect(doneFrame).toBeDefined()
   const apiReport = ScanReportSchema.parse(JSON.parse(doneFrame?.data ?? 'null'))
   expect(apiReport.page_summary.client_redacted_pages).toBe(1)
-  const storedApiReport = await page.evaluate((key) => sessionStorage.getItem(key), SESSION_STORAGE_REPORT_KEY)
+  const storedApiReport = await page.evaluate(
+    (key) => sessionStorage.getItem(key),
+    SESSION_STORAGE_REPORT_KEY,
+  )
   expect(storedApiReport).not.toBeNull()
-  expect(ScanReportSchema.parse(JSON.parse(storedApiReport ?? 'null')).scan_id).toBe(apiReport.scan_id)
+  expect(ScanReportSchema.parse(JSON.parse(storedApiReport ?? 'null')).scan_id).toBe(
+    apiReport.scan_id,
+  )
 
   await expect(page.getByRole('heading', { name: 'Your scan results' })).toBeVisible()
   await page.reload()
@@ -259,10 +263,10 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
       'Informational review only, not legal advice. Verify flagged clauses against your original signed agreement.',
   })
 
-  await page.evaluate(
-    ({ key, report }) => sessionStorage.setItem(key, JSON.stringify(report)),
-    { key: SESSION_STORAGE_REPORT_KEY, report: renderReport },
-  )
+  await page.evaluate(({ key, report }) => sessionStorage.setItem(key, JSON.stringify(report)), {
+    key: SESSION_STORAGE_REPORT_KEY,
+    report: renderReport,
+  })
   await page.reload()
 
   await expect(page.getByLabel('Severity: High')).toBeVisible()
@@ -275,22 +279,51 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'WhatsApp Message' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Formal Email' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Original → Suggested Redlines' })).toBeVisible()
-  await expect(page.getByText(renderReport.outreach_drafts.whatsapp.soft, { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(renderReport.outreach_drafts.whatsapp.soft, { exact: true }),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Firm / Professional' }).click()
-  await expect(page.getByText(renderReport.outreach_drafts.whatsapp.firm, { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(renderReport.outreach_drafts.whatsapp.firm, { exact: true }),
+  ).toBeVisible()
 
   await page.getByRole('tab', { name: 'Formal Email' }).click()
-  await expect(page.getByText(renderReport.outreach_drafts.email.firm.subject, { exact: true })).toBeVisible()
-  await expect(page.getByText(renderReport.outreach_drafts.email.firm.body, { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(renderReport.outreach_drafts.email.firm.subject, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(renderReport.outreach_drafts.email.firm.body, { exact: true }),
+  ).toBeVisible()
   await page.getByRole('tab', { name: 'Original → Suggested Redlines' }).click()
   await expect(page.getByRole('list', { name: 'Prioritized negotiation edits' })).toBeVisible()
   const redlineList = page.getByRole('list', { name: 'Prioritized negotiation edits' })
-  await expect(redlineList.getByText(renderReport.negotiation_edits[0].original_clause, { exact: true })).toBeVisible()
-  await expect(redlineList.getByText(renderReport.negotiation_edits[0].suggested_clause, { exact: true })).toBeVisible()
+  await expect(
+    redlineList.getByText(renderReport.negotiation_edits[0].original_clause, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    redlineList.getByText(renderReport.negotiation_edits[0].suggested_clause, { exact: true }),
+  ).toBeVisible()
 
   await page.getByRole('button', { name: 'Clear Scan' }).click()
   await expect(page.getByRole('heading', { name: 'Prepare your lease for review' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Choose a PDF or photos' })).toBeVisible()
-  expect(await page.evaluate((key) => sessionStorage.getItem(key), SESSION_STORAGE_REPORT_KEY)).toBeNull()
+  expect(
+    await page.evaluate((key) => sessionStorage.getItem(key), SESSION_STORAGE_REPORT_KEY),
+  ).toBeNull()
   await expect(page.getByRole('region', { name: 'Scan results workspace' })).toHaveCount(0)
+})
+
+test('explains the product and opens the scan workspace', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(
+    page.getByRole('heading', { name: 'Know what to discuss before you sign.' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: 'From a dense document to a clearer conversation.' }),
+  ).toBeVisible()
+  await expect(page.getByText(/cannot promise provider-side zero retention/)).toBeVisible()
+  await page.getByRole('link', { name: 'Start a lease review' }).first().click()
+  await expect(page).toHaveURL(/\/scan$/)
+  await expect(page.getByRole('heading', { name: 'Prepare your lease for review' })).toBeVisible()
 })

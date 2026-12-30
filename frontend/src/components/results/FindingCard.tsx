@@ -1,15 +1,30 @@
+import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ScanReport } from '../../schemas/scanReport'
 
 type Finding = ScanReport['findings'][number]
+type SeverityIcon = LucideIcon
 
 interface FindingCardProps {
   readonly finding: Finding
 }
 
 const SEVERITY_STYLES: Record<Finding['severity'], string> = {
-  High: 'border-rose-200 bg-rose-50 text-rose-900',
-  Medium: 'border-amber-200 bg-amber-50 text-amber-950',
-  Low: 'border-sky-200 bg-sky-50 text-sky-900',
+  High: 'finding-card-high',
+  Medium: 'finding-card-medium',
+  Low: 'finding-card-low',
+}
+
+const SEVERITY_BADGE_STYLES: Record<Finding['severity'], string> = {
+  High: 'severity-high',
+  Medium: 'severity-medium',
+  Low: 'severity-low',
+}
+
+const SEVERITY_ICONS: Record<Finding['severity'], SeverityIcon> = {
+  High: AlertTriangle,
+  Medium: AlertCircle,
+  Low: CheckCircle2,
 }
 
 const QUOTE_STATUS_COPY: Record<Finding['quote_status'], { label: string; explanation: string }> = {
@@ -40,29 +55,33 @@ function formatCategory(category: Finding['clause_category']): string {
 
 export function FindingCard({ finding }: FindingCardProps) {
   const quoteStatus = QUOTE_STATUS_COPY[finding.quote_status]
+  const SeverityIcon = SEVERITY_ICONS[finding.severity]
   const sourceReference = [
     finding.source_ref.page_number == null ? null : `Page ${finding.source_ref.page_number}`,
     finding.source_ref.clause_label ? `Clause ${finding.source_ref.clause_label}` : null,
   ]
     .filter((reference): reference is string => reference !== null)
-    .join(' · ')
+    .join(' / ')
 
   return (
     <article
       aria-labelledby={`${finding.finding_id}-title`}
-      className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+      className={`finding-card space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 ${SEVERITY_STYLES[finding.severity]}`}
     >
       <div className="flex flex-wrap items-center gap-2">
         <span
           aria-label={`Severity: ${finding.severity}`}
-          className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${SEVERITY_STYLES[finding.severity]}`}
+          className={`severity-badge inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${SEVERITY_BADGE_STYLES[finding.severity]}`}
         >
+          <SeverityIcon aria-hidden="true" className="size-3.5" />
           {finding.severity}
         </span>
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
           {finding.finding_type === 'red_flag' ? 'Red flag' : 'Missing safeguard'}
         </span>
-        <span className="text-xs text-slate-600">Category: {formatCategory(finding.clause_category)}</span>
+        <span className="text-xs text-slate-600">
+          Category: {formatCategory(finding.clause_category)}
+        </span>
       </div>
 
       <div className="space-y-2">
@@ -73,12 +92,14 @@ export function FindingCard({ finding }: FindingCardProps) {
       </div>
 
       {finding.source_ref.verbatim_quote ? (
-        <figure className="space-y-2 rounded-lg border-l-4 border-emerald-500 bg-slate-50 px-4 py-3">
+        <figure className="evidence-quote space-y-2 rounded-lg border-l-4 bg-slate-50 px-4 py-3">
           <blockquote className="text-sm leading-6 text-slate-800">
             {finding.source_ref.verbatim_quote}
           </blockquote>
           {sourceReference && (
-            <figcaption className="text-xs font-medium text-slate-600">{sourceReference}</figcaption>
+            <figcaption className="font-mono text-xs font-medium text-slate-600">
+              {sourceReference}
+            </figcaption>
           )}
         </figure>
       ) : finding.finding_type === 'missing_clause' ? (

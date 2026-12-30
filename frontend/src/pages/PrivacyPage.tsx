@@ -1,10 +1,8 @@
 export function PrivacyPage() {
   return (
     <article className="mx-auto w-full max-w-3xl py-4 sm:py-8">
-      <p className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-emerald-800">
-        Privacy
-      </p>
-      <h1 className="text-3xl font-semibold tracking-tight text-slate-950 sm:text-4xl">
+      <p className="section-kicker mb-3">Privacy and AI handling</p>
+      <h1 className="editorial-title text-3xl text-slate-950 sm:text-4xl">
         Your scan isn't stored by Lease Lense.
       </h1>
       <p className="mt-4 text-lg leading-8 text-slate-600">
@@ -15,7 +13,7 @@ export function PrivacyPage() {
 
       <div className="mt-10 space-y-8">
         <section aria-labelledby="browser-prep-title">
-          <h2 className="text-xl font-semibold text-slate-900" id="browser-prep-title">
+          <h2 className="editorial-title text-xl text-slate-900" id="browser-prep-title">
             Preparation happens in your browser
           </h2>
           <p className="mt-3 leading-7 text-slate-600">
@@ -27,7 +25,7 @@ export function PrivacyPage() {
         </section>
 
         <section aria-labelledby="stateless-processing-title">
-          <h2 className="text-xl font-semibold text-slate-900" id="stateless-processing-title">
+          <h2 className="editorial-title text-xl text-slate-900" id="stateless-processing-title">
             The backend handles scans statelessly
           </h2>
           <p className="mt-3 leading-7 text-slate-600">
@@ -39,7 +37,7 @@ export function PrivacyPage() {
         </section>
 
         <section aria-labelledby="external-provider-title">
-          <h2 className="text-xl font-semibold text-slate-900" id="external-provider-title">
+          <h2 className="editorial-title text-xl text-slate-900" id="external-provider-title">
             Analysis uses OpenRouter
           </h2>
           <p className="mt-3 leading-7 text-slate-600">

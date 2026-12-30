@@ -100,7 +100,7 @@ describe('FindingsList', () => {
       />,
     )
 
-    expect(screen.getByRole('heading', { name: 'Potentially 3 unfair clauses' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '3 potentially unfair clauses' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Missing safeguards' })).toBeTruthy()
     expect(screen.getByLabelText('Severity: High')).toBeTruthy()
     expect(screen.getAllByLabelText('Severity: Medium')).toHaveLength(2)
@@ -110,7 +110,7 @@ describe('FindingsList', () => {
     expect(
       screen.getByText('The tenant shall remain for the full term of eleven months.'),
     ).toBeTruthy()
-    expect(screen.getByText('Page 2 · Clause 4.1')).toBeTruthy()
+    expect(screen.getByText('Page 2 / Clause 4.1')).toBeTruthy()
     expect(screen.getByText('No verbatim quote is expected for a missing safeguard.')).toBeTruthy()
 
     expect(screen.getByLabelText('Quote status: verified')).toBeTruthy()

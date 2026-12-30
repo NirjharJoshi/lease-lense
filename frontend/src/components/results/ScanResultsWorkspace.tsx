@@ -9,17 +9,21 @@ interface ScanResultsWorkspaceProps {
   readonly onClearScan: () => void
 }
 
+function capitalize(value: string): string {
+  return `${value.charAt(0).toUpperCase()}${value.slice(1)}`
+}
+
 export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspaceProps) {
+  const findingLabel = report.findings.length === 1 ? 'finding' : 'findings'
+  const pageLabel =
+    report.page_summary.analyzed_lease_pages === 1 ? 'page reviewed' : 'pages reviewed'
+
   return (
     <section aria-label="Scan results workspace" className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-emerald-800">
-            Agreement review complete
-          </p>
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
-            Your scan results
-          </h2>
+          <p className="text-sm font-semibold text-emerald-800">Agreement review complete</p>
+          <h2 className="editorial-title text-2xl text-slate-950">Your scan results</h2>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -39,6 +43,19 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
             Clear Scan
           </button>
         </div>
+      </div>
+
+      <div aria-label="Review summary" className="report-overview">
+        <p className="report-overview-count">
+          {report.findings.length}
+          <span>{findingLabel}</span>
+        </p>
+        <p className="report-overview-meta">
+          {report.page_summary.analyzed_lease_pages} {pageLabel}
+        </p>
+        <p className="report-overview-meta">
+          Confidence: <strong>{capitalize(report.overall_confidence)}</strong>
+        </p>
       </div>
 
       <FindingsList report={report} />
