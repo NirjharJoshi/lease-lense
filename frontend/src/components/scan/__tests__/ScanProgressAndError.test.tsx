@@ -98,14 +98,69 @@ describe('ScanProgressStepper', () => {
     const onCancel = vi.fn()
     render(<ScanProgressStepper event={null} onCancel={onCancel} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel Scan' }))
+    const cancelButton = screen.getByRole('button', { name: 'Cancel Scan' })
+    expect(cancelButton.classList.contains('scan-control-button-danger')).toBe(true)
+    fireEvent.click(cancelButton)
 
     expect(onCancel).toHaveBeenCalledOnce()
   })
 })
 
 describe('ScanActivityTrail', () => {
-  it('keeps a failed trail collapsed by default and exposes every safe page outcome', () => {
+  it('scrolls the newest activity event into view as the trail grows', () => {
+    const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    )
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+
+    try {
+      const startedAt = '2026-12-31T12:00:00.000Z'
+      const initialActivity: ScanActivityRecord = {
+        schema_version: '1.0.0',
+        status: 'running',
+        updated_at: startedAt,
+        events: [{ type: 'started', occurred_at: startedAt }],
+      }
+      const view = render(
+        <ScanActivityTrail activity={initialActivity} onOpenChange={vi.fn()} open />,
+      )
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'end' })
+
+      scrollIntoView.mockClear()
+      view.rerender(
+        <ScanActivityTrail
+          activity={{
+            ...initialActivity,
+            updated_at: '2026-12-31T12:00:01.000Z',
+            events: [
+              ...initialActivity.events,
+              {
+                type: 'queued',
+                occurred_at: '2026-12-31T12:00:01.000Z',
+                wait_timeout_seconds: 20,
+              },
+            ],
+          }}
+          onOpenChange={vi.fn()}
+          open
+        />,
+      )
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'end' })
+    } finally {
+      if (originalScrollIntoView) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView)
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+      }
+    }
+  })
+
+  it('shows a failed trail and exposes every safe page outcome when expanded', () => {
     const activity: ScanActivityRecord = {
       schema_version: '1.0.0',
       status: 'failed',
@@ -142,8 +197,8 @@ describe('ScanActivityTrail', () => {
       />,
     )
 
-    const details = screen.getByText('Scan activity').closest('details')
-    expect(details?.open).toBe(true)
+    const activityToggle = screen.getByRole('button', { name: /Scan activity/ })
+    expect(activityToggle.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText('Failed')).toBeTruthy()
     expect(screen.getByText('Page 1')).toBeTruthy()
     expect(screen.getByText('Kept for review')).toBeTruthy()

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ChevronDown, CircleCheck, CircleX, LoaderCircle, Trash2 } from 'lucide-react'
 import type {
   ScanActivityErrorCode,
@@ -187,15 +188,37 @@ export function ScanActivityTrail({
   showClearButton = false,
 }: ScanActivityTrailProps) {
   const lastPhaseIndex = getLastPhaseIndex(activity.events)
+  const activityShellRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+
+    const activityShell = activityShellRef.current
+    if (!activityShell || typeof activityShell.scrollIntoView !== 'function') return
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    activityShell.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'end',
+    })
+  }, [activity.events.length, open])
 
   return (
-    <section aria-label="Scan activity history" className="scan-activity-shell">
-      <details
-        className="scan-activity-disclosure"
-        onToggle={(event) => onOpenChange(event.currentTarget.open)}
-        open={open}
-      >
-        <summary className="scan-activity-summary">
+    <section
+      aria-label="Scan activity history"
+      className="scan-activity-shell"
+      ref={activityShellRef}
+    >
+      <div className="scan-activity-disclosure" data-open={open}>
+        <button
+          aria-controls="scan-activity-entries"
+          aria-expanded={open}
+          className="scan-activity-summary"
+          onClick={() => onOpenChange(!open)}
+          type="button"
+        >
           <span className="scan-activity-summary-copy">
             <span className="scan-activity-summary-title">Scan activity</span>
             <span className={`scan-activity-status scan-activity-status-${activity.status}`}>
@@ -203,34 +226,42 @@ export function ScanActivityTrail({
             </span>
           </span>
           <ChevronDown aria-hidden="true" className="scan-activity-chevron" />
-        </summary>
-        <ol aria-label="Scan process steps" className="scan-activity-list">
-          {activity.events.map((event, index) => {
-            const mark = getEventMark(activity, event, index, lastPhaseIndex)
-            const details = eventDetails(event)
-            return (
-              <li
-                className={`scan-activity-item scan-activity-item-${mark}`}
-                key={`${event.type}-${index}`}
-              >
-                <ActivityIcon mark={mark} />
-                <div className="scan-activity-item-content">
-                  <div className="scan-activity-item-heading">
-                    <h3>{eventTitle(event)}</h3>
-                    {mark === 'active' && (
-                      <span className="scan-activity-live-label">In progress</span>
-                    )}
-                  </div>
-                  <p>{details}</p>
-                  <PageOutcomes event={event} />
-                </div>
-              </li>
-            )
-          })}
-        </ol>
-      </details>
+        </button>
+        <div aria-hidden={!open} className="scan-activity-content" id="scan-activity-entries">
+          <div className="scan-activity-content-inner">
+            <ol aria-label="Scan process steps" className="scan-activity-list">
+              {activity.events.map((event, index) => {
+                const mark = getEventMark(activity, event, index, lastPhaseIndex)
+                const details = eventDetails(event)
+                return (
+                  <li
+                    className={`scan-activity-item scan-activity-item-${mark}`}
+                    key={`${event.type}-${index}`}
+                  >
+                    <ActivityIcon mark={mark} />
+                    <div className="scan-activity-item-content">
+                      <div className="scan-activity-item-heading">
+                        <h3>{eventTitle(event)}</h3>
+                        {mark === 'active' && (
+                          <span className="scan-activity-live-label">In progress</span>
+                        )}
+                      </div>
+                      <p>{details}</p>
+                      <PageOutcomes event={event} />
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        </div>
+      </div>
       {showClearButton && onClear && (
-        <button className="scan-activity-clear" onClick={onClear} type="button">
+        <button
+          className="scan-control-button scan-control-button-danger scan-activity-clear-button"
+          onClick={onClear}
+          type="button"
+        >
           <Trash2 aria-hidden="true" className="size-4" />
           Clear Scan
         </button>

@@ -105,7 +105,13 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
     const editId = `negotiation-edit-${edit.priority_rank}-${edit.finding_id}`
     const editElement = document.getElementById(editId)
     if (typeof editElement?.scrollIntoView === 'function') {
-      editElement.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      const prefersReducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      editElement.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      })
     }
     document.getElementById(`${editId}-title`)?.focus({ preventScroll: true })
   }, [activeChannel, focusFindingId, report.negotiation_edits])
@@ -327,13 +333,18 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
                   <ol aria-label="Prioritized negotiation edits" className="space-y-3">
                     {prioritizedEdits.map((edit) => {
                       const editId = `negotiation-edit-${edit.priority_rank}-${edit.finding_id}`
+                      const isRequestedEdit = edit.finding_id === focusFindingId
                       const redlineText = `Original: ${edit.original_clause}\nSuggested: ${edit.suggested_clause}`
 
                       return (
                         <li key={editId}>
                           <article
                             aria-labelledby={`${editId}-title`}
-                            className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4"
+                            className={`negotiation-edit-target space-y-3 rounded-lg border p-3 sm:p-4 ${
+                              isRequestedEdit
+                                ? 'negotiation-edit-target-highlight'
+                                : 'border-slate-200 bg-slate-50'
+                            }`}
                             id={editId}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">

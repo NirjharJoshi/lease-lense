@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Info, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Info, Trash2, X } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import {
   BlackoutEditorModal,
@@ -31,8 +31,6 @@ export interface ScanPageProps {
   /** Notifies the future scan workspace whenever a payload becomes ready. */
   readonly onReadyToScan?: (payload: PreparedUploadPayload) => void
 }
-
-const ACTIVITY_COMPLETION_PAUSE_MS = 650
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -127,6 +125,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   const turnstileRef = useRef<TurnstileShieldHandle>(null)
   const scanProgressRef = useRef<HTMLDivElement>(null)
   const previousActivityStatusRef = useRef<ScanActivityStatus | null>(null)
+  const focusResultsAfterCollapseRef = useRef(false)
   const [activePageNumber, setActivePageNumber] = useState<number | null>(null)
   const [activityDisclosureOpen, setActivityDisclosureOpen] = useState(false)
   const activePage = staging.pages.find((page) => page.pageNumber === activePageNumber)
@@ -155,42 +154,44 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
     previousActivityStatusRef.current = activityStatus
 
     if (activityStatus === null) {
+      focusResultsAfterCollapseRef.current = false
       setActivityDisclosureOpen(false)
       return
     }
     if (activityStatus !== 'completed') {
+      focusResultsAfterCollapseRef.current = false
       setActivityDisclosureOpen(true)
       return
     }
     if (previousStatus !== 'running') {
+      focusResultsAfterCollapseRef.current = false
       setActivityDisclosureOpen(false)
       return
     }
 
-    setActivityDisclosureOpen(true)
-    let findingsScrollTimer: number | undefined
-    const collapseTimer = window.setTimeout(() => {
-      setActivityDisclosureOpen(false)
-      findingsScrollTimer = window.setTimeout(() => {
-        const findingsHeading = document.getElementById('findings-list-title')
-        if (!(findingsHeading instanceof HTMLElement)) return
-
-        const prefersReducedMotion =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        findingsHeading.focus({ preventScroll: true })
-        findingsHeading.scrollIntoView?.({
-          behavior: prefersReducedMotion ? 'auto' : 'smooth',
-          block: 'start',
-        })
-      }, 0)
-    }, ACTIVITY_COMPLETION_PAUSE_MS)
-
-    return () => {
-      window.clearTimeout(collapseTimer)
-      if (findingsScrollTimer !== undefined) window.clearTimeout(findingsScrollTimer)
-    }
+    focusResultsAfterCollapseRef.current = true
+    setActivityDisclosureOpen(false)
   }, [activityStatus])
+
+  useLayoutEffect(() => {
+    if (activityDisclosureOpen || !focusResultsAfterCollapseRef.current) return
+
+    focusResultsAfterCollapseRef.current = false
+    const resultsHeading = document.getElementById('scan-results-title')
+    const findingsHeading = document.getElementById('findings-list-title')
+    if (!(resultsHeading instanceof HTMLElement) || !(findingsHeading instanceof HTMLElement)) {
+      return
+    }
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    findingsHeading.focus({ preventScroll: true })
+    resultsHeading.scrollIntoView?.({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }, [activityDisclosureOpen])
 
   useEffect(() => {
     if (staging.preparedPayload) onReadyToScan?.(staging.preparedPayload)
@@ -265,14 +266,14 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
             </div>
             {staging.mode && (
               <button
-                className="clear-upload-button"
+                className="scan-control-button scan-control-button-danger"
                 onClick={() => {
                   setActivePageNumber(null)
                   void staging.clearStaging()
                 }}
                 type="button"
               >
-                <X aria-hidden="true" className="size-4" />
+                <Trash2 aria-hidden="true" className="size-4" />
                 Clear Upload
               </button>
             )}

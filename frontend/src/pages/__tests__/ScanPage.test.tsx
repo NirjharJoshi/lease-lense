@@ -380,10 +380,15 @@ describe('ScanPage upload workspace', () => {
     expect(window.sessionStorage.getItem('rrs_active_report_v1')).not.toBeNull()
     expect(window.sessionStorage.getItem('rrs_scan_activity_v1')).not.toBeNull()
     const activityRegion = screen.getByRole('region', { name: 'Scan activity history' })
-    const activityDetails = activityRegion.querySelector('details')
-    expect(activityDetails?.open).toBe(true)
-    await waitFor(() => expect(activityDetails?.open).toBe(false), { timeout: 2_000 })
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Findings' }))
+    const activityToggle = within(activityRegion).getByRole('button', { name: /Scan activity/ })
+    expect(activityToggle.getAttribute('aria-expanded')).toBe('false')
+    await waitFor(
+      () => {
+        expect(activityToggle.getAttribute('aria-expanded')).toBe('false')
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Findings' }))
+      },
+      { timeout: 2_000 },
+    )
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
     expect(screen.getByRole('button', { name: 'Download Report JSON' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
@@ -404,20 +409,16 @@ describe('ScanPage upload workspace', () => {
     await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(mockStreamLeaseScan).toHaveBeenCalledOnce())
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
-    const liveActivityDetails = screen
-      .getByRole('region', { name: 'Scan activity history' })
-      .querySelector('details')
-    expect(liveActivityDetails?.open).toBe(true)
+    const liveActivityToggle = screen.getByRole('button', { name: /Scan activity/ })
+    expect(liveActivityToggle.getAttribute('aria-expanded')).toBe('true')
 
     const options = mockStreamLeaseScan.mock.calls[0]?.[0] as { signal: AbortSignal }
     await user.click(screen.getByRole('button', { name: 'Cancel Scan' }))
 
     await waitFor(() => expect(options.signal.aborted).toBe(true))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Scan progress' })).toBeNull())
-    const cancelledActivityDetails = screen
-      .getByRole('region', { name: 'Scan activity history' })
-      .querySelector('details')
-    expect(cancelledActivityDetails?.open).toBe(true)
+    const cancelledActivityToggle = screen.getByRole('button', { name: /Scan activity/ })
+    expect(cancelledActivityToggle.getAttribute('aria-expanded')).toBe('true')
     expect(JSON.parse(window.sessionStorage.getItem('rrs_scan_activity_v1') ?? 'null').status).toBe(
       'cancelled',
     )

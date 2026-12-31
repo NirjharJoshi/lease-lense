@@ -1,3 +1,4 @@
+import { CircleStop } from 'lucide-react'
 import type {
   SseAnalyzingClausesEvent,
   SseExtractingEvent,
@@ -109,7 +110,12 @@ export function ScanProgressStepper({ event, onCancel }: ScanProgressStepperProp
               <p className="scan-progress-kicker">Lease Lense review</p>
               <h2>Scanning your lease</h2>
             </div>
-            <button className="scan-progress-cancel" onClick={onCancel} type="button">
+            <button
+              className="scan-control-button scan-control-button-danger scan-control-button-cancel"
+              onClick={onCancel}
+              type="button"
+            >
+              <CircleStop aria-hidden="true" className="size-4" />
               Cancel Scan
             </button>
           </div>

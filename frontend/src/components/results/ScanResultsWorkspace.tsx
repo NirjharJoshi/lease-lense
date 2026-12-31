@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import { Download, Trash2 } from 'lucide-react'
+import { Download, FileText, MessageSquareText, Trash2 } from 'lucide-react'
 import type { ScanReport } from '../../schemas/scanReport'
 import { exportReportJson } from '../../services/reportStorage'
 import { FindingsList } from './FindingsList'
@@ -97,7 +97,13 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <p className="text-sm font-semibold text-emerald-800">Agreement review complete</p>
-          <h2 className="editorial-title text-2xl text-slate-950">Your scan results</h2>
+          <h2
+            className="editorial-title text-2xl text-slate-950"
+            id="scan-results-title"
+            tabIndex={-1}
+          >
+            Your scan results
+          </h2>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -109,7 +115,7 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
             Download Report JSON
           </button>
           <button
-            className="inline-flex items-center gap-2 rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
+            className="scan-control-button scan-control-button-danger"
             onClick={onClearScan}
             type="button"
           >
@@ -223,7 +229,12 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
               type="button"
             >
               <span className="results-section-tab-label">
-                {tab === 'review' ? 'What to review' : 'Negotiation options'}
+                {tab === 'review' ? (
+                  <FileText aria-hidden="true" className="size-4" />
+                ) : (
+                  <MessageSquareText aria-hidden="true" className="size-4" />
+                )}
+                <span>{tab === 'review' ? 'What to review' : 'Negotiation options'}</span>
               </span>
               <span className="results-section-tab-count">{countLabel}</span>
             </button>

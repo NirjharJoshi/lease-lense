@@ -117,6 +117,42 @@ describe('NegotiationPanel', () => {
     expect(document.activeElement).toBe(emailTab)
   })
 
+  it('scrolls and focuses the requested redline at the start of the viewport', async () => {
+    const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    )
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+
+    try {
+      const report = makeReport()
+      const view = render(<NegotiationPanel report={report} />)
+      view.rerender(<NegotiationPanel focusFindingId="F01" report={report} />)
+
+      const redlineHeading = await screen.findByRole('heading', { name: 'Priority 1 · F01' })
+      await waitFor(() =>
+        expect(scrollIntoView).toHaveBeenCalledWith({
+          behavior: 'smooth',
+          block: 'start',
+        }),
+      )
+      expect(document.activeElement).toBe(redlineHeading)
+      expect(
+        redlineHeading.closest('article')?.classList.contains('negotiation-edit-target-highlight'),
+      ).toBe(true)
+    } finally {
+      if (originalScrollIntoView) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView)
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+      }
+    }
+  })
+
   it('switches WhatsApp and email drafts immediately between the canonical tones', async () => {
     const user = userEvent.setup()
     render(<NegotiationPanel report={makeReport()} />)
