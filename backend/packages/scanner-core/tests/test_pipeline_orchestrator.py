@@ -344,6 +344,10 @@ def test_build_factory_selects_mock_and_openrouter_modes() -> None:
         environment={
             "LLM_MODE": "openrouter",
             "OPENROUTER_API_KEY_LEASE_LENSE": "synthetic-test-key",
+            "STAGE1_MODEL_PRIMARY": "test/stage1-primary",
+            "STAGE1_MODEL_FALLBACK": "test/stage1-fallback",
+            "STAGE2_MODEL_PRIMARY": "test/stage2-primary",
+            "STAGE2_MODEL_FALLBACK": "test/stage2-fallback",
             "MOCK_LLM_DELAY_SECONDS": "not-a-number",
         }
     )

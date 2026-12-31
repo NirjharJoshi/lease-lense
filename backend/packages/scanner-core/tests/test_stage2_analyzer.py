@@ -128,6 +128,8 @@ def make_client(
     resolver = EnvOwnerKeyResolver(
         {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
         model_routing=ModelRoutingConfig(
+            stage1_model_primary="test/stage1-primary",
+            stage1_model_fallback="test/stage1-fallback",
             stage2_model_primary="provider/analysis-primary",
             stage2_model_fallback="provider/analysis-fallback",
             stage2_timeout_seconds=65.0,
@@ -224,7 +226,13 @@ def test_stage2_passes_configured_timeout_to_llm_call() -> None:
     rulebook = make_rulebook()
     resolver = EnvOwnerKeyResolver(
         {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
-        model_routing=ModelRoutingConfig(stage2_timeout_seconds=65.0),
+        model_routing=ModelRoutingConfig(
+            stage1_model_primary="test/stage1-primary",
+            stage1_model_fallback="test/stage1-fallback",
+            stage2_model_primary="test/stage2-primary",
+            stage2_model_fallback="test/stage2-fallback",
+            stage2_timeout_seconds=65.0,
+        ),
     )
     client = OpenRouterLlmClient(
         resolver,

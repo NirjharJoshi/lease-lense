@@ -82,19 +82,48 @@ def test_env_owner_key_resolver_fails_cleanly_when_live_key_is_missing() -> None
 
 
 def test_env_owner_key_resolver_does_not_require_a_key_in_mock_mode() -> None:
-    config = EnvOwnerKeyResolver({"LLM_MODE": "mock"}).resolve()
+    config = EnvOwnerKeyResolver(
+        {
+            "LLM_MODE": "mock",
+            "STAGE1_MODEL_PRIMARY": "test/stage1-primary",
+            "STAGE1_MODEL_FALLBACK": "test/stage1-fallback",
+            "STAGE2_MODEL_PRIMARY": "test/stage2-primary",
+            "STAGE2_MODEL_FALLBACK": "test/stage2-fallback",
+        }
+    ).resolve()
 
     assert config.api_key == ""
-    assert config.routing.stage1_model_primary
+    assert config.routing.stage1_model_primary == "test/stage1-primary"
 
 
 def test_model_routing_config_is_immutable_and_rejects_invalid_timeouts() -> None:
-    config = ModelRoutingConfig()
+    config = ModelRoutingConfig(
+        stage1_model_primary="test/stage1-primary",
+        stage1_model_fallback="test/stage1-fallback",
+        stage2_model_primary="test/stage2-primary",
+        stage2_model_fallback="test/stage2-fallback",
+    )
 
     with pytest.raises(FrozenInstanceError):
         config.stage1_model_primary = "changed"  # type: ignore[misc]
     with pytest.raises(ValueError, match="finite positive"):
-        ModelRoutingConfig(stage1_timeout_seconds=0)
+        ModelRoutingConfig(
+            stage1_model_primary="test/stage1-primary",
+            stage1_model_fallback="test/stage1-fallback",
+            stage2_model_primary="test/stage2-primary",
+            stage2_model_fallback="test/stage2-fallback",
+            stage1_timeout_seconds=0,
+        )
+
+
+def test_env_owner_key_resolver_requires_model_environment_in_openrouter_mode() -> None:
+    with pytest.raises(LlmConfigurationError, match="STAGE1_MODEL_PRIMARY"):
+        EnvOwnerKeyResolver(
+            {
+                "LLM_MODE": "openrouter",
+                "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key",
+            }
+        ).resolve()
 
 
 def test_mock_llm_returns_valid_stage_results_for_input_pages(

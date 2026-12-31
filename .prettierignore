@@ -6,6 +6,9 @@
 **/.ruff_cache/
 backend/uv.lock
 
+# Fixture metadata is generated alongside synthetic fixture assets.
+backend/tests/fixtures/leases/manifest.json
+
 # Backend-generated contract schemas and golden payloads are maintained by export_contracts.py.
 contracts/**/*.json
 

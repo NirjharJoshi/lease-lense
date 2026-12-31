@@ -259,7 +259,14 @@ def _openrouter_client(
         http_client=httpx.AsyncClient(transport=httpx.MockTransport(respond)),
     )
     resolver = EnvOwnerKeyResolver(
-        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "synthetic-test-key"}
+        {
+            "LLM_MODE": "openrouter",
+            "OPENROUTER_API_KEY_LEASE_LENSE": "synthetic-test-key",
+            "STAGE1_MODEL_PRIMARY": "test/stage1-primary",
+            "STAGE1_MODEL_FALLBACK": "test/stage1-fallback",
+            "STAGE2_MODEL_PRIMARY": "test/stage2-primary",
+            "STAGE2_MODEL_FALLBACK": "test/stage2-fallback",
+        }
     )
     return OpenRouterLlmClient(resolver, client=sdk_client), requests
 
@@ -505,9 +512,9 @@ def test_real_stage2_adapter_recovers_with_one_mocked_fallback_inside_pipeline()
 
     assert report.findings == []
     assert [request["model"] for request in requests] == [
-        "openai/gpt-6-luna-20260922",
-        "openai/gpt-6-luna-20260922",
-        "openai/gpt-6-luna-20260922",
+        "test/stage1-primary",
+        "test/stage2-primary",
+        "test/stage2-fallback",
     ]
     assert len(requests) == 3
     assert all("provider" not in request for request in requests)

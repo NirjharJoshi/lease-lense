@@ -26,6 +26,12 @@ from scanner_core.rulebooks import IN_RESIDENTIAL_11M_V1
 from scanner_core.schemas import PageSummary, ScanReport
 
 _COMPLETION_ID = "chatcmpl-test"
+_TEST_ROUTING = ModelRoutingConfig(
+    stage1_model_primary="test/stage1-primary",
+    stage1_model_fallback="test/stage1-fallback",
+    stage2_model_primary="test/stage2-primary",
+    stage2_model_fallback="test/stage2-fallback",
+)
 
 
 def make_page(
@@ -121,6 +127,7 @@ def make_client(
     routing: ModelRoutingConfig | None = None,
 ) -> tuple[OpenRouterLlmClient, list[dict[str, object]]]:
     requests: list[dict[str, object]] = []
+    selected_routing = routing if routing is not None else _TEST_ROUTING
 
     def record_and_respond(request: httpx.Request) -> httpx.Response:
         requests.append(json.loads(request.content))
@@ -133,7 +140,7 @@ def make_client(
     )
     resolver = EnvOwnerKeyResolver(
         {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
-        model_routing=routing,
+        model_routing=selected_routing,
     )
     return OpenRouterLlmClient(resolver, client=sdk_client), requests
 
@@ -149,7 +156,7 @@ def run_closed[T](awaitable: Awaitable[T], client: OpenRouterLlmClient) -> T:
     return asyncio.run(_close_after(awaitable, client))
 
 
-def test_both_stages_use_provider_defaults_with_temperature_and_schema() -> None:
+def test_both_stages_use_configured_models_with_temperature_and_schema() -> None:
     responses = iter(
         [
             completion_response(json.dumps(triage_payload())),
@@ -169,8 +176,8 @@ def test_both_stages_use_provider_defaults_with_temperature_and_schema() -> None
         assert request["temperature"] == 0.1
         assert request["response_format"]["type"] == "json_schema"  # type: ignore[index]
         assert "provider" not in request
-    assert requests[0]["model"] == "openai/gpt-6-luna-20260922"
-    assert requests[1]["model"] == "openai/gpt-6-luna-20260922"
+    assert requests[0]["model"] == "test/stage1-primary"
+    assert requests[1]["model"] == "test/stage2-primary"
 
 
 def test_per_stage_timeouts_are_passed_to_each_openai_call() -> None:
@@ -199,6 +206,10 @@ def test_per_stage_timeouts_are_passed_to_each_openai_call() -> None:
     resolver = EnvOwnerKeyResolver(
         {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"},
         model_routing=ModelRoutingConfig(
+            stage1_model_primary="test/stage1-primary",
+            stage1_model_fallback="test/stage1-fallback",
+            stage2_model_primary="test/stage2-primary",
+            stage2_model_fallback="test/stage2-fallback",
             stage1_timeout_seconds=25.0,
             stage2_timeout_seconds=65.0,
         ),
@@ -233,7 +244,7 @@ def test_native_json_schema_rejection_falls_back_to_json_object_and_validates() 
         "json_schema",
         "json_object",
     ]
-    assert all(request["model"] == "openai/gpt-6-luna-20260922" for request in requests)
+    assert all(request["model"] == "test/stage1-primary" for request in requests)
     assert all("provider" not in request for request in requests)
 
 
@@ -250,8 +261,8 @@ def test_retryable_server_failure_uses_fallback_model_at_most_once() -> None:
 
     assert result.decisions[0].status == "valid_english_lease"
     assert [request["model"] for request in requests] == [
-        "openai/gpt-6-luna-20260922",
-        "openai/gpt-6-luna-20260922",
+        "test/stage1-primary",
+        "test/stage1-fallback",
     ]
 
 
@@ -268,7 +279,7 @@ def test_malformed_json_retries_once_on_fallback_model() -> None:
 
     assert result.decisions[0].status == "valid_english_lease"
     assert len(requests) == 2
-    assert requests[1]["model"] == "openai/gpt-6-luna-20260922"
+    assert requests[1]["model"] == "test/stage1-fallback"
 
 
 @pytest.mark.parametrize("status_code", [400, 401, 403])
