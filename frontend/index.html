@@ -8,6 +8,17 @@
       content="Review an English 11-month residential lease in India. See potential red flags, missing safeguards, source references, and polite negotiation edits."
     />
     <title>Lease Lense | Know what to discuss before you sign</title>
+    <script>
+      try {
+        const theme = window.localStorage.getItem('lease-lense-theme')
+        if (theme === 'dark' || theme === 'light') {
+          document.documentElement.dataset.theme = theme
+          document.documentElement.style.colorScheme = theme
+        }
+      } catch {
+        // The app defaults to light mode when browser storage is unavailable.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

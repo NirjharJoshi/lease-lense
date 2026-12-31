@@ -1,9 +1,35 @@
-import { FileText } from 'lucide-react'
+import { useLayoutEffect, useState } from 'react'
+import { FileText, Moon, Sun } from 'lucide-react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useBackendWarmup } from '../../hooks/useBackendWarmup'
 
+type Theme = 'light' | 'dark'
+
+const THEME_STORAGE_KEY = 'lease-lense-theme'
+
+function getInitialTheme(): Theme {
+  try {
+    const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY)
+    return storedTheme === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
 export function AppShell() {
   const warmup = useBackendWarmup()
+  const [theme, setTheme] = useState<Theme>(getInitialTheme)
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.documentElement.style.colorScheme = theme
+
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme)
+    } catch {
+      // Keep the theme usable when browser storage is unavailable.
+    }
+  }, [theme])
 
   return (
     <div className="app-shell">
@@ -38,6 +64,22 @@ export function AppShell() {
               Privacy
             </NavLink>
           </nav>
+          <button
+            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
+            aria-pressed={theme === 'dark'}
+            className="theme-toggle"
+            onClick={() =>
+              setTheme((currentTheme) => (currentTheme === 'light' ? 'dark' : 'light'))
+            }
+            type="button"
+          >
+            {theme === 'light' ? (
+              <Moon aria-hidden="true" className="size-4" />
+            ) : (
+              <Sun aria-hidden="true" className="size-4" />
+            )}
+            <span>{theme === 'light' ? 'Dark mode' : 'Light mode'}</span>
+          </button>
         </div>
       </header>
 
