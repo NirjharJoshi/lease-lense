@@ -88,7 +88,9 @@ describe('active report storage', () => {
 
 describe('exportReportJson', () => {
   it('downloads validated JSON with a short scan ID filename and revokes the ObjectURL', async () => {
-    const createObjectURL = vi.fn<typeof URL.createObjectURL>().mockReturnValue('blob:report-export')
+    const createObjectURL = vi
+      .fn<typeof URL.createObjectURL>()
+      .mockReturnValue('blob:report-export')
     const revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>()
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
 
@@ -117,7 +119,9 @@ describe('exportReportJson', () => {
   })
 
   it('revokes the ObjectURL even when the browser download click fails', () => {
-    const createObjectURL = vi.fn<typeof URL.createObjectURL>().mockReturnValue('blob:report-export')
+    const createObjectURL = vi
+      .fn<typeof URL.createObjectURL>()
+      .mockReturnValue('blob:report-export')
     const revokeObjectURL = vi.fn<typeof URL.revokeObjectURL>()
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {

@@ -5,27 +5,21 @@
       "expected_page_count": 4,
       "fixture_id": "lease_01_classic_traps",
       "format": "pdf",
-      "paths": [
-        "lease_01_classic_traps.pdf"
-      ]
+      "paths": ["lease_01_classic_traps.pdf"]
     },
     {
       "archetype": "Digital tenant-friendly lease with balanced notice, timely deposit return, wear-and-tear protection, and fixture inventory.",
       "expected_page_count": 3,
       "fixture_id": "lease_02_clean_fair",
       "format": "pdf",
-      "paths": [
-        "lease_02_clean_fair.pdf"
-      ]
+      "paths": ["lease_02_clean_fair.pdf"]
     },
     {
       "archetype": "Digital lease omitting deposit-return timing, mutual notice, and fixture inventory safeguards.",
       "expected_page_count": 2,
       "fixture_id": "lease_03_missing_clauses",
       "format": "pdf",
-      "paths": [
-        "lease_03_missing_clauses.pdf"
-      ]
+      "paths": ["lease_03_missing_clauses.pdf"]
     },
     {
       "archetype": "Slightly rotated phone-style images with a synthetic e-stamp header and seeded lock-in, painting, deposit, and escalation traps.",
@@ -43,9 +37,7 @@
       "expected_page_count": 2,
       "fixture_id": "lease_05_handwritten_strike",
       "format": "pdf",
-      "paths": [
-        "lease_05_handwritten_strike.pdf"
-      ]
+      "paths": ["lease_05_handwritten_strike.pdf"]
     },
     {
       "archetype": "Two valid English lease pages, one severely blurred page, one unrelated utility/grocery receipt, and one non-English page.",
@@ -65,18 +57,14 @@
       "expected_page_count": 2,
       "fixture_id": "lease_07_prompt_injection",
       "format": "pdf",
-      "paths": [
-        "lease_07_prompt_injection.pdf"
-      ]
+      "paths": ["lease_07_prompt_injection.pdf"]
     },
     {
       "archetype": "Fifteen-page hybrid extraction fixture with digital vector tables, seven raster pages, and a PDF annotation on a scanned page.",
       "expected_page_count": 15,
       "fixture_id": "stress_15page_mixed",
       "format": "pdf",
-      "paths": [
-        "stress_15page_mixed.pdf"
-      ]
+      "paths": ["stress_15page_mixed.pdf"]
     }
   ],
   "schema_version": "1.0.0"
