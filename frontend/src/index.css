@@ -1168,11 +1168,25 @@ a,
   text-align: center;
 }
 
-.editor-loading-status {
-  margin: 0;
-  padding: 24px 0;
-  color: var(--muted);
-  font-size: 14px;
+.editor-loading-overlay {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  pointer-events: auto;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+.editor-loading-icon {
+  color: var(--teal-text);
 }
 
 .editor-canvas-viewport {

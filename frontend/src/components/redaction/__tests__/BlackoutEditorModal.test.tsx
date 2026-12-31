@@ -423,6 +423,52 @@ describe('BlackoutEditorModal', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('keeps the canvas viewport visible with a loader while a PDF page renders', async () => {
+    let finishNextPage: (() => void) | undefined
+    const renderFullPageToCanvas = vi.fn(
+      async (requestedPage: number, canvas: HTMLCanvasElement) => {
+        if (requestedPage === 2) {
+          await new Promise<void>((resolve) => {
+            finishNextPage = resolve
+          })
+        }
+        canvas.width = 100
+        canvas.height = 50
+      },
+    )
+    const session = { renderFullPageToCanvas } as unknown as PdfDocumentSession
+
+    function PdfCarouselHarness() {
+      const [pageNumber, setPageNumber] = useState(1)
+      return (
+        <BlackoutEditorModal
+          isOpen
+          mode="pdf"
+          onClose={vi.fn()}
+          onNavigatePage={setPageNumber}
+          onSave={vi.fn()}
+          pageNumber={pageNumber}
+          pageNumbers={[1, 2]}
+          pdfSession={session}
+          redactions={[]}
+        />
+      )
+    }
+
+    render(<PdfCarouselHarness />)
+    await waitForEditorReady()
+    await userClick(screen.getByRole('button', { name: 'Next Page' }))
+
+    const viewport = screen.getByRole('application').closest('#page-canvas-scroll-area')
+    expect(viewport?.classList.contains('hidden')).toBe(false)
+    expect(viewport?.getAttribute('aria-busy')).toBe('true')
+    expect(within(viewport as HTMLElement).getByRole('status').textContent).toBe('Loading page…')
+
+    expect(finishNextPage).toBeDefined()
+    finishNextPage?.()
+    await waitForEditorReady()
+  })
+
   it('navigates PDF pages in place and saves edits before moving on', async () => {
     const { session, renderFullPageToCanvas } = makePdfSession()
     const onSave = vi.fn<(result: BlackoutEditorSaveResult) => void>()

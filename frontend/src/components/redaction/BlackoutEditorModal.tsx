@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowRight,
   EyeOff,
+  LoaderCircle,
   RotateCcw,
   Save,
   Scan,
@@ -912,14 +913,10 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
             </div>
           </div>
 
-          {isLoading && (
-            <p className="editor-loading-status" role="status">
-              Loading page…
-            </p>
-          )}
           <div
+            aria-busy={isLoading}
             className={
-              isPageReady
+              isPageReady || isLoading
                 ? `editor-canvas-viewport${view.zoom > 1 || view.panX !== 0 || view.panY !== 0 ? ' is-zoomed' : ''}${isHideToolActive ? ' hide-tool-active' : ''}${isPanning ? ' is-panning' : ''}${isInteracting ? ' is-interacting' : ''}`
                 : 'hidden'
             }
@@ -927,6 +924,12 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
             onWheel={handleWheel}
             ref={viewportRef}
           >
+            {isLoading && (
+              <div className="editor-loading-overlay" role="status">
+                <LoaderCircle aria-hidden="true" className="editor-loading-icon animate-spin" />
+                <span>Loading page…</span>
+              </div>
+            )}
             {hasMultiplePages && (
               <button
                 aria-label="Previous Page"
