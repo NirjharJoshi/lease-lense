@@ -10,6 +10,7 @@ const {
   mockRenderThumbnail,
   mockDestroyPdf,
   mockNormalizePhoto,
+  mockCreatePhotoThumbnail,
   mockTurnstileExecute,
   mockTurnstileReset,
   mockStreamLeaseScan,
@@ -18,6 +19,7 @@ const {
   mockRenderThumbnail: vi.fn(),
   mockDestroyPdf: vi.fn(),
   mockNormalizePhoto: vi.fn(),
+  mockCreatePhotoThumbnail: vi.fn(),
   mockTurnstileExecute: vi.fn(),
   mockTurnstileReset: vi.fn(),
   mockStreamLeaseScan: vi.fn(),
@@ -29,6 +31,7 @@ vi.mock('../../lib/media/pdfSession', () => ({
 }))
 
 vi.mock('../../lib/media/photoNormalizer', () => ({
+  createPhotoThumbnail: mockCreatePhotoThumbnail,
   normalizePhoto: mockNormalizePhoto,
   PhotoNormalizationError: class PhotoNormalizationError extends Error {},
 }))
@@ -230,6 +233,7 @@ beforeEach(() => {
   mockDestroyPdf.mockResolvedValue(undefined)
   mockTurnstileExecute.mockResolvedValue('fresh-turnstile-token')
   mockStreamLeaseScan.mockResolvedValue(VALID_REPORT)
+  mockCreatePhotoThumbnail.mockResolvedValue(new Blob(['photo-thumbnail'], { type: 'image/jpeg' }))
   mockNormalizePhoto.mockImplementation(async () => ({
     normalizedBlob: new Blob(['normalized-photo'], { type: 'image/jpeg' }),
     thumbnailBlob: new Blob(['photo-thumbnail'], { type: 'image/jpeg' }),

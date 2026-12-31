@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ScanPage } from '../ScanPage'
 import { ScanReportSchema } from '../../schemas/scanReport'
 
-const { mockNormalizePhoto, mockTurnstileExecute, mockTurnstileReset } = vi.hoisted(() => ({
-  mockNormalizePhoto: vi.fn(),
-  mockTurnstileExecute: vi.fn(),
-  mockTurnstileReset: vi.fn(),
-}))
+const { mockNormalizePhoto, mockCreatePhotoThumbnail, mockTurnstileExecute, mockTurnstileReset } =
+  vi.hoisted(() => ({
+    mockNormalizePhoto: vi.fn(),
+    mockCreatePhotoThumbnail: vi.fn(),
+    mockTurnstileExecute: vi.fn(),
+    mockTurnstileReset: vi.fn(),
+  }))
 
 vi.mock('../../lib/media/pdfSession', () => ({
   PdfDocumentSession: { open: vi.fn() },
@@ -19,6 +21,7 @@ vi.mock('../../lib/media/pdfSession', () => ({
 }))
 
 vi.mock('../../lib/media/photoNormalizer', () => ({
+  createPhotoThumbnail: mockCreatePhotoThumbnail,
   normalizePhoto: mockNormalizePhoto,
   PhotoNormalizationError: class PhotoNormalizationError extends Error {},
 }))
@@ -241,6 +244,9 @@ beforeEach(() => {
   setBrowserMocks()
   mockTurnstileExecute.mockResolvedValue('fresh-turnstile-token')
   mockTurnstileReset.mockImplementation(() => undefined)
+  mockCreatePhotoThumbnail.mockResolvedValue(
+    new Blob(['synthetic thumbnail'], { type: 'image/jpeg' }),
+  )
   mockNormalizePhoto.mockImplementation(async () => ({
     normalizedBlob: new Blob(['normalized synthetic lease page'], { type: 'image/jpeg' }),
     thumbnailBlob: new Blob(['synthetic thumbnail'], { type: 'image/jpeg' }),

@@ -34,6 +34,7 @@ interface CommonBlackoutEditorProps {
   readonly isOpen: boolean
   readonly pageNumber: number
   readonly pageNumbers?: readonly number[]
+  readonly thumbnailPageCount?: number
   readonly redactions?: readonly RedactionBox[]
   readonly onNavigatePage?: (pageNumber: number) => void
   readonly onSave: (result: BlackoutEditorSaveResult) => void | Promise<void>
@@ -185,6 +186,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
     mode,
     pageNumber,
     pageNumbers,
+    thumbnailPageCount,
     redactions,
     onNavigatePage,
     pdfSession,
@@ -738,7 +740,11 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
     setSavedMessage(null)
     let saveSucceeded = false
     try {
-      const burned = await burnRedactionsToJpeg(activeCanvas, boxes, mode)
+      const burned = await burnRedactionsToJpeg(
+        activeCanvas,
+        boxes,
+        thumbnailPageCount ?? availablePageNumbers.length,
+      )
       await onSave({
         mode,
         pageNumber,

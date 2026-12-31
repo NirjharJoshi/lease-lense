@@ -2,11 +2,18 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUploadStaging } from '../useUploadStaging'
 
-const { mockOpenPdf, mockRenderThumbnail, mockDestroyPdf, mockNormalizePhoto } = vi.hoisted(() => ({
+const {
+  mockOpenPdf,
+  mockRenderThumbnail,
+  mockDestroyPdf,
+  mockNormalizePhoto,
+  mockCreatePhotoThumbnail,
+} = vi.hoisted(() => ({
   mockOpenPdf: vi.fn(),
   mockRenderThumbnail: vi.fn(),
   mockDestroyPdf: vi.fn(),
   mockNormalizePhoto: vi.fn(),
+  mockCreatePhotoThumbnail: vi.fn(),
 }))
 
 vi.mock('../../lib/media/pdfSession', () => ({
@@ -15,6 +22,7 @@ vi.mock('../../lib/media/pdfSession', () => ({
 }))
 
 vi.mock('../../lib/media/photoNormalizer', () => ({
+  createPhotoThumbnail: mockCreatePhotoThumbnail,
   normalizePhoto: mockNormalizePhoto,
   PhotoNormalizationError: class PhotoNormalizationError extends Error {},
 }))
@@ -65,6 +73,7 @@ beforeEach(() => {
   mockOpenPdf.mockResolvedValue(pdfSession)
   mockRenderThumbnail.mockResolvedValue(new Blob(['thumbnail'], { type: 'image/jpeg' }))
   mockDestroyPdf.mockResolvedValue(undefined)
+  mockCreatePhotoThumbnail.mockResolvedValue(new Blob(['thumbnail'], { type: 'image/jpeg' }))
   mockNormalizePhoto.mockImplementation(async () => ({
     normalizedBlob: new Blob(['normalized-photo'], { type: 'image/jpeg' }),
     thumbnailBlob: new Blob(['thumbnail'], { type: 'image/jpeg' }),
@@ -167,6 +176,26 @@ describe('useUploadStaging', () => {
     expect(result.current.mode).toBeNull()
     expect(result.current.preparedPayload).toBeNull()
     expect(createObjectUrl).not.toHaveBeenCalled()
+  })
+
+  it('reallocates the thumbnail budget when more photos are added', async () => {
+    const { result } = renderHook(() => useUploadStaging())
+    const firstPhoto = new File(['first'], 'first.jpg', { type: 'image/jpeg' })
+    const secondPhoto = new File(['second'], 'second.jpg', { type: 'image/jpeg' })
+
+    act(() => result.current.onFilesAccepted('images', [firstPhoto]))
+    await waitFor(() => expect(result.current.mode).toBe('images'))
+    const originalSourceBlob =
+      result.current.pages[0]?.mode === 'images' ? result.current.pages[0].sourceBlob : undefined
+
+    act(() => result.current.onFilesAccepted('images', [secondPhoto]))
+    await waitFor(() => expect(result.current.pages).toHaveLength(2))
+
+    expect(mockNormalizePhoto).toHaveBeenNthCalledWith(1, firstPhoto, 1)
+    expect(mockNormalizePhoto).toHaveBeenNthCalledWith(2, secondPhoto, 2)
+    expect(mockCreatePhotoThumbnail).toHaveBeenCalledWith(originalSourceBlob, 2)
+    expect(result.current.thumbnailBudgetPageCount).toBe(2)
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:staging-1')
   })
 
   it('does not expose an empty Photo Mode payload after removing the final page', async () => {

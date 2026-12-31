@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlackoutEditorSaveResult } from '../components/redaction/BlackoutEditorModal'
 import type { PageThumbnailItem } from '../components/upload/PageThumbnailCard'
 import { PdfDocumentSession } from '../lib/media/pdfSession'
-import { normalizePhoto } from '../lib/media/photoNormalizer'
+import { createPhotoThumbnail, normalizePhoto } from '../lib/media/photoNormalizer'
 import type { UploadMode } from '../lib/media/uploadValidation'
 import { calculatePreparedPayloadBytes, MAX_TOTAL_BYTES } from '../types/upload'
 import type { PreparedUploadPayload, RedactionBox, StagedPageItem } from '../types/upload'
@@ -24,6 +24,7 @@ export interface UseUploadStagingResult {
   readonly mode: UploadMode | null
   readonly pages: readonly StagedUploadPage[]
   readonly pdfSession: PdfDocumentSession | null
+  readonly thumbnailBudgetPageCount: number
   readonly isProcessing: boolean
   readonly error: string | null
   readonly preparedPayload: PreparedUploadPayload | null
@@ -83,6 +84,7 @@ export function useUploadStaging(): UseUploadStagingResult {
   const [mode, setMode] = useState<UploadMode | null>(null)
   const [pages, setPages] = useState<readonly StagedUploadPage[]>([])
   const [pdfSession, setPdfSession] = useState<PdfDocumentSession | null>(null)
+  const [thumbnailBudgetPageCount, setThumbnailBudgetPageCount] = useState(0)
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -93,6 +95,7 @@ export function useUploadStaging(): UseUploadStagingResult {
   const pdfFileRef = useRef<File | null>(null)
   const objectUrlsRef = useRef(new Set<string>())
   const pendingThumbnailPagesRef = useRef(new Set<string>())
+  const thumbnailBudgetPageCountRef = useRef(0)
   const generationRef = useRef(0)
   const mountedRef = useRef(false)
   const processingRef = useRef(false)
@@ -140,6 +143,7 @@ export function useUploadStaging(): UseUploadStagingResult {
     pendingThumbnailPagesRef.current.clear()
     modeRef.current = null
     pagesRef.current = []
+    thumbnailBudgetPageCountRef.current = 0
     pdfFileRef.current = null
     const activeSession = pdfSessionRef.current
     pdfSessionRef.current = null
@@ -147,6 +151,7 @@ export function useUploadStaging(): UseUploadStagingResult {
 
     setMode(null)
     setPages([])
+    setThumbnailBudgetPageCount(0)
     setPdfFile(null)
     setPdfSession(null)
     setIsProcessing(false)
@@ -176,7 +181,9 @@ export function useUploadStaging(): UseUploadStagingResult {
             const file = files[0]
             if (!file || modeRef.current !== null) return
             if (file.size > MAX_TOTAL_BYTES) {
-              throw new Error('The prepared upload is larger than 15 MB. Clear the upload or choose smaller files.')
+              throw new Error(
+                'The prepared upload is larger than 15 MB. Clear the upload or choose smaller files.',
+              )
             }
 
             const session = await PdfDocumentSession.open(file)
@@ -198,55 +205,92 @@ export function useUploadStaging(): UseUploadStagingResult {
             modeRef.current = 'pdf'
             pdfSessionRef.current = session
             pdfFileRef.current = file
+            thumbnailBudgetPageCountRef.current = session.numPages
             replacePages(pdfPages)
             setMode('pdf')
+            setThumbnailBudgetPageCount(session.numPages)
             setPdfFile(file)
             setPdfSession(session)
             return
           }
 
           if (modeRef.current === 'pdf') return
+          const currentPages = pagesRef.current
+          const incomingPageCount = currentPages.length + files.length
+          const budgetPageCount = Math.max(thumbnailBudgetPageCountRef.current, incomingPageCount)
           const normalizedPhotos = []
-          for (const file of files) normalizedPhotos.push(await normalizePhoto(file))
+          for (const file of files) {
+            normalizedPhotos.push(await normalizePhoto(file, budgetPageCount))
+          }
           if (!mountedRef.current || generation !== generationRef.current) return
 
-          const currentPages = pagesRef.current
           const projectedBytes =
             currentPages.reduce(
               (total, page) => total + (page.mode === 'images' ? page.sourceBlob.size : 0),
               0,
             ) + normalizedPhotos.reduce((total, photo) => total + photo.normalizedBlob.size, 0)
           if (projectedBytes > MAX_TOTAL_BYTES) {
-            throw new Error('The prepared upload is larger than 15 MB. Remove pages or choose smaller photos.')
+            throw new Error(
+              'The prepared upload is larger than 15 MB. Remove pages or choose smaller photos.',
+            )
           }
 
-          const addedPages: StagedUploadPage[] = []
+          const refreshedThumbnails = new Map<string, Blob>()
+          if (budgetPageCount > thumbnailBudgetPageCountRef.current) {
+            for (const page of currentPages) {
+              if (page.mode === 'images') {
+                refreshedThumbnails.set(
+                  page.id,
+                  await createPhotoThumbnail(page.sourceBlob, budgetPageCount),
+                )
+              }
+            }
+          }
+
+          const createdObjectUrls: string[] = []
+          let nextPages: StagedUploadPage[]
           try {
-            for (const [index, photo] of normalizedPhotos.entries()) {
+            const refreshedPages = currentPages.map((page) => {
+              const thumbnailBlob = refreshedThumbnails.get(page.id)
+              if (!thumbnailBlob) return page
+              const thumbnailUrl = createObjectUrl(thumbnailBlob)
+              createdObjectUrls.push(thumbnailUrl)
+              return { ...page, thumbnailUrl }
+            })
+            const addedPages = normalizedPhotos.map((photo, index) => {
               const pageNumber = currentPages.length + index + 1
-              addedPages.push({
+              const thumbnailUrl = createObjectUrl(photo.thumbnailBlob)
+              createdObjectUrls.push(thumbnailUrl)
+              return {
                 id: pageId('images', pageNumber, ++sequenceRef.current),
                 pageNumber,
-                thumbnailUrl: createObjectUrl(photo.thumbnailBlob),
+                thumbnailUrl,
                 isRedacted: false,
                 redactions: [],
-                mode: 'images',
+                mode: 'images' as const,
                 sourceBlob: photo.normalizedBlob,
-              })
-            }
+              }
+            })
+            nextPages = [...refreshedPages, ...addedPages]
           } catch (urlError) {
-            for (const page of addedPages) revokeObjectUrl(page.thumbnailUrl)
+            for (const objectUrl of createdObjectUrls) revokeObjectUrl(objectUrl)
             throw urlError
           }
 
           if (!mountedRef.current || generation !== generationRef.current) {
-            for (const page of addedPages) revokeObjectUrl(page.thumbnailUrl)
+            for (const objectUrl of createdObjectUrls) revokeObjectUrl(objectUrl)
             return
           }
 
+          const replacedPageIds = new Set(refreshedThumbnails.keys())
           modeRef.current = 'images'
-          replacePages([...pagesRef.current, ...addedPages])
+          thumbnailBudgetPageCountRef.current = budgetPageCount
+          replacePages(nextPages)
+          for (const page of currentPages) {
+            if (replacedPageIds.has(page.id)) revokeObjectUrl(page.thumbnailUrl)
+          }
           setMode('images')
+          setThumbnailBudgetPageCount(budgetPageCount)
         } catch (prepareError) {
           if (mountedRef.current && generation === generationRef.current) {
             setError(getSafeErrorMessage(prepareError))
@@ -317,7 +361,8 @@ export function useUploadStaging(): UseUploadStagingResult {
   const saveRedaction = useCallback(
     async (result: BlackoutEditorSaveResult) => {
       const currentMode = modeRef.current
-      if (currentMode !== result.mode) throw new Error('The upload mode changed before redaction was saved.')
+      if (currentMode !== result.mode)
+        throw new Error('The upload mode changed before redaction was saved.')
 
       const currentPages = pagesRef.current
       const pageIndex = currentPages.findIndex((page) => page.pageNumber === result.pageNumber)
@@ -330,9 +375,15 @@ export function useUploadStaging(): UseUploadStagingResult {
           ...currentPage,
           redactions: result.redactions,
           isRedacted: result.redactions.length > 0,
-          ...(result.redactions.length > 0 ? { overrideBlob: result.flattenedBlob } : { overrideBlob: undefined }),
+          ...(result.redactions.length > 0
+            ? { overrideBlob: result.flattenedBlob }
+            : { overrideBlob: undefined }),
         }
-      } else if (currentMode === 'images' && currentPage.mode === 'images' && result.mode === 'images') {
+      } else if (
+        currentMode === 'images' &&
+        currentPage.mode === 'images' &&
+        result.mode === 'images'
+      ) {
         replacement = {
           ...currentPage,
           redactions: result.redactions,
@@ -343,7 +394,9 @@ export function useUploadStaging(): UseUploadStagingResult {
         throw new Error('The selected page does not match the active upload mode.')
       }
 
-      const proposedPages = currentPages.map((page, index) => (index === pageIndex ? replacement : page))
+      const proposedPages = currentPages.map((page, index) =>
+        index === pageIndex ? replacement : page,
+      )
       const proposedPayload = getPreparedPayload(currentMode, pdfFileRef.current, proposedPages)
       if (!proposedPayload || calculatePreparedPayloadBytes(proposedPayload) > MAX_TOTAL_BYTES) {
         const sizeError = new Error(
@@ -429,7 +482,10 @@ export function useUploadStaging(): UseUploadStagingResult {
     [replacePages],
   )
 
-  const preparedPayload = useMemo(() => getPreparedPayload(mode, pdfFile, pages), [mode, pages, pdfFile])
+  const preparedPayload = useMemo(
+    () => getPreparedPayload(mode, pdfFile, pages),
+    [mode, pages, pdfFile],
+  )
   const payloadBytes = useMemo(
     () => (preparedPayload ? calculatePreparedPayloadBytes(preparedPayload) : 0),
     [preparedPayload],
@@ -439,6 +495,7 @@ export function useUploadStaging(): UseUploadStagingResult {
     mode,
     pages,
     pdfSession,
+    thumbnailBudgetPageCount,
     isProcessing,
     error,
     preparedPayload,

@@ -1,9 +1,5 @@
-import {
-  JPEG_QUALITY,
-  PHOTO_MAX_EDGE,
-  THUMBNAIL_JPEG_QUALITY,
-  THUMBNAIL_MAX_WIDTH,
-} from '../../types/upload'
+import { JPEG_QUALITY, PHOTO_MAX_EDGE, THUMBNAIL_JPEG_QUALITY } from '../../types/upload'
+import { calculateThumbnailSize } from './thumbnailSizing'
 
 export type PhotoNormalizationErrorCode =
   | 'INVALID_IMAGE_FORMAT'
@@ -118,32 +114,79 @@ export function releaseCanvas(canvas: HTMLCanvasElement): void {
   canvas.height = 0
 }
 
-export async function normalizePhoto(file: Blob): Promise<NormalizedPhoto> {
+interface RenderedThumbnail {
+  readonly blob: Blob
+  readonly width: number
+  readonly height: number
+}
+
+async function renderThumbnail(
+  bitmap: ImageBitmap,
+  pageCount: number,
+  canvas: HTMLCanvasElement,
+): Promise<RenderedThumbnail> {
+  const size = calculateThumbnailSize(bitmap.width, bitmap.height, pageCount)
+  canvas.width = size.width
+  canvas.height = size.height
+
+  const context = get2dContext(canvas)
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(bitmap, 0, 0, size.width, size.height)
+
+  return {
+    blob: await canvasToJpegBlob(canvas, THUMBNAIL_JPEG_QUALITY),
+    width: size.width,
+    height: size.height,
+  }
+}
+
+async function decodePhoto(file: Blob): Promise<ImageBitmap> {
+  try {
+    const bitmap = await createImageBitmap(file, {
+      imageOrientation: 'from-image',
+      resizeQuality: 'high',
+    })
+    if (bitmap.width <= 0 || bitmap.height <= 0) {
+      bitmap.close()
+      throw new Error('Invalid image dimensions.')
+    }
+    return bitmap
+  } catch {
+    throw new PhotoNormalizationError(
+      'IMAGE_DECODE_FAILED',
+      'The selected image could not be decoded.',
+    )
+  }
+}
+
+export async function createPhotoThumbnail(file: Blob, pageCount: number): Promise<Blob> {
+  await validateImageMagicBytes(file)
+
+  let bitmap: ImageBitmap | null = null
+  let canvas: HTMLCanvasElement | null = null
+  try {
+    bitmap = await decodePhoto(file)
+    canvas = document.createElement('canvas')
+    const thumbnail = await renderThumbnail(bitmap, pageCount, canvas)
+    return thumbnail.blob
+  } finally {
+    try {
+      bitmap?.close()
+    } finally {
+      if (canvas) releaseCanvas(canvas)
+    }
+  }
+}
+
+export async function normalizePhoto(file: Blob, pageCount = 1): Promise<NormalizedPhoto> {
   await validateImageMagicBytes(file)
 
   let bitmap: ImageBitmap | null = null
   let canvas: HTMLCanvasElement | null = null
 
   try {
-    try {
-      bitmap = await createImageBitmap(file, {
-        imageOrientation: 'from-image',
-        resizeQuality: 'high',
-      })
-    } catch {
-      throw new PhotoNormalizationError(
-        'IMAGE_DECODE_FAILED',
-        'The selected image could not be decoded.',
-      )
-    }
-
-    if (bitmap.width <= 0 || bitmap.height <= 0) {
-      throw new PhotoNormalizationError(
-        'IMAGE_DECODE_FAILED',
-        'The selected image has invalid dimensions.',
-      )
-    }
-
+    bitmap = await decodePhoto(file)
     const normalizedSize = fitWithinBounds(
       bitmap.width,
       bitmap.height,
@@ -161,30 +204,15 @@ export async function normalizePhoto(file: Blob): Promise<NormalizedPhoto> {
     imageContext.drawImage(bitmap, 0, 0, normalizedSize.width, normalizedSize.height)
 
     const normalizedBlob = await canvasToJpegBlob(canvas, JPEG_QUALITY)
-
-    const thumbnailSize = fitWithinBounds(
-      bitmap.width,
-      bitmap.height,
-      THUMBNAIL_MAX_WIDTH,
-      THUMBNAIL_MAX_WIDTH,
-    )
-    canvas.width = thumbnailSize.width
-    canvas.height = thumbnailSize.height
-
-    const thumbnailContext = get2dContext(canvas)
-    thumbnailContext.imageSmoothingEnabled = true
-    thumbnailContext.imageSmoothingQuality = 'high'
-    thumbnailContext.drawImage(bitmap, 0, 0, thumbnailSize.width, thumbnailSize.height)
-
-    const thumbnailBlob = await canvasToJpegBlob(canvas, THUMBNAIL_JPEG_QUALITY)
+    const thumbnail = await renderThumbnail(bitmap, pageCount, canvas)
 
     return {
       normalizedBlob,
-      thumbnailBlob,
+      thumbnailBlob: thumbnail.blob,
       width: normalizedSize.width,
       height: normalizedSize.height,
-      thumbnailWidth: thumbnailSize.width,
-      thumbnailHeight: thumbnailSize.height,
+      thumbnailWidth: thumbnail.width,
+      thumbnailHeight: thumbnail.height,
     }
   } finally {
     try {

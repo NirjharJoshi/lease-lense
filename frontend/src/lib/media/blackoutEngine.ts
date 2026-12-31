@@ -2,10 +2,10 @@ import {
   EDITOR_MAX_EDGE,
   JPEG_QUALITY,
   THUMBNAIL_JPEG_QUALITY,
-  THUMBNAIL_MAX_WIDTH,
   type RedactionBox,
 } from '../../types/upload'
 import { canvasToJpegBlob, releaseCanvas } from './photoNormalizer'
+import { calculateThumbnailSize } from './thumbnailSizing'
 
 export interface NormalizedPoint {
   readonly x: number
@@ -80,13 +80,8 @@ export function redactionBoxToPixelRect(
   }
 }
 
-function fitThumbnailWithinBounds(width: number, height: number, mode: 'pdf' | 'images') {
-  const maxHeight = mode === 'pdf' ? EDITOR_MAX_EDGE : THUMBNAIL_MAX_WIDTH
-  const scale = Math.min(1, THUMBNAIL_MAX_WIDTH / width, maxHeight / height)
-  return {
-    width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale)),
-  }
+function fitThumbnailWithinBudget(width: number, height: number, pageCount: number) {
+  return calculateThumbnailSize(width, height, pageCount)
 }
 
 async function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
@@ -103,7 +98,7 @@ async function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<B
 export async function burnRedactionsToJpeg(
   sourceCanvas: HTMLCanvasElement,
   redactions: readonly RedactionBox[],
-  mode: 'pdf' | 'images',
+  pageCount: number,
 ): Promise<BurnedRedactionImage> {
   const { width, height } = sourceCanvas
   if (
@@ -142,7 +137,7 @@ export async function burnRedactionsToJpeg(
       }
     }
 
-    const thumbnailSize = fitThumbnailWithinBounds(width, height, mode)
+    const thumbnailSize = fitThumbnailWithinBudget(width, height, pageCount)
     thumbnailCanvas.width = thumbnailSize.width
     thumbnailCanvas.height = thumbnailSize.height
     const thumbnailContext = thumbnailCanvas.getContext('2d')

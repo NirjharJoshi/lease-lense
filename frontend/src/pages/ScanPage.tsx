@@ -406,6 +406,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
           pageNumber={activePage.pageNumber}
           redactions={activePage.redactions}
           sourceBlob={activePage.sourceBlob}
+          thumbnailPageCount={staging.thumbnailBudgetPageCount}
         />
       )}
     </section>

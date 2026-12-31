@@ -161,7 +161,7 @@ describe('blackoutEngine', () => {
     const result = await burnRedactionsToJpeg(
       sourceCanvas,
       [{ x: 0.25, y: 0.2, w: 0.5, h: 0.5 }],
-      'pdf',
+      1,
     )
 
     expect(canvasContext.fillStyle).toBe('#000000')
@@ -177,25 +177,25 @@ describe('blackoutEngine', () => {
     expect(canvasElements.every((canvas) => canvas.width === 0 && canvas.height === 0)).toBe(true)
   })
 
-  it('preserves full thumbnail width for saved PDF pages without redactions', async () => {
+  it('uses the shared pixel budget for saved PDF and photo thumbnails', async () => {
     const sourceCanvas = { width: 1200, height: 1600 } as HTMLCanvasElement
 
-    await burnRedactionsToJpeg(sourceCanvas, [], 'pdf')
+    await burnRedactionsToJpeg(sourceCanvas, [], 1)
     expect(encodingCalls).toEqual([
       { width: 1200, height: 1600, type: 'image/jpeg', quality: 0.85 },
-      { width: 240, height: 320, type: 'image/jpeg', quality: 0.9 },
+      { width: 900, height: 1200, type: 'image/jpeg', quality: 0.9 },
     ])
 
-    await burnRedactionsToJpeg(sourceCanvas, [], 'images')
+    await burnRedactionsToJpeg(sourceCanvas, [], 1)
     expect(encodingCalls.slice(2)).toEqual([
       { width: 1200, height: 1600, type: 'image/jpeg', quality: 0.85 },
-      { width: 180, height: 240, type: 'image/jpeg', quality: 0.9 },
+      { width: 900, height: 1200, type: 'image/jpeg', quality: 0.9 },
     ])
   })
 
   it('rejects an editor canvas larger than the single-canvas guardrail', async () => {
     await expect(
-      burnRedactionsToJpeg({ width: 1601, height: 800 } as HTMLCanvasElement, [], 'pdf'),
+      burnRedactionsToJpeg({ width: 1601, height: 800 } as HTMLCanvasElement, [], 1),
     ).rejects.toMatchObject({ name: 'BlackoutEngineError', code: 'INVALID_CANVAS_SIZE' })
     expect(canvasElements).toHaveLength(0)
   })
