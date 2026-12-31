@@ -849,22 +849,6 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
               {hasMultiplePages && (
                 <p className="editor-save-note">Changes save when you move to another page.</p>
               )}
-              <button
-                aria-label="Hide details tool"
-                aria-pressed={isHideToolActive}
-                className={`editor-hide-tool${isHideToolActive ? ' is-active' : ''}`}
-                disabled={!isPageReady || isBusy}
-                onClick={toggleHideTool}
-                type="button"
-              >
-                <EyeOff aria-hidden="true" size={16} />
-                <span>Hide details</span>
-                <kbd aria-hidden="true">H</kbd>
-              </button>
-              <p className="editor-keyboard-hints">
-                H toggles hide · scroll to zoom · +/− zoom · 0 fit page
-                {hasMultiplePages && ' · ←/→ pages'} · Ctrl/Cmd+Z undo · Esc close
-              </p>
             </div>
             <div aria-label="Zoom controls" className="editor-zoom-controls" role="group">
               <span className="editor-zoom-label">Zoom</span>
@@ -912,6 +896,10 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
               </button>
             </div>
           </div>
+          <p className="editor-keyboard-hints">
+            H toggles hide · scroll to zoom · +/− zoom · 0 fit page
+            {hasMultiplePages && ' · ←/→ pages'} · Ctrl/Cmd+Z undo · Esc close
+          </p>
 
           <div
             aria-busy={isLoading}
@@ -1027,6 +1015,18 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
 
         <div className="editor-dialog-footer">
           <div className="editor-page-tools">
+            <button
+              aria-label="Hide details tool"
+              aria-pressed={isHideToolActive}
+              className={`editor-hide-tool${isHideToolActive ? ' is-active' : ''}`}
+              disabled={!isPageReady || isBusy}
+              onClick={toggleHideTool}
+              type="button"
+            >
+              <EyeOff aria-hidden="true" size={16} />
+              <span>Hide details</span>
+              <kbd aria-hidden="true">H</kbd>
+            </button>
             <button
               className="editor-secondary-button"
               disabled={isBusy || !isPageReady || boxes.length === 0}

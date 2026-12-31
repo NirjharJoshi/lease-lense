@@ -835,6 +835,10 @@ a,
   max-width: 760px;
 }
 
+.scan-progress-scroll-target {
+  scroll-margin-top: 1.5rem;
+}
+
 .scan-page .page-kicker {
   color: var(--teal-text);
   font-size: 14px;
@@ -1289,9 +1293,12 @@ a,
 }
 
 .editor-keyboard-hints {
-  margin: 0;
+  width: 100%;
+  margin: -4px 0 0;
+  padding-inline: 2px;
   color: var(--muted);
   font-size: 11px;
+  line-height: 1.45;
 }
 
 .editor-dialog-footer {

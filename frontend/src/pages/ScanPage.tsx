@@ -121,10 +121,25 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   const staging = useUploadStaging()
   const leaseScan = useLeaseScan()
   const turnstileRef = useRef<TurnstileShieldHandle>(null)
+  const scanProgressRef = useRef<HTMLDivElement>(null)
   const [activePageNumber, setActivePageNumber] = useState<number | null>(null)
   const activePage = staging.pages.find((page) => page.pageNumber === activePageNumber)
   const isScanning =
     leaseScan.state.status === 'verifying_turnstile' || leaseScan.state.status === 'streaming'
+
+  useEffect(() => {
+    if (!isScanning) return
+    const progressTarget = scanProgressRef.current
+    if (!progressTarget || typeof progressTarget.scrollIntoView !== 'function') return
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    progressTarget.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }, [isScanning])
 
   useEffect(() => {
     if (staging.preparedPayload) onReadyToScan?.(staging.preparedPayload)
@@ -258,10 +273,12 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
       </div>
 
       {isScanning && (
-        <ScanProgressStepper
-          event={leaseScan.state.status === 'streaming' ? leaseScan.state.progress : null}
-          onCancel={leaseScan.cancelScan}
-        />
+        <div className="scan-progress-scroll-target" ref={scanProgressRef}>
+          <ScanProgressStepper
+            event={leaseScan.state.status === 'streaming' ? leaseScan.state.progress : null}
+            onCancel={leaseScan.cancelScan}
+          />
+        </div>
       )}
       {leaseScan.state.status === 'error' && (
         <ScanErrorBanner error={leaseScan.state.error} onRetry={handleScan} />

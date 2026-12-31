@@ -117,8 +117,10 @@ const VALID_REPORT = {
 
 let createObjectUrl: ReturnType<typeof vi.fn>
 let revokeObjectUrl: ReturnType<typeof vi.fn>
+let scrollIntoView: ReturnType<typeof vi.fn>
 let originalCreateObjectUrl: PropertyDescriptor | undefined
 let originalRevokeObjectUrl: PropertyDescriptor | undefined
+let originalScrollIntoView: PropertyDescriptor | undefined
 function setBrowserMocks() {
   originalCreateObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
   originalRevokeObjectUrl = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL')
@@ -127,6 +129,12 @@ function setBrowserMocks() {
   revokeObjectUrl = vi.fn()
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl })
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl })
+  originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
+  scrollIntoView = vi.fn()
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scrollIntoView,
+  })
 
   class MockIntersectionObserver implements IntersectionObserver {
     readonly root: Element | Document | null = null
@@ -173,6 +181,11 @@ function restoreBrowserMocks() {
     Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectUrl)
   } else {
     Reflect.deleteProperty(URL, 'revokeObjectURL')
+  }
+  if (originalScrollIntoView) {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView)
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
   }
 }
 
@@ -383,6 +396,7 @@ describe('ScanPage upload workspace', () => {
     await screen.findByAltText('Page 1 thumbnail')
     await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(mockStreamLeaseScan).toHaveBeenCalledOnce())
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
 
     const options = mockStreamLeaseScan.mock.calls[0]?.[0] as { signal: AbortSignal }
     await user.click(screen.getByRole('button', { name: 'Cancel Scan' }))

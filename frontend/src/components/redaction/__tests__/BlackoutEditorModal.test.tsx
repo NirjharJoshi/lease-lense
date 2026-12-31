@@ -402,6 +402,7 @@ describe('BlackoutEditorModal', () => {
     )
 
     const hideTool = screen.getByRole('button', { name: 'Hide details tool' })
+    expect(hideTool.parentElement?.className).toContain('editor-page-tools')
     expect(hideTool.getAttribute('aria-pressed')).toBe('false')
     fireEvent.keyDown(document, { key: 'h' })
     expect(hideTool.getAttribute('aria-pressed')).toBe('true')
