@@ -822,8 +822,13 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
             </p>
           </div>
           <div className="editor-dialog-header-actions">
-            <p aria-live="polite" className="editor-page-position">
-              Page {currentPagePosition} of {availablePageNumbers.length}
+            <p
+              aria-label={`Page ${currentPagePosition} of ${availablePageNumbers.length}`}
+              aria-live="polite"
+              className="editor-page-position"
+            >
+              <span className="editor-page-current">Page {currentPagePosition}</span>
+              <span className="editor-page-total">of {availablePageNumbers.length}</span>
             </p>
             <button
               aria-label="Close editor"

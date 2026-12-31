@@ -1057,6 +1057,10 @@ a,
 }
 
 .editor-page-position {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
   border-radius: 999px;
   background: var(--surface-soft);
   padding: 6px 10px;
@@ -1064,6 +1068,19 @@ a,
   font-size: 12px !important;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.editor-page-current {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1;
+}
+
+.editor-page-total {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .editor-close-button,
@@ -1707,6 +1724,14 @@ a,
   .editor-page-position {
     padding: 5px 7px;
     font-size: 11px !important;
+  }
+
+  .editor-page-current {
+    font-size: 16px;
+  }
+
+  .editor-page-total {
+    font-size: 11px;
   }
 
   .editor-canvas-viewport {

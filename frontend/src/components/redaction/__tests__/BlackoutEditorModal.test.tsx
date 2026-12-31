@@ -460,7 +460,7 @@ describe('BlackoutEditorModal', () => {
     )) as HTMLCanvasElement
     await waitFor(() => expect(pageOneCanvas.width).toBe(100))
     await waitForEditorReady()
-    expect(screen.getByText('Page 1 of 3')).toBeTruthy()
+    expect(screen.getByLabelText('Page 1 of 3')).toBeTruthy()
     expect(
       (screen.getByRole('button', { name: 'Previous Page' }) as HTMLButtonElement).disabled,
     ).toBe(true)
@@ -477,7 +477,7 @@ describe('BlackoutEditorModal', () => {
     )
     expect(onSave).toHaveBeenCalledOnce()
     expect(onSave.mock.calls[0]?.[0]).toMatchObject({ pageNumber: 1 })
-    expect(screen.getByText('Page 2 of 3')).toBeTruthy()
+    expect(screen.getByLabelText('Page 2 of 3')).toBeTruthy()
     expect(onClose).not.toHaveBeenCalled()
 
     await userClick(screen.getByRole('button', { name: 'Previous Page' }))
