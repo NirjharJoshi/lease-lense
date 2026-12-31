@@ -46,7 +46,7 @@ export const SourceReferenceSchema = z.strictObject({
 
 export const FindingSchema = z
   .strictObject({
-    finding_id: z.string().regex(/^F\d{2}$/),
+    finding_id: z.string().regex(/^F\d{2,}$/),
     finding_type: FindingTypeSchema,
     clause_category: ClauseCategorySchema,
     severity: SeveritySchema,
@@ -75,7 +75,7 @@ export const FindingSchema = z
   })
 
 export const NegotiationEditSchema = z.strictObject({
-  finding_id: z.string().regex(/^F\d{2}$/),
+  finding_id: z.string().regex(/^F\d{2,}$/),
   priority_rank: z.number().int().min(1).max(4),
   clause_category: ClauseCategorySchema,
   original_clause: z.string().min(3).max(600),
@@ -122,7 +122,7 @@ export const ScanReportSchema = z.strictObject({
   page_summary: PageSummarySchema,
   skipped_pages: z.array(SkippedPageSchema).default([]),
   handwriting_warnings: z.array(HandwritingWarningSchema).default([]),
-  findings: z.array(FindingSchema).max(12).default([]),
+  findings: z.array(FindingSchema).default([]),
   negotiation_edits: z.array(NegotiationEditSchema).max(4).default([]),
   outreach_drafts: OutreachDraftsSchema.nullable().default(null),
   pii_redactions_applied: z.number().int().min(0),

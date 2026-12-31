@@ -1,22 +1,23 @@
 # 04 — Low-Level Design (LLD), API/SSE Contracts, Schemas & Guardrails
 
 - **Project:** Rent Agreement Red-Flag Scanner (Indian 11-Month Residential Leases)
-- **Status:** LOCKED (Round 4 Finalized)
-- **ADRs Covered:** ADR-019 through ADR-024
+- **Status:** Updated by ADR-031
+- **ADRs Covered:** ADR-019 through ADR-024 and ADR-031
 - **Depends On:** `docs/01-prd-and-horizon.md` (ADR-001–007), `docs/02-data-anatomy-and-seams.md` (ADR-008–012), `docs/03-hld-and-tech-stack.md` (ADR-013–018)
 
 ---
 
-## 1. Locked Decisions & ADRs (ADR-019 through ADR-024)
+## 1. Locked Decisions & ADRs (ADR-019 through ADR-024, plus ADR-031)
 
 | ADR ID      | Locked Decision                                                                                                                         | Rationale                                                                                                                                                                                                                                                                                                                                                                                                                   | Rejected Alternatives (Do NOT Re-Suggest)                                                                                                                                                                     |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **ADR-019** | **Strict Mode Split Upload (`1 PDF + override_page_<n>` OR `1–15 Photos`) & Hybrid HTTP-First + Typed SSE Stream**                      | Deterministic 1-based page indexing and clean validation on `POST /api/scan`. Pre-stream edge checks return standard HTTP status codes (`400`/`403`/`413`/`415`/`422`/`429`), while in-flight pipeline stages stream via `sse-starlette` (BE) + `fetch()` & `eventsource-parser` (FE) with 15s keepalive heartbeats and disconnect cancellation (no quota refund on disconnect).                                            | Mixed PDF + standalone photos in a single request; client-side `pdf-lib` binary page stripping; returning `200 OK` SSE streams for edge/auth/rate-limit errors; browser native `EventSource` (`GET`-only).    |
-| **ADR-020** | **Canonical `ScanReport` v1.0 Schema (`findings[0..12]`, Fixed 12-Category Enum) & Single-Pass Dual-Tone Outreach Drafts**              | Unified `findings[]` (`finding_type: "red_flag" \| "missing_clause"`) keyed by a 12-value `clause_category` enum enables V1.1 Diff tracking. Allowing `0` findings prevents forced hallucinations on clean leases. Single-pass Stage 2 generates both `soft` and `firm` consolidated WhatsApp/Email drafts plus 3–4 per-finding redlines with zero extra endpoints or latency on toggle.                                    | Separate top-level `red_flags[]` and `missing_clauses[]` arrays; forcing `min_length >= 1` findings; separate `/api/redraft` endpoint for tone switching; per-finding WhatsApp/Email micro-drafts.            |
+| **ADR-020** | **Canonical `ScanReport` v1.0 Schema (Uncapped Findings, Fixed 12-Category Enum) & Single-Pass Dual-Tone Outreach Drafts**              | Unified `findings[]` (`finding_type: "red_flag" \| "missing_clause"`) keyed by a 12-value `clause_category` enum enables V1.1 Diff tracking. Allowing `0` findings prevents forced hallucinations on clean leases. Single-pass Stage 2 generates both `soft` and `firm` consolidated WhatsApp/Email drafts plus up to four prioritized per-finding redlines with zero extra endpoints or latency on toggle.                                    | Separate top-level `red_flags[]` and `missing_clauses[]` arrays; forcing `min_length >= 1` findings; separate `/api/redraft` endpoint for tone switching; per-finding WhatsApp/Email micro-drafts.            |
 | **ADR-021** | **Deterministic Hybrid Extraction Router (`pdfplumber` + `pypdfium2`) with BBox Table De-duplication & Strikethrough Vector Detection** | Prevents duplicated table/prose text via `page.find_tables()` bounding-box filtering. Auto-routes pages with `page.annots`, horizontal mid-band (~35%–65% char height) strikethrough vectors, `< 120` non-whitespace chars, or `< 0.75` printable ASCII/English ratio to `pypdfium2` at **150 DPI** (max edge 1600px, JPEG 85) with mandatory `page.flush_cache()` per page.                                                | Text-threshold-only routing without strikethrough vector checks; calling `extract_text()` and `extract_tables()` without BBox exclusion; server-side Tesseract/OpenCV.                                        |
 | **ADR-022** | **Normalized `rapidfuzz` Quote Verification (`partial_ratio >= 88`) & Context-Aware Indian PII Sanitizer**                              | Handles PDF line wraps/spacing variance without false `unverified` badges while preserving honest `visual_unverified` tags for Vision pages. Verhoeff checksum on 12-digit Aadhaar candidates, strict PAN regex, bounded Indian mobile regex, PSP-scoped UPI handles, and keyword-gated Bank A/C regex eliminate false redaction of e-stamp serials, dates, and rent amounts.                                               | Exact raw substring matching; unvalidated `\d{12}` / `\d{10}` regexes without Verhoeff or context guards.                                                                                                     |
 | **ADR-023** | **Lean Stage-1 Batched Triage (~600 chars / ~512px Thumbnails) & Defense-in-Depth Stage-2 Prompt Isolation**                            | Minimizes Stage-1 token cost and latency while classifying every page (`valid_english_lease`, `non_english`, `irrelevant_junk`, `unreadable_blurry`). Stage 2 processes mixed image + text pages in exact order inside a single Vision-capable LLM call, isolating untrusted text inside `<untrusted_lease_document page="N">` tags with strict Pydantic `extra="forbid"` validation and a tight 1-retry fallback boundary. | Sending full text and 1600px images to Stage 1; splitting text pages and image pages across separate LLM calls (breaks cross-page clauses); retrying fallback model on valid 0-finding outputs or 4xx errors. |
 | **ADR-024** | **Single-Active-Canvas Mobile `pdf.js` Redaction Guard & Turnstile `execution="execute"` + Mandatory `reset()` Lifecycle**              | Prevents mobile Safari/Chrome canvas OOM crashes via lazy `~240px` Blob URL thumbnails (immediate temp canvas release) and max 1 active `~1600px` blackout editor canvas. Mounts `@marsidev/react-turnstile` with `execution="execute"` (`appearance: "interaction-only"`) and calls `turnstileRef.current.reset()` in `finally` on every completion, abort, or error so retries always mint fresh single-use tokens.       | Keeping all PDF page canvases live in DOM; minting Turnstile tokens on initial page mount (5-minute expiry during redaction); omitting `reset()` on retry.                                                    |
+| **ADR-031** | **Uncapped Finding Collection with Variable-Width IDs** | Retain every validated, triaged finding in deterministic severity order without an application-level item-count cap; assign IDs sequentially as `F01` through `F99`, then `F100` onward. The 12-category rulebook enum and 0–4 negotiation-edit cap remain unchanged. The provider/model output budget is the practical upper bound. | Truncating reports to 12 findings; IDs restricted to exactly two digits; dropping lower-priority findings solely to fit a fixed item count. |
 
 ---
 
@@ -210,7 +211,7 @@ class SourceReference(BaseModel):
 class Finding(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    finding_id: str = Field(pattern=r"^F\d{2}$")  # "F01" .. "F12"
+    finding_id: str = Field(pattern=r"^F\d{2,}$")  # "F01" .. "F99", then "F100" onward
     finding_type: FindingType
     clause_category: ClauseCategory
     severity: Severity
@@ -234,7 +235,7 @@ class Finding(BaseModel):
 class NegotiationEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    finding_id: str = Field(pattern=r"^F\d{2}$")
+    finding_id: str = Field(pattern=r"^F\d{2,}$")
     priority_rank: int = Field(ge=1, le=4)
     clause_category: ClauseCategory
     original_clause: str = Field(min_length=3, max_length=600)  # "Currently missing from agreement" if missing_clause
@@ -293,7 +294,7 @@ class ScanReport(BaseModel):
     page_summary: PageSummary
     skipped_pages: list[SkippedPage] = Field(default_factory=list)
     handwriting_warnings: list[HandwritingWarning] = Field(default_factory=list)
-    findings: list[Finding] = Field(default_factory=list, max_length=12)  # 0..12 allowed (ADR-020)
+    findings: list[Finding] = Field(default_factory=list)  # No application-level count cap (ADR-031)
     negotiation_edits: list[NegotiationEdit] = Field(default_factory=list, max_length=4)
     outreach_drafts: OutreachDrafts | None = None  # Null when findings == [] or no edits needed
     pii_redactions_applied: int = Field(ge=0)      # Count only (never the redacted values)
@@ -329,10 +330,10 @@ class ScanReport(BaseModel):
 | `fixture_inventory_gap`           | Clause holding tenant liable for appliances/fittings ("good working condition") while referencing an empty or absent annexure.                                      | **Mandatory Safeguard:** No itemized fixture/appliance inventory list attached or referenced (risk of false damage claims at move-out). | `Medium`                  |
 | `other_unfair_clause`             | Catch-all for genuine non-standard traps (e.g., excessive late fees, tenant paying stamp/brokerage renewal fees unilaterally, forced arbitration in distant city).  | —                                                                                                                                       | `Low` / `Medium` / `High` |
 
-**Sorting & Cap Rule (Enforced Deterministically in Python Post-Processing):**
+**Sorting & ID Rules (Enforced Deterministically in Python Post-Processing):**
 
-1. Findings are sorted by `Severity` (`High` → `Medium` → `Low`), then `finding_type` (`red_flag` before `missing_clause`), then `page_number`.
-2. Truncated to max `12` findings (`F01`–`F12` re-indexed cleanly after sort).
+1. All valid findings are kept and sorted by `Severity` (`High` → `Medium` → `Low`), then `finding_type` (`red_flag` before `missing_clause`), then `page_number`.
+2. Findings are re-indexed sequentially as `F01`, `F02`, …, `F99`, `F100`, and onward. There is no application-level finding-count cap; provider/model output limits remain the practical ceiling.
 3. `negotiation_edits` strictly references valid `finding_id` values present in `findings[]` (0 to 4 items, prioritizing `High` findings first).
 
 ---

@@ -65,7 +65,7 @@
           "$ref": "#/$defs/ClauseCategory"
         },
         "finding_id": {
-          "pattern": "^F\\d{2}$",
+          "pattern": "^F\\d{2,}$",
           "title": "Finding Id",
           "type": "string"
         },
@@ -169,7 +169,7 @@
           "$ref": "#/$defs/ClauseCategory"
         },
         "finding_id": {
-          "pattern": "^F\\d{2}$",
+          "pattern": "^F\\d{2,}$",
           "title": "Finding Id",
           "type": "string"
         },
@@ -408,7 +408,6 @@
           "items": {
             "$ref": "#/$defs/Finding"
           },
-          "maxItems": 12,
           "title": "Findings",
           "type": "array"
         },

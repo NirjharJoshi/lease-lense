@@ -52,7 +52,7 @@ def post_process_report(
         if finding.source_ref.page_number is None or finding.source_ref.page_number in valid_pages
     ]
     findings_with_order.sort(key=_finding_sort_key)
-    surviving = findings_with_order[:12]
+    surviving = findings_with_order
 
     finding_id_map: dict[str, str] = {}
     findings: list[Finding] = []

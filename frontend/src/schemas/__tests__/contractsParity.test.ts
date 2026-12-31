@@ -22,6 +22,24 @@ describe('ScanReport contract parity', () => {
     expect(() => ScanReportSchema.parse(readGoldenReport(fileName))).not.toThrow()
   })
 
+  it('accepts more than 99 findings with variable-width IDs', () => {
+    const report = ScanReportSchema.parse(readGoldenReport('multi_findings.json'))
+    const sampleFinding = report.findings[0]
+    if (!sampleFinding) throw new Error('multi_findings.json must include a finding')
+    const findings = Array.from({ length: 101 }, (_, index) => ({
+      ...sampleFinding,
+      finding_id: `F${String(index + 1).padStart(2, '0')}`,
+    }))
+    const negotiation_edits = report.negotiation_edits.map((edit) => ({
+      ...edit,
+      finding_id: 'F100',
+    }))
+
+    expect(ScanReportSchema.safeParse({ ...report, findings, negotiation_edits }).success).toBe(
+      true,
+    )
+  })
+
   it('rejects unknown fields at the report and nested-object levels', () => {
     const report = readGoldenReport('multi_findings.json') as Record<string, unknown>
     const findings = report.findings as Array<Record<string, unknown>>

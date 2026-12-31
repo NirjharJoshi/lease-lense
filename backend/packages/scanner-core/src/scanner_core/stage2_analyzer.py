@@ -21,6 +21,9 @@ def build_stage2_system_prompt(rulebook: RulebookDefinition) -> str:
             "safeguards supported by the active rulebook and supplied pages. If the lease "
             "is fair and complete, return findings=[], negotiation_edits=[], and "
             "outreach_drafts=null. Do not manufacture concerns to fill the report.",
+            "FINDING COMPLETENESS: Include every distinct supported red flag and missing "
+            "safeguard; do not truncate or cap findings to keep the report short. Assign "
+            "sequential IDs starting at F01 using at least two digits (F100 after F99).",
             "HANDWRITING AND STRIKETHROUGH: Inspect image pages for handwritten margin "
             "notes, pen cross-outs, and overwritten numbers. For each observed warning, "
             "include its exact page_number and an appropriate warning_type. Set "

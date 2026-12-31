@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ScanActivityRecordSchema, SCAN_ACTIVITY_STORAGE_KEY } from '../../schemas/scanActivity'
+import {
+  ScanActivityEventSchema,
+  ScanActivityRecordSchema,
+  SCAN_ACTIVITY_STORAGE_KEY,
+} from '../../schemas/scanActivity'
 import {
   appendScanProgress,
   cancelScanActivity,
@@ -44,6 +48,16 @@ afterEach(() => {
 })
 
 describe('scan activity storage', () => {
+  it('accepts completed events with more than twelve findings', () => {
+    expect(
+      ScanActivityEventSchema.parse({
+        type: 'completed',
+        occurred_at: TEST_TIME,
+        findings_count: 101,
+      }),
+    ).toEqual({ type: 'completed', occurred_at: TEST_TIME, findings_count: 101 })
+  })
+
   it('stores only curated progress facts and page dispositions', () => {
     const started = createScanActivityRecord(TEST_TIME)
     const triage = appendScanProgress(

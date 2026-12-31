@@ -150,13 +150,13 @@ features:
       FindingType, QuoteStatus, ClauseCategory (all 12 values), and SkipReason StrEnums.
     - SkippedPage, HandwritingWarning, SourceReference, Finding, NegotiationEdit,
       EmailDraft, ToneDraftPair, EmailTonePair, OutreachDrafts, PageSummary, and ScanReport
-      match Section 3.1 field bounds (findings max_length=12, negotiation_edits max_length=4,
+      match Section 3.1 field bounds (uncapped findings, negotiation_edits max_length=4,
       nullable outreach_drafts, default legal_disclaimer).
     - Finding.validate_reference_consistency enforces quote_status='not_applicable'
       for missing_clause and requires both page_number and verbatim_quote for red_flag.
-    - Unit tests in backend/packages/scanner-core/tests/test_schemas.py verify 0-finding
-      and multi-finding payloads, extra='forbid' rejection, and cross-field validation
-      errors.
+    - Unit tests in backend/packages/scanner-core/tests/test_schemas.py verify zero-
+      and multi-finding payloads (including more than 99 findings), variable-width
+      IDs, extra='forbid' rejection, and cross-field validation errors.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_schemas.py
       -v && uv run mypy --strict packages/scanner-core/src
     status: done
@@ -915,26 +915,26 @@ features:
     - docs/04-lld-and-contracts.md#6. Two-Stage LLM Prompts, Retry Boundaries & Security
       Guardrails
     extensibility_guardrail: Keep all deterministic invariants (severity sorting,
-      12-finding cap, referential integrity, handwriting confidence downgrade, final
-      PII scrub) in a pure post-processing stage independent of whichever LLM provider
-      or model generated the raw report.
+      uncapped finding retention, referential integrity, handwriting confidence downgrade,
+      final PII scrub) in a pure post-processing stage independent of whichever LLM
+      provider or model generated the raw report.
     acceptance_criteria:
     - Validates every finding.source_ref.page_number against valid_page_numbers (and
       discards/flags invalid out-of-range page citations deterministically).
     - Merges deterministic ExtractedPage.has_pdf_annotations and has_strikethrough_vectors
       flags into handwriting_warnings[] without duplicating existing page warnings,
       and forces overall_confidence='low' whenever len(handwriting_warnings) > 0.
-    - Sorts findings deterministically by Severity (High -> Medium -> Low), then finding_type
-      (red_flag before missing_clause), then page_number; truncates to max 12 findings;
-      re-indexes finding_id cleanly as F01-F12; remaps negotiation_edits[].finding_id
-      strictly to surviving findings (0-4 items, prioritizing High findings first,
-      empty list + outreach_drafts=None when 0 findings).
+    - Sorts all findings deterministically by Severity (High -> Medium -> Low), then
+      finding_type (red_flag before missing_clause), then page_number; retains all
+      findings and re-indexes finding_id sequentially as F01...F99, F100 onward; remaps
+      negotiation_edits[].finding_id strictly to retained findings (0-4 items, prioritizing
+      High findings first, empty list + outreach_drafts=None when 0 findings).
     - Executes a final PiiSanitizer.scrub_report(report) pass over the finalized ScanReport
       so PII echoed from image pages or LLM drafts never leaves scanner-core.
     - Unit tests in backend/packages/scanner-core/tests/test_post_processor.py cover
-      >12 finding truncation and F01-F12 re-indexing, negotiation_edit referential
-      cleanup, deterministic annotation/strikethrough merge + confidence downgrade,
-      0-finding normalization, and final PII scrubbing.
+      retaining more than 12 findings and sequential IDs beyond F99, negotiation_edit
+      referential cleanup, deterministic annotation/strikethrough merge + confidence
+      downgrade, 0-finding normalization, and final PII scrubbing.
     verification_command: cd backend && uv run pytest packages/scanner-core/tests/test_post_processor.py
       -v && uv run ruff check packages/scanner-core && uv run mypy --strict packages/scanner-core/src
     status: done

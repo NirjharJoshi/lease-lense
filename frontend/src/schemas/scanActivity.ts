@@ -51,7 +51,7 @@ export const ScanActivityEventSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('completed'),
     occurred_at: OccurredAtSchema,
-    findings_count: z.number().int().min(0).max(12),
+    findings_count: z.number().int().min(0),
   }),
   z.strictObject({
     type: z.literal('failed'),
