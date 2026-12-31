@@ -383,7 +383,7 @@ describe('ScanPage upload workspace', () => {
     const activityDetails = activityRegion.querySelector('details')
     expect(activityDetails?.open).toBe(true)
     await waitFor(() => expect(activityDetails?.open).toBe(false), { timeout: 2_000 })
-    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'What to review' }))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Findings' }))
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
     expect(screen.getByRole('button', { name: 'Download Report JSON' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()

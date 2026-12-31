@@ -1,8 +1,12 @@
+import { useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Download, Trash2 } from 'lucide-react'
 import type { ScanReport } from '../../schemas/scanReport'
 import { exportReportJson } from '../../services/reportStorage'
 import { FindingsList } from './FindingsList'
 import { NegotiationPanel } from './NegotiationPanel'
+import { ReportWarningsBanner } from './ReportWarningsBanner'
+import { CLAUSE_CATEGORY_LABELS } from './findingLabels'
 
 interface ScanResultsWorkspaceProps {
   readonly report: ScanReport
@@ -18,27 +22,52 @@ const FINDING_TYPES = [
   { type: 'missing_clause', label: 'Missing safeguards' },
 ] as const satisfies readonly { type: Finding['finding_type']; label: string }[]
 
-const CATEGORY_LABELS: Record<Finding['clause_category'], string> = {
-  lock_in_trap: 'Lock-in period',
-  deposit_refund_terms: 'Deposit refund',
-  painting_repair_deductions: 'Repairs and deductions',
-  notice_period_asymmetry: 'Notice period',
-  rent_escalation: 'Rent increases',
-  landlord_entry_privacy: 'Privacy and landlord entry',
-  society_maintenance_passthrough: 'Maintenance charges',
-  major_structural_repairs: 'Major repairs',
-  subletting_guest_restrictions: 'Guests and subletting',
-  unilateral_eviction_forfeiture: 'Eviction and forfeiture',
-  fixture_inventory_gap: 'Fixture inventory',
-  other_unfair_clause: 'Other clause',
-}
+const RESULT_TAB_IDS = ['review', 'negotiation'] as const
+
+type ResultTabId = (typeof RESULT_TAB_IDS)[number]
 
 function capitalize(value: string): string {
   return `${value.charAt(0).toUpperCase()}${value.slice(1)}`
 }
 
 export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspaceProps) {
+  const [activeResultTab, setActiveResultTab] = useState<ResultTabId>('review')
+  const [focusFindingId, setFocusFindingId] = useState<string | null>(null)
+  const resultTabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const findingLabel = report.findings.length === 1 ? 'finding' : 'findings'
+  const negotiationEditLabel =
+    report.negotiation_edits.length === 0
+      ? 'No edits'
+      : `${report.negotiation_edits.length} ${
+          report.negotiation_edits.length === 1 ? 'suggested edit' : 'suggested edits'
+        }`
+
+  function activateResultTab(tab: ResultTabId) {
+    setActiveResultTab(tab)
+    if (tab === 'review') setFocusFindingId(null)
+  }
+
+  function handleResultTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    let nextIndex: number | null = null
+
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % RESULT_TAB_IDS.length
+    if (event.key === 'ArrowLeft')
+      nextIndex = (currentIndex - 1 + RESULT_TAB_IDS.length) % RESULT_TAB_IDS.length
+    if (event.key === 'Home') nextIndex = 0
+    if (event.key === 'End') nextIndex = RESULT_TAB_IDS.length - 1
+
+    if (nextIndex !== null) {
+      event.preventDefault()
+      const nextTab = RESULT_TAB_IDS[nextIndex]
+      activateResultTab(nextTab)
+      resultTabRefs.current[nextIndex]?.focus()
+    }
+  }
+
+  function reviewSuggestedEdit(findingId: string) {
+    setFocusFindingId(findingId)
+    setActiveResultTab('negotiation')
+  }
   const pageLabel =
     report.page_summary.analyzed_lease_pages === 1 ? 'page reviewed' : 'pages reviewed'
   const severityCounts = report.findings.reduce<Record<Finding['severity'], number>>(
@@ -55,7 +84,7 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
   }
   const topicCounts = new Map<string, number>()
   for (const finding of report.findings) {
-    const topic = CATEGORY_LABELS[finding.clause_category]
+    const topic = CLAUSE_CATEGORY_LABELS[finding.clause_category]
     topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1)
   }
   const topicBreakdown = [...topicCounts.entries()].sort(
@@ -164,8 +193,71 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
         </div>
       </section>
 
-      <FindingsList report={report} />
-      <NegotiationPanel report={report} />
+      <ReportWarningsBanner
+        handwriting_warnings={report.handwriting_warnings}
+        overall_confidence={report.overall_confidence}
+        skipped_pages={report.skipped_pages}
+      />
+
+      <div aria-label="Scan result sections" className="results-section-tabs" role="tablist">
+        {RESULT_TAB_IDS.map((tab, index) => {
+          const isActive = activeResultTab === tab
+          const tabId = `results-tab-${tab}`
+          const countLabel =
+            tab === 'review' ? `${report.findings.length} ${findingLabel}` : negotiationEditLabel
+
+          return (
+            <button
+              aria-controls={`results-panel-${tab}`}
+              aria-selected={isActive}
+              className="results-section-tab"
+              id={tabId}
+              key={tab}
+              onClick={() => activateResultTab(tab)}
+              onKeyDown={(event) => handleResultTabKeyDown(event, index)}
+              ref={(element) => {
+                resultTabRefs.current[index] = element
+              }}
+              role="tab"
+              tabIndex={isActive ? 0 : -1}
+              type="button"
+            >
+              <span className="results-section-tab-label">
+                {tab === 'review' ? 'What to review' : 'Negotiation options'}
+              </span>
+              <span className="results-section-tab-count">{countLabel}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div
+        aria-labelledby="results-tab-review"
+        className="results-section-panel"
+        hidden={activeResultTab !== 'review'}
+        id="results-panel-review"
+        role="tabpanel"
+        tabIndex={0}
+      >
+        <FindingsList report={report} onReviewSuggestedEdit={reviewSuggestedEdit} />
+      </div>
+      <div
+        aria-labelledby="results-tab-negotiation"
+        className="results-section-panel"
+        hidden={activeResultTab !== 'negotiation'}
+        id="results-panel-negotiation"
+        role="tabpanel"
+        tabIndex={0}
+      >
+        <NegotiationPanel report={report} focusFindingId={focusFindingId} />
+      </div>
+
+      <aside
+        aria-label="Legal disclaimer"
+        className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600"
+      >
+        {report.legal_disclaimer}
+      </aside>
     </section>
   )
 }

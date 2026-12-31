@@ -1,22 +1,18 @@
 import type { ScanReport } from '../../schemas/scanReport'
 import { FindingCard } from './FindingCard'
-import { ReportWarningsBanner } from './ReportWarningsBanner'
 
 interface FindingsListProps {
-  readonly report: Pick<
-    ScanReport,
-    | 'overall_confidence'
-    | 'handwriting_warnings'
-    | 'skipped_pages'
-    | 'findings'
-    | 'legal_disclaimer'
-  >
+  readonly report: Pick<ScanReport, 'findings' | 'negotiation_edits'>
+  readonly onReviewSuggestedEdit?: (findingId: string) => void
 }
 
-export function FindingsList({ report }: FindingsListProps) {
+export function FindingsList({ report, onReviewSuggestedEdit }: FindingsListProps) {
   const redFlags = report.findings.filter((finding) => finding.finding_type === 'red_flag')
   const missingClauses = report.findings.filter(
     (finding) => finding.finding_type === 'missing_clause',
+  )
+  const findingsWithSuggestedEdits = new Set(
+    report.negotiation_edits.map((edit) => edit.finding_id),
   )
 
   return (
@@ -26,14 +22,8 @@ export function FindingsList({ report }: FindingsListProps) {
         id="findings-list-title"
         tabIndex={-1}
       >
-        What to review
+        Findings
       </h2>
-
-      <ReportWarningsBanner
-        handwriting_warnings={report.handwriting_warnings}
-        overall_confidence={report.overall_confidence}
-        skipped_pages={report.skipped_pages}
-      />
 
       {report.findings.length === 0 ? (
         <div
@@ -57,10 +47,14 @@ export function FindingsList({ report }: FindingsListProps) {
                   ? 'One potentially unfair clause'
                   : `${redFlags.length} potentially unfair clauses`}
               </h3>
-              <ul aria-label="Red flag findings" className="space-y-3">
+              <ul aria-label="Red flag findings" className="space-y-4">
                 {redFlags.map((finding) => (
                   <li key={finding.finding_id}>
-                    <FindingCard finding={finding} />
+                    <FindingCard
+                      finding={finding}
+                      hasSuggestedEdit={findingsWithSuggestedEdits.has(finding.finding_id)}
+                      onReviewSuggestedEdit={onReviewSuggestedEdit}
+                    />
                   </li>
                 ))}
               </ul>
@@ -75,10 +69,14 @@ export function FindingsList({ report }: FindingsListProps) {
               >
                 Missing safeguards
               </h3>
-              <ul aria-label="Missing safeguard findings" className="space-y-3">
+              <ul aria-label="Missing safeguard findings" className="space-y-4">
                 {missingClauses.map((finding) => (
                   <li key={finding.finding_id}>
-                    <FindingCard finding={finding} />
+                    <FindingCard
+                      finding={finding}
+                      hasSuggestedEdit={findingsWithSuggestedEdits.has(finding.finding_id)}
+                      onReviewSuggestedEdit={onReviewSuggestedEdit}
+                    />
                   </li>
                 ))}
               </ul>
@@ -86,13 +84,6 @@ export function FindingsList({ report }: FindingsListProps) {
           )}
         </div>
       )}
-
-      <aside
-        aria-label="Legal disclaimer"
-        className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600"
-      >
-        {report.legal_disclaimer}
-      </aside>
     </section>
   )
 }

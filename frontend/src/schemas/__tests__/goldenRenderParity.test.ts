@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { createElement } from 'react'
 import { resolve } from 'node:path'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ScanResultsWorkspace } from '../../components/results/ScanResultsWorkspace'
 import { loadActiveReport, saveActiveReport } from '../../services/reportStorage'
@@ -149,6 +150,43 @@ describe('golden report streaming and render parity', () => {
     }
     if (renderedFindings.length === 0) {
       expect(screen.getByText('No topics flagged')).toBeTruthy()
+    }
+
+    const user = userEvent.setup()
+    const reviewTab = screen.getByRole('tab', { name: /What to review/ })
+    const negotiationTab = screen.getByRole('tab', { name: /Negotiation options/ })
+    expect(screen.getByRole('tablist', { name: 'Scan result sections' })).toBeTruthy()
+    expect(reviewTab.getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('complementary', { name: 'Legal disclaimer' }).textContent).toContain(
+      'Informational review only, not legal advice.',
+    )
+
+    const warningBanner = screen.queryByRole('status', { name: 'Page-level review warnings' })
+    await user.click(negotiationTab)
+    expect(negotiationTab.getAttribute('aria-selected')).toBe('true')
+    expect(document.getElementById('results-panel-review')?.hidden).toBe(true)
+    expect(document.getElementById('results-panel-negotiation')?.hidden).toBe(false)
+    expect(screen.queryByRole('status', { name: 'Page-level review warnings' })).toBe(warningBanner)
+
+    await user.click(reviewTab)
+    expect(reviewTab.getAttribute('aria-selected')).toBe('true')
+    expect(document.getElementById('results-panel-review')?.hidden).toBe(false)
+
+    if (fileName === 'multi_findings.json') {
+      await user.click(
+        screen.getByRole('button', { name: 'Review suggested edit for finding F01' }),
+      )
+      expect(negotiationTab.getAttribute('aria-selected')).toBe('true')
+      expect(
+        screen
+          .getByRole('tab', { name: 'Original → Suggested Redlines' })
+          .getAttribute('aria-selected'),
+      ).toBe('true')
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('heading', { name: 'Priority 1 · F01' }),
+        ),
+      )
     }
   })
 })
