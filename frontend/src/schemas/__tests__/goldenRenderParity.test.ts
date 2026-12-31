@@ -122,5 +122,33 @@ describe('golden report streaming and render parity', () => {
     expect(screen.getByRole('heading', { name: 'Your scan results' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Download Report JSON' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
+
+    const renderedFindings = streamedReport.findings
+    const severitySummary = screen.getByRole('region', { name: 'Findings by severity' })
+    const redFlagCount = renderedFindings.filter(
+      (finding) => finding.finding_type === 'red_flag',
+    ).length
+    const missingClauseCount = renderedFindings.filter(
+      (finding) => finding.finding_type === 'missing_clause',
+    ).length
+    expect(severitySummary).toBeTruthy()
+    expect(
+      screen.getByRole('listitem', { name: `Potentially unfair clauses: ${redFlagCount}` }),
+    ).toBeTruthy()
+    expect(
+      screen.getByRole('listitem', { name: `Missing safeguards: ${missingClauseCount}` }),
+    ).toBeTruthy()
+    for (const severity of ['High', 'Medium', 'Low'] as const) {
+      const count = renderedFindings.filter((finding) => finding.severity === severity).length
+      expect(screen.getByRole('listitem', { name: `${severity} severity: ${count}` })).toBeTruthy()
+    }
+    expect(screen.getByRole('region', { name: 'Findings by lease topic' })).toBeTruthy()
+    if (fileName === 'multi_findings.json') {
+      expect(screen.getByRole('listitem', { name: 'Deposit refund: 1' })).toBeTruthy()
+      expect(screen.getByRole('listitem', { name: 'Major repairs: 1' })).toBeTruthy()
+    }
+    if (renderedFindings.length === 0) {
+      expect(screen.getByText('No topics flagged')).toBeTruthy()
+    }
   })
 })
