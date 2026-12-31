@@ -48,6 +48,7 @@ function chunkedSseResponse(report: unknown): Response {
       message: 'Checking lease pages.',
       valid_pages: 1,
       skipped_pages: 0,
+      page_decisions: [{ page_number: 1, outcome: 'kept', reason: null }],
     }),
     eventFrame('analyzing_clauses', {
       stage: 'analyzing_clauses',

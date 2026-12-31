@@ -64,6 +64,9 @@ def make_events() -> list[SseEventPayload]:
             message="Filtering valid English lease pages...",
             valid_pages=1,
             skipped_pages=0,
+            page_decisions=[
+                {"page_number": 1, "outcome": "kept", "reason": None},
+            ],
         ),
         SseAnalyzingClausesEvent(
             stage="analyzing_clauses",
@@ -124,6 +127,44 @@ def test_each_event_rejects_extra_fields(event: BaseModel) -> None:
 
     with pytest.raises(ValidationError):
         type(event).model_validate(payload)
+
+
+def test_triage_event_requires_all_pages_and_fixed_consistent_outcomes() -> None:
+    event = SseTriagingPagesEvent(
+        stage="triaging_pages",
+        message="Page triage completed.",
+        valid_pages=1,
+        skipped_pages=1,
+        page_decisions=[
+            {"page_number": 1, "outcome": "kept", "reason": None},
+            {"page_number": 2, "outcome": "skipped", "reason": "unreadable_blurry"},
+        ],
+    )
+
+    assert [decision.page_number for decision in event.page_decisions] == [1, 2]
+
+    with pytest.raises(ValidationError):
+        SseTriagingPagesEvent(
+            stage="triaging_pages",
+            message="Page triage completed.",
+            valid_pages=1,
+            skipped_pages=0,
+            page_decisions=[
+                {"page_number": 1, "outcome": "skipped", "reason": "model supplied explanation"},
+            ],
+        )
+
+    with pytest.raises(ValidationError):
+        SseTriagingPagesEvent(
+            stage="triaging_pages",
+            message="Page triage completed.",
+            valid_pages=1,
+            skipped_pages=0,
+            page_decisions=[
+                {"page_number": 1, "outcome": "kept", "reason": None},
+                {"page_number": 1, "outcome": "kept", "reason": None},
+            ],
+        )
 
 
 def test_done_event_payload_is_the_canonical_scan_report_shape() -> None:

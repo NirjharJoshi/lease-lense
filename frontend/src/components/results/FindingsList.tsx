@@ -21,7 +21,11 @@ export function FindingsList({ report }: FindingsListProps) {
 
   return (
     <section aria-labelledby="findings-list-title" className="space-y-5">
-      <h2 className="editorial-title text-2xl text-slate-950" id="findings-list-title">
+      <h2
+        className="editorial-title text-2xl text-slate-950"
+        id="findings-list-title"
+        tabIndex={-1}
+      >
         What to review
       </h2>
 

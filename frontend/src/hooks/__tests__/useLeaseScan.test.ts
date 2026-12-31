@@ -1,7 +1,16 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TurnstileShieldHandle } from '../../components/security/TurnstileShield'
+import { SCAN_ACTIVITY_STORAGE_KEY } from '../../schemas/scanActivity'
 import type { ScanReport } from '../../schemas/scanReport'
+import {
+  appendScanProgress,
+  cancelScanActivity,
+  completeScanActivity,
+  createScanActivityRecord,
+  failScanActivity,
+  saveActiveScanActivity,
+} from '../../services/scanActivity'
 import { PreStreamHttpError, SseScanError } from '../../services/scanStreamClient'
 import type { PreparedUploadPayload } from '../../types/upload'
 import { useLeaseScan } from '../useLeaseScan'
@@ -64,7 +73,62 @@ describe('useLeaseScan', () => {
 
     const { result } = renderHook(() => useLeaseScan())
 
-    expect(result.current.state).toEqual({ status: 'results', report: VALID_REPORT })
+    expect(result.current.state).toEqual({
+      status: 'results',
+      report: VALID_REPORT,
+      activity: null,
+    })
+  })
+
+  it('restores successful activity together with the active report', () => {
+    const activity = completeScanActivity(createScanActivityRecord(), VALID_REPORT)
+    window.sessionStorage.setItem('rrs_active_report_v1', JSON.stringify(VALID_REPORT))
+    saveActiveScanActivity(activity)
+
+    const { result } = renderHook(() => useLeaseScan())
+
+    expect(result.current.state.status).toBe('results')
+    if (result.current.state.status !== 'results') throw new Error('Expected saved results.')
+    expect(result.current.state.activity).toEqual(activity)
+  })
+
+  it('restores failed and cancelled activity without losing the trail', () => {
+    const failed = failScanActivity(createScanActivityRecord(), 'INTERNAL_ERROR', true)
+    saveActiveScanActivity(failed)
+
+    const failedHook = renderHook(() => useLeaseScan())
+    expect(failedHook.result.current.state.status).toBe('error')
+    if (failedHook.result.current.state.status !== 'error') throw new Error('Expected saved error.')
+    expect(failedHook.result.current.state.activity.status).toBe('failed')
+    failedHook.unmount()
+
+    window.sessionStorage.clear()
+    const cancelled = cancelScanActivity(createScanActivityRecord())
+    saveActiveScanActivity(cancelled)
+
+    const cancelledHook = renderHook(() => useLeaseScan())
+    expect(cancelledHook.result.current.state.status).toBe('cancelled')
+    if (cancelledHook.result.current.state.status !== 'cancelled') {
+      throw new Error('Expected saved cancellation.')
+    }
+    expect(cancelledHook.result.current.state.activity.status).toBe('cancelled')
+  })
+
+  it('marks a persisted in-flight scan interrupted after refresh', () => {
+    const running = appendScanProgress(createScanActivityRecord(), {
+      stage: 'analyzing_clauses',
+      message: 'Analyzing clauses.',
+    })
+    saveActiveScanActivity(running)
+
+    const { result } = renderHook(() => useLeaseScan())
+
+    expect(result.current.state.status).toBe('interrupted')
+    if (result.current.state.status !== 'interrupted') throw new Error('Expected interruption.')
+    expect(result.current.state.activity.status).toBe('interrupted')
+    expect(
+      JSON.parse(window.sessionStorage.getItem(SCAN_ACTIVITY_STORAGE_KEY) ?? 'null').status,
+    ).toBe('interrupted')
   })
 
   it('acquires a token, streams the scan, persists the report, and resets Turnstile', async () => {
@@ -80,10 +144,16 @@ describe('useLeaseScan', () => {
     expect(mockStreamLeaseScan).toHaveBeenCalledWith(
       expect.objectContaining({ preparedUpload: PREPARED_UPLOAD, turnstileToken: 'fresh-token' }),
     )
-    expect(result.current.state).toEqual({ status: 'results', report: VALID_REPORT })
+    expect(result.current.state.status).toBe('results')
+    if (result.current.state.status !== 'results') throw new Error('Expected scan results.')
+    expect(result.current.state.report).toEqual(VALID_REPORT)
+    expect(result.current.state.activity?.status).toBe('completed')
     expect(JSON.parse(window.sessionStorage.getItem('rrs_active_report_v1') ?? 'null')).toEqual(
       VALID_REPORT,
     )
+    expect(
+      JSON.parse(window.sessionStorage.getItem(SCAN_ACTIVITY_STORAGE_KEY) ?? 'null').status,
+    ).toBe('completed')
     expect(turnstile.reset).toHaveBeenCalledOnce()
   })
 
@@ -128,6 +198,8 @@ describe('useLeaseScan', () => {
       })
 
       expect(result.current.state.status).toBe('error')
+      if (result.current.state.status !== 'error') throw new Error('Expected scan error.')
+      expect(result.current.state.activity.status).toBe('failed')
       expect(turnstile.reset).toHaveBeenCalledOnce()
       expect(mockStreamLeaseScan).toHaveBeenCalledTimes(shouldStartStream ? 1 : 0)
     },
@@ -154,19 +226,26 @@ describe('useLeaseScan', () => {
     await act(async () => scanPromise)
 
     expect(signal.aborted).toBe(true)
-    expect(result.current.state).toEqual({ status: 'idle' })
+    expect(result.current.state.status).toBe('cancelled')
+    if (result.current.state.status !== 'cancelled') throw new Error('Expected cancelled scan.')
+    expect(result.current.state.activity.status).toBe('cancelled')
+    expect(
+      JSON.parse(window.sessionStorage.getItem(SCAN_ACTIVITY_STORAGE_KEY) ?? 'null').status,
+    ).toBe('cancelled')
     expect(turnstile.reset).toHaveBeenCalledOnce()
   })
 
   it('clears persisted reports and React state and resets Turnstile', () => {
     window.sessionStorage.setItem('rrs_active_report_v1', JSON.stringify(VALID_REPORT))
+    saveActiveScanActivity(createScanActivityRecord())
     const { result } = renderHook(() => useLeaseScan())
     const turnstile = makeTurnstileShield()
 
     act(() => result.current.clearScan(turnstile))
 
     expect(window.sessionStorage.getItem('rrs_active_report_v1')).toBeNull()
-    expect(result.current.state).toEqual({ status: 'idle' })
+    expect(window.sessionStorage.getItem(SCAN_ACTIVITY_STORAGE_KEY)).toBeNull()
+    expect(result.current.state).toEqual({ status: 'idle', activity: null })
     expect(turnstile.reset).toHaveBeenCalledOnce()
   })
 })

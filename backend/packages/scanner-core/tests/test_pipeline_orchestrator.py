@@ -218,6 +218,12 @@ def test_pipeline_orders_stages_scrubs_and_cleans_all_page_buffers() -> None:
         SseDoneEvent,
     ]
     assert isinstance(events[-1], SseDoneEvent)
+    triage_event = events[1]
+    assert isinstance(triage_event, SseTriagingPagesEvent)
+    assert [decision.model_dump(mode="json") for decision in triage_event.page_decisions] == [
+        {"page_number": 1, "outcome": "kept", "reason": None},
+        {"page_number": 2, "outcome": "skipped", "reason": "irrelevant_junk"},
+    ]
     assert all(
         page.text is None and page.image_jpeg_bytes is None and page.triage_thumb_bytes is None
         for page in page_refs
@@ -269,6 +275,9 @@ def test_pipeline_reports_zero_valid_pages_and_cleans_buffers() -> None:
     assert store.reports == []
     assert isinstance(events[-2], SseTriagingPagesEvent)
     assert events[-2].valid_pages == 0
+    assert [decision.model_dump(mode="json") for decision in events[-2].page_decisions] == [
+        {"page_number": 1, "outcome": "skipped", "reason": "non_english"}
+    ]
     assert isinstance(events[-1], SseErrorEvent)
     assert events[-1].skipped_pages is not None
     assert page_ref.image_jpeg_bytes is None

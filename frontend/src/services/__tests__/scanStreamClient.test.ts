@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { API_BASE_URL } from '../../config/env'
-import {
-  DEFAULT_RULEBOOK_ID,
-  PreStreamHttpError,
-  streamLeaseScan,
-} from '../scanStreamClient'
+import { DEFAULT_RULEBOOK_ID, PreStreamHttpError, streamLeaseScan } from '../scanStreamClient'
 
 const VALID_REPORT = {
   schema_version: '1.0.0',
@@ -98,6 +94,7 @@ describe('streamLeaseScan', () => {
         message: 'Filtering pages.',
         valid_pages: 1,
         skipped_pages: 0,
+        page_decisions: [{ page_number: 1, outcome: 'kept', reason: null }],
       }),
       eventFrame('analyzing_clauses', {
         stage: 'analyzing_clauses',

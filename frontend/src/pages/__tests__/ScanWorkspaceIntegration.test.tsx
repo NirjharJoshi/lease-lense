@@ -138,7 +138,7 @@ const progressEvents = [
       text_pages: 1,
       vision_pages: 0,
     },
-    visibleText: 'Extracting page content. 1 pages processed: 1 text, 0 visual.',
+    visibleText: 'Extracting page content. 1 page processed: 1 text, 0 visual.',
   },
   {
     event: 'triaging_pages',
@@ -147,6 +147,7 @@ const progressEvents = [
       message: 'Checking lease pages.',
       valid_pages: 1,
       skipped_pages: 0,
+      page_decisions: [{ page_number: 1, outcome: 'kept', reason: null }],
     },
     visibleText: 'Checking lease pages. 1 valid and 0 skipped.',
   },
@@ -297,6 +298,16 @@ describe('Scan workspace integration', () => {
       await screen.findByText(progress.visibleText)
     }
 
+    const savedActivityDuringScan = JSON.parse(
+      window.sessionStorage.getItem('rrs_scan_activity_v1') ?? 'null',
+    )
+    expect(savedActivityDuringScan.status).toBe('running')
+    expect(
+      savedActivityDuringScan.events.find(
+        (event: { type: string }) => event.type === 'triaging_pages',
+      ).page_decisions,
+    ).toEqual([{ page_number: 1, outcome: 'kept', reason: null }])
+
     act(() => {
       controlledStream?.push(eventFrame('done', report))
       controlledStream?.close()
@@ -305,6 +316,9 @@ describe('Scan workspace integration', () => {
     expect(JSON.parse(window.sessionStorage.getItem('rrs_active_report_v1') ?? 'null')).toEqual(
       report,
     )
+    expect(JSON.parse(window.sessionStorage.getItem('rrs_scan_activity_v1') ?? 'null').status).toBe(
+      'completed',
+    )
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
 
     await user.click(screen.getByRole('button', { name: 'Download Report JSON' }))
@@ -312,6 +326,7 @@ describe('Scan workspace integration', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear Scan' }))
     await waitFor(() => expect(window.sessionStorage.getItem('rrs_active_report_v1')).toBeNull())
+    expect(window.sessionStorage.getItem('rrs_scan_activity_v1')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Your scan results' })).toBeNull()
     expect(screen.queryByAltText('Page 1 thumbnail')).toBeNull()
     expect(mockTurnstileReset).toHaveBeenCalledTimes(2)

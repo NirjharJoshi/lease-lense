@@ -835,8 +835,554 @@ a,
   max-width: 760px;
 }
 
-.scan-progress-scroll-target {
+.scan-progress-scroll-target,
+#findings-list-title {
   scroll-margin-top: 1.5rem;
+}
+
+#findings-list-title:focus {
+  outline: 3px solid var(--teal);
+  outline-offset: 4px;
+}
+
+.scan-progress-panel {
+  overflow: hidden;
+  border: 1px solid var(--teal-line);
+  border-radius: 4px 16px 16px 16px;
+  background: var(--surface);
+  padding: clamp(16px, 3vw, 26px);
+}
+
+.scan-progress-main {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3vw, 28px);
+}
+
+.lease-lens-art {
+  display: grid;
+  width: clamp(100px, 18vw, 156px);
+  flex: 0 0 clamp(100px, 18vw, 156px);
+  place-items: center;
+  align-self: stretch;
+  overflow: hidden;
+}
+
+.lease-lens-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.lease-lens-sheet-shadow {
+  fill: var(--surface-soft);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.lease-lens-sheet {
+  fill: var(--surface);
+  stroke: var(--teal-line);
+  stroke-width: 1.7;
+}
+
+.lease-lens-fold {
+  fill: none;
+  stroke: var(--teal-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.lease-lens-heading-line,
+.lease-lens-clause-line,
+.lease-lens-footnote {
+  fill: none;
+  stroke: var(--muted-mid);
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+
+.lease-lens-heading-line {
+  stroke: var(--ink-soft);
+  stroke-width: 3.1;
+}
+
+.lease-lens-clause-line-short {
+  stroke: var(--teal-light);
+}
+
+.lease-lens-focus-line {
+  fill: none;
+  opacity: 0.32;
+  stroke: var(--teal-light);
+  stroke-linecap: round;
+  stroke-width: 7;
+}
+
+.lease-lens-bookmark {
+  fill: var(--teal-soft);
+  stroke: var(--teal);
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.lease-lens-focus {
+  animation: lease-lens-sweep 3.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  transform-box: fill-box;
+}
+
+.lease-lens-ring {
+  fill: var(--surface);
+  fill-opacity: 0.72;
+  stroke: var(--teal);
+  stroke-width: 3.2;
+}
+
+.lease-lens-glint {
+  fill: var(--teal-light);
+}
+
+.lease-lens-handle {
+  fill: none;
+  stroke: var(--teal);
+  stroke-linecap: round;
+  stroke-width: 4.4;
+}
+
+.lease-lens-art[data-stage='queued'] .lease-lens-focus {
+  animation-duration: 4.8s;
+}
+
+.lease-lens-art[data-stage='analyzing_clauses'] .lease-lens-focus,
+.lease-lens-art[data-stage='verifying_quotes'] .lease-lens-focus {
+  animation-duration: 2.8s;
+}
+
+.scan-progress-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.scan-progress-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.scan-progress-kicker {
+  margin: 0 0 3px;
+  color: var(--teal-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.scan-progress-heading-row h2 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: clamp(22px, 3vw, 29px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+
+.scan-progress-cancel {
+  min-height: 40px;
+  border: 1px solid var(--red-line);
+  border-radius: 6px 11px 11px 11px;
+  background: var(--surface);
+  padding: 7px 12px;
+  color: var(--red-deep);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scan-progress-cancel:hover {
+  background: var(--red-soft);
+}
+
+.scan-progress-cancel:focus-visible,
+.scan-activity-summary:focus-visible,
+.scan-activity-clear:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.scan-progress-status {
+  max-width: 620px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.scan-progress-stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-progress-stage {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px 10px 10px 10px;
+  background: var(--paper);
+  padding: 7px 9px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.scan-progress-stage-mark {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 23px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.scan-progress-stage.is-current {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--teal-darkest);
+  font-weight: 700;
+}
+
+.scan-progress-stage.is-current .scan-progress-stage-mark {
+  background: var(--teal);
+  color: var(--on-accent);
+}
+
+.scan-progress-stage.is-complete {
+  border-color: var(--teal-line);
+  color: var(--teal-text);
+}
+
+.scan-progress-stage.is-complete .scan-progress-stage-mark {
+  background: var(--teal-deep);
+  color: var(--on-accent);
+}
+
+.scan-activity-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.scan-activity-disclosure {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 5px 13px 13px 13px;
+  background: var(--surface);
+}
+
+.scan-activity-summary {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.scan-activity-summary::-webkit-details-marker {
+  display: none;
+}
+
+.scan-activity-summary-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.scan-activity-summary-title {
+  font-weight: 700;
+}
+
+.scan-activity-status {
+  border-radius: 999px;
+  background: var(--surface-soft);
+  padding: 3px 9px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scan-activity-status-running {
+  background: var(--teal-soft);
+  color: var(--teal-text);
+}
+
+.scan-activity-status-completed {
+  background: var(--teal-soft);
+  color: var(--teal-text);
+}
+
+.scan-activity-status-failed {
+  background: var(--red-soft);
+  color: var(--red-deep);
+}
+
+.scan-activity-status-cancelled,
+.scan-activity-status-interrupted {
+  background: var(--amber-soft);
+  color: var(--amber-deep);
+}
+
+.scan-activity-chevron {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--muted);
+  transition: transform 160ms ease;
+}
+
+.scan-activity-disclosure[open] .scan-activity-chevron {
+  transform: rotate(180deg);
+}
+
+.scan-activity-disclosure[open] .scan-activity-summary {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.scan-activity-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 6px 16px 12px;
+  list-style: none;
+}
+
+.scan-activity-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0 13px;
+}
+
+.scan-activity-item:not(:last-child)::before {
+  position: absolute;
+  top: 34px;
+  bottom: -3px;
+  left: 10px;
+  width: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.scan-activity-icon {
+  z-index: 1;
+  width: 21px;
+  height: 21px;
+  margin-top: 1px;
+  background: var(--surface);
+}
+
+.scan-activity-icon-active {
+  color: var(--teal);
+  animation: scan-activity-turn 1.4s linear infinite;
+}
+
+.scan-activity-icon-complete {
+  color: var(--teal-deep);
+}
+
+.scan-activity-icon-failed {
+  color: var(--red);
+}
+
+.scan-activity-icon-muted {
+  color: var(--amber-deep);
+}
+
+.scan-activity-item-content {
+  min-width: 0;
+}
+
+.scan-activity-item-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.scan-activity-item-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.scan-activity-live-label {
+  color: var(--teal-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.scan-activity-item-content > p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.scan-activity-pages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scan-activity-pages li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  border-left: 2px solid var(--line);
+  padding: 5px 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.scan-activity-page-number {
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+.scan-activity-page-kept {
+  color: var(--teal-text);
+}
+
+.scan-activity-page-skipped {
+  color: var(--amber-deep);
+}
+
+.scan-activity-clear {
+  display: inline-flex;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--red-line);
+  border-radius: 6px 11px 11px 11px;
+  background: var(--surface);
+  padding: 8px 12px;
+  color: var(--red-deep);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scan-activity-clear:hover {
+  background: var(--red-soft);
+}
+
+@keyframes lease-lens-sweep {
+  0%,
+  12% {
+    transform: translateY(0);
+  }
+  47%,
+  58% {
+    transform: translateY(45px);
+  }
+  88%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes scan-activity-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 900px) {
+  .scan-progress-stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .scan-progress-main {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .lease-lens-art {
+    width: 86px;
+    flex-basis: 86px;
+    margin-top: 8px;
+  }
+
+  .scan-progress-heading-row {
+    display: block;
+  }
+
+  .scan-progress-cancel {
+    margin-top: 12px;
+  }
+
+  .scan-progress-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scan-progress-stage {
+    font-size: 12px;
+  }
+
+  .scan-activity-shell {
+    display: block;
+  }
+
+  .scan-activity-clear {
+    margin-top: 8px;
+  }
+
+  .scan-activity-pages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lease-lens-focus,
+  .scan-activity-icon-active {
+    animation: none;
+  }
+
+  .scan-activity-chevron {
+    transition: none;
+  }
 }
 
 .scan-page .page-kicker {

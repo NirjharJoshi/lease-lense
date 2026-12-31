@@ -140,6 +140,9 @@ class _SuccessfulPipeline:
                 message="Page triage completed.",
                 valid_pages=1,
                 skipped_pages=0,
+                page_decisions=[
+                    {"page_number": 1, "outcome": "kept", "reason": None},
+                ],
             ),
             SseAnalyzingClausesEvent(
                 stage="analyzing_clauses",

@@ -7,7 +7,7 @@ import type {
   SseVerifyingQuotesEvent,
 } from '../../schemas/sseEvents'
 
-type ScanProgressEvent =
+export type ScanProgressEvent =
   | SseQueuedEvent
   | SseValidatingEvent
   | SseExtractingEvent
@@ -30,8 +30,10 @@ const PROGRESS_STAGES = [
 
 type ProgressStage = (typeof PROGRESS_STAGES)[number]['id']
 
+type IllustrationStage = ProgressStage | 'queued' | 'preparing'
+
 function getProgressDetails(event: ScanProgressEvent | null): string {
-  if (!event) return 'Preparing your scan…'
+  if (!event) return 'Preparing your secure lease review…'
 
   switch (event.stage) {
     case 'queued':
@@ -39,7 +41,7 @@ function getProgressDetails(event: ScanProgressEvent | null): string {
     case 'validating':
       return `${event.message} ${event.total_pages} ${event.total_pages === 1 ? 'page' : 'pages'} found.`
     case 'extracting':
-      return `${event.message} ${event.pages_processed} pages processed: ${event.text_pages} text, ${event.vision_pages} visual.`
+      return `${event.message} ${event.pages_processed} ${event.pages_processed === 1 ? 'page' : 'pages'} processed: ${event.text_pages} text, ${event.vision_pages} visual.`
     case 'triaging_pages':
       return `${event.message} ${event.valid_pages} valid and ${event.skipped_pages} skipped.`
     case 'analyzing_clauses':
@@ -53,37 +55,71 @@ function getCurrentStage(event: ScanProgressEvent | null): ProgressStage | null 
   return event.stage
 }
 
+function getIllustrationStage(event: ScanProgressEvent | null): IllustrationStage {
+  if (!event) return 'preparing'
+  return event.stage
+}
+
+function LeaseLensIllustration({ stage }: { readonly stage: IllustrationStage }) {
+  return (
+    <div aria-hidden="true" className="lease-lens-art" data-stage={stage}>
+      <svg
+        className="lease-lens-illustration"
+        viewBox="0 0 188 132"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path className="lease-lens-sheet-shadow" d="M48 16h84l14 14v88H48z" />
+        <path className="lease-lens-sheet" d="M38 8h84l14 14v88H38z" />
+        <path className="lease-lens-fold" d="M122 8v15h14" />
+        <path className="lease-lens-heading-line" d="M53 31h42" />
+        <path
+          className="lease-lens-clause-line"
+          d="M53 43h58M53 54h48M53 70h58M53 81h42M53 97h58"
+        />
+        <path className="lease-lens-clause-line lease-lens-clause-line-short" d="M53 108h32" />
+        <path className="lease-lens-focus-line" d="M49 70h66" />
+        <path className="lease-lens-bookmark" d="M143 47h17v25l-8.5-5-8.5 5z" />
+        <g className="lease-lens-focus">
+          <circle className="lease-lens-ring" cx="82" cy="47" r="17" />
+          <circle className="lease-lens-glint" cx="77" cy="42" r="3" />
+          <path className="lease-lens-handle" d="m94 59 11 11" />
+        </g>
+        <path className="lease-lens-footnote" d="M145 91h13M145 99h10" />
+      </svg>
+    </div>
+  )
+}
+
 export function ScanProgressStepper({ event, onCancel }: ScanProgressStepperProps) {
   const currentStage = getCurrentStage(event)
+  const illustrationStage = getIllustrationStage(event)
   const currentIndex = PROGRESS_STAGES.findIndex((stage) => stage.id === currentStage)
 
   return (
     <section
       aria-label="Scan progress"
-      className="space-y-5 rounded-2xl border border-sky-200 bg-white p-4 shadow-sm sm:p-6"
+      className="scan-progress-panel"
+      data-stage={illustrationStage}
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="text-lg font-semibold text-slate-950">Scanning your lease</h2>
-          <p
-            aria-atomic="true"
-            aria-live="polite"
-            className="text-sm leading-6 text-slate-700"
-            role="status"
-          >
+      <div className="scan-progress-main">
+        <LeaseLensIllustration stage={illustrationStage} />
+        <div className="scan-progress-copy">
+          <div className="scan-progress-heading-row">
+            <div>
+              <p className="scan-progress-kicker">Lease Lense review</p>
+              <h2>Scanning your lease</h2>
+            </div>
+            <button className="scan-progress-cancel" onClick={onCancel} type="button">
+              Cancel Scan
+            </button>
+          </div>
+          <p aria-atomic="true" aria-live="polite" className="scan-progress-status" role="status">
             {getProgressDetails(event)}
           </p>
         </div>
-        <button
-          className="shrink-0 rounded-lg border border-rose-300 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700"
-          onClick={onCancel}
-          type="button"
-        >
-          Cancel Scan
-        </button>
       </div>
 
-      <ol aria-label="Scan stages" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+      <ol aria-label="Scan stages" className="scan-progress-stages">
         {PROGRESS_STAGES.map((stage, index) => {
           const isCurrent = stage.id === currentStage
           const isComplete = currentIndex >= 0 && index < currentIndex
@@ -91,28 +127,13 @@ export function ScanProgressStepper({ event, onCancel }: ScanProgressStepperProp
           return (
             <li
               aria-current={isCurrent ? 'step' : undefined}
-              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
-                isCurrent
-                  ? 'border-sky-300 bg-sky-50 font-semibold text-sky-950'
-                  : isComplete
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                    : 'border-slate-200 bg-slate-50 text-slate-600'
-              }`}
+              className={`scan-progress-stage ${isCurrent ? 'is-current' : ''} ${isComplete ? 'is-complete' : ''}`}
               key={stage.id}
             >
-              <span
-                aria-hidden="true"
-                className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  isCurrent
-                    ? 'bg-sky-700 text-white'
-                    : isComplete
-                      ? 'bg-emerald-700 text-white'
-                      : 'bg-slate-200 text-slate-700'
-                }`}
-              >
+              <span aria-hidden="true" className="scan-progress-stage-mark">
                 {isComplete ? '✓' : index + 1}
               </span>
-              {stage.label}
+              <span>{stage.label}</span>
             </li>
           )
         })}

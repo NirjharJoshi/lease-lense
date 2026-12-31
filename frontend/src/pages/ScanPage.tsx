@@ -5,6 +5,7 @@ import {
   BlackoutEditorModal,
   type BlackoutEditorSaveResult,
 } from '../components/redaction/BlackoutEditorModal'
+import { ScanActivityTrail } from '../components/scan/ScanActivityTrail'
 import { ScanErrorBanner } from '../components/scan/ScanErrorBanner'
 import { ScanProgressStepper } from '../components/scan/ScanProgressStepper'
 import { TurnstileShield, type TurnstileShieldHandle } from '../components/security/TurnstileShield'
@@ -12,6 +13,7 @@ import { WarmupStatusPill } from '../components/WarmupStatusPill'
 import { ScanResultsWorkspace } from '../components/results/ScanResultsWorkspace'
 import { LeaseDropzone } from '../components/upload/LeaseDropzone'
 import { PageThumbnailStrip } from '../components/upload/PageThumbnailStrip'
+import type { ScanActivityStatus } from '../schemas/scanActivity'
 import { useLeaseScan } from '../hooks/useLeaseScan'
 import { useUploadStaging } from '../hooks/useUploadStaging'
 import type { BackendWarmupState } from '../hooks/useBackendWarmup'
@@ -29,6 +31,8 @@ export interface ScanPageProps {
   /** Notifies the future scan workspace whenever a payload becomes ready. */
   readonly onReadyToScan?: (payload: PreparedUploadPayload) => void
 }
+
+const ACTIVITY_COMPLETION_PAUSE_MS = 650
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -122,8 +126,13 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   const leaseScan = useLeaseScan()
   const turnstileRef = useRef<TurnstileShieldHandle>(null)
   const scanProgressRef = useRef<HTMLDivElement>(null)
+  const previousActivityStatusRef = useRef<ScanActivityStatus | null>(null)
   const [activePageNumber, setActivePageNumber] = useState<number | null>(null)
+  const [activityDisclosureOpen, setActivityDisclosureOpen] = useState(false)
   const activePage = staging.pages.find((page) => page.pageNumber === activePageNumber)
+  const activityStatus = leaseScan.state.activity?.status ?? null
+  const activityIsOpen =
+    activityStatus !== null && activityStatus !== 'completed' ? true : activityDisclosureOpen
   const isScanning =
     leaseScan.state.status === 'verifying_turnstile' || leaseScan.state.status === 'streaming'
 
@@ -142,11 +151,64 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   }, [isScanning])
 
   useEffect(() => {
+    const previousStatus = previousActivityStatusRef.current
+    previousActivityStatusRef.current = activityStatus
+
+    if (activityStatus === null) {
+      setActivityDisclosureOpen(false)
+      return
+    }
+    if (activityStatus !== 'completed') {
+      setActivityDisclosureOpen(true)
+      return
+    }
+    if (previousStatus !== 'running') {
+      setActivityDisclosureOpen(false)
+      return
+    }
+
+    setActivityDisclosureOpen(true)
+    let findingsScrollTimer: number | undefined
+    const collapseTimer = window.setTimeout(() => {
+      setActivityDisclosureOpen(false)
+      findingsScrollTimer = window.setTimeout(() => {
+        const findingsHeading = document.getElementById('findings-list-title')
+        if (!(findingsHeading instanceof HTMLElement)) return
+
+        const prefersReducedMotion =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        findingsHeading.focus({ preventScroll: true })
+        findingsHeading.scrollIntoView?.({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          block: 'start',
+        })
+      }, 0)
+    }, ACTIVITY_COMPLETION_PAUSE_MS)
+
+    return () => {
+      window.clearTimeout(collapseTimer)
+      if (findingsScrollTimer !== undefined) window.clearTimeout(findingsScrollTimer)
+    }
+  }, [activityStatus])
+
+  useEffect(() => {
     if (staging.preparedPayload) onReadyToScan?.(staging.preparedPayload)
   }, [onReadyToScan, staging.preparedPayload])
 
   const handleRedactionSave = (result: BlackoutEditorSaveResult) => staging.saveRedaction(result)
-  const handleScan = () => void leaseScan.startScan(staging.preparedPayload, turnstileRef.current)
+  const handleScan = () => {
+    previousActivityStatusRef.current = 'running'
+    setActivityDisclosureOpen(true)
+    void leaseScan.startScan(staging.preparedPayload, turnstileRef.current)
+  }
+  const handleActivityOpenChange = (open: boolean) => {
+    if (activityStatus !== null && activityStatus !== 'completed') {
+      setActivityDisclosureOpen(true)
+      return
+    }
+    setActivityDisclosureOpen(open)
+  }
   const handleClearScan = () => {
     setActivePageNumber(null)
     leaseScan.clearScan(turnstileRef.current)
@@ -278,13 +340,47 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
             event={leaseScan.state.status === 'streaming' ? leaseScan.state.progress : null}
             onCancel={leaseScan.cancelScan}
           />
+          {leaseScan.state.activity && (
+            <ScanActivityTrail
+              activity={leaseScan.state.activity}
+              onOpenChange={handleActivityOpenChange}
+              open={activityIsOpen}
+            />
+          )}
         </div>
       )}
       {leaseScan.state.status === 'error' && (
-        <ScanErrorBanner error={leaseScan.state.error} onRetry={handleScan} />
+        <>
+          <ScanErrorBanner error={leaseScan.state.error} onRetry={handleScan} />
+          <ScanActivityTrail
+            activity={leaseScan.state.activity}
+            onClear={handleClearScan}
+            onOpenChange={handleActivityOpenChange}
+            open={activityIsOpen}
+            showClearButton
+          />
+        </>
+      )}
+      {(leaseScan.state.status === 'cancelled' || leaseScan.state.status === 'interrupted') && (
+        <ScanActivityTrail
+          activity={leaseScan.state.activity}
+          onClear={handleClearScan}
+          onOpenChange={handleActivityOpenChange}
+          open={activityIsOpen}
+          showClearButton
+        />
       )}
       {leaseScan.state.status === 'results' && (
-        <ScanResultsWorkspace report={leaseScan.state.report} onClearScan={handleClearScan} />
+        <>
+          {leaseScan.state.activity && (
+            <ScanActivityTrail
+              activity={leaseScan.state.activity}
+              onOpenChange={handleActivityOpenChange}
+              open={activityIsOpen}
+            />
+          )}
+          <ScanResultsWorkspace report={leaseScan.state.report} onClearScan={handleClearScan} />
+        </>
       )}
 
       {activePage?.mode === 'pdf' && staging.pdfSession && (

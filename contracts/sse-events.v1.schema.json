@@ -597,6 +597,43 @@
       "title": "SseExtractingEvent",
       "type": "object"
     },
+    "SsePageDecision": {
+      "additionalProperties": false,
+      "description": "A privacy-safe page disposition suitable for the live activity trail.",
+      "properties": {
+        "outcome": {
+          "enum": [
+            "kept",
+            "skipped"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "page_number": {
+          "maximum": 15,
+          "minimum": 1,
+          "title": "Page Number",
+          "type": "integer"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkipReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "page_number",
+        "outcome",
+        "reason"
+      ],
+      "title": "SsePageDecision",
+      "type": "object"
+    },
     "SseQueuedEvent": {
       "additionalProperties": false,
       "properties": {
@@ -632,6 +669,14 @@
           "title": "Message",
           "type": "string"
         },
+        "page_decisions": {
+          "items": {
+            "$ref": "#/$defs/SsePageDecision"
+          },
+          "maxItems": 15,
+          "title": "Page Decisions",
+          "type": "array"
+        },
         "skipped_pages": {
           "maximum": 15,
           "minimum": 0,
@@ -654,7 +699,8 @@
         "stage",
         "message",
         "valid_pages",
-        "skipped_pages"
+        "skipped_pages",
+        "page_decisions"
       ],
       "title": "SseTriagingPagesEvent",
       "type": "object"

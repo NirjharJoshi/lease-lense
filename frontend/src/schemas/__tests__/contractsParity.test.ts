@@ -98,6 +98,10 @@ describe('SSE event contract parity', () => {
         message: 'Checking lease pages.',
         valid_pages: 1,
         skipped_pages: 1,
+        page_decisions: [
+          { page_number: 1, outcome: 'kept', reason: null },
+          { page_number: 2, outcome: 'skipped', reason: 'unreadable_blurry' },
+        ],
       },
     },
     {
@@ -131,6 +135,30 @@ describe('SSE event contract parity', () => {
         message: 'Checking the upload.',
         total_pages: 2,
         unexpected_field: true,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('rejects inconsistent triage totals and free-form skip reasons', () => {
+    expect(
+      SseEventSchema.safeParse({
+        stage: 'triaging_pages',
+        message: 'Checking lease pages.',
+        valid_pages: 1,
+        skipped_pages: 1,
+        page_decisions: [
+          { page_number: 1, outcome: 'kept', reason: null },
+          { page_number: 2, outcome: 'skipped', reason: 'private model explanation' },
+        ],
+      }).success,
+    ).toBe(false)
+    expect(
+      SseEventSchema.safeParse({
+        stage: 'triaging_pages',
+        message: 'Checking lease pages.',
+        valid_pages: 2,
+        skipped_pages: 0,
+        page_decisions: [{ page_number: 1, outcome: 'kept', reason: null }],
       }).success,
     ).toBe(false)
   })

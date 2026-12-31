@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NormalizedHttpError } from '../../../schemas/httpErrors'
 import type { SseErrorEvent } from '../../../schemas/sseEvents'
+import type { ScanActivityRecord } from '../../../schemas/scanActivity'
+import { ScanActivityTrail } from '../ScanActivityTrail'
 import { ScanErrorBanner } from '../ScanErrorBanner'
 import { ScanProgressStepper } from '../ScanProgressStepper'
 
@@ -55,6 +57,11 @@ describe('ScanProgressStepper', () => {
           message: 'Filtering pages.',
           valid_pages: 2,
           skipped_pages: 1,
+          page_decisions: [
+            { page_number: 1, outcome: 'kept', reason: null },
+            { page_number: 2, outcome: 'kept', reason: null },
+            { page_number: 3, outcome: 'skipped', reason: 'unreadable_blurry' },
+          ],
         }}
         onCancel={onCancel}
       />,
@@ -94,6 +101,55 @@ describe('ScanProgressStepper', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel Scan' }))
 
     expect(onCancel).toHaveBeenCalledOnce()
+  })
+})
+
+describe('ScanActivityTrail', () => {
+  it('keeps a failed trail collapsed by default and exposes every safe page outcome', () => {
+    const activity: ScanActivityRecord = {
+      schema_version: '1.0.0',
+      status: 'failed',
+      updated_at: '2026-12-31T12:00:00.000Z',
+      events: [
+        { type: 'started', occurred_at: '2026-12-31T12:00:00.000Z' },
+        {
+          type: 'triaging_pages',
+          occurred_at: '2026-12-31T12:00:01.000Z',
+          valid_pages: 1,
+          skipped_pages: 1,
+          page_decisions: [
+            { page_number: 1, outcome: 'kept', reason: null },
+            { page_number: 2, outcome: 'skipped', reason: 'unreadable_blurry' },
+          ],
+        },
+        {
+          type: 'failed',
+          occurred_at: '2026-12-31T12:00:02.000Z',
+          error_code: 'INTERNAL_ERROR',
+          retryable: true,
+        },
+      ],
+    }
+    const onClear = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <ScanActivityTrail
+        activity={activity}
+        onClear={onClear}
+        onOpenChange={onOpenChange}
+        open
+        showClearButton
+      />,
+    )
+
+    const details = screen.getByText('Scan activity').closest('details')
+    expect(details?.open).toBe(true)
+    expect(screen.getByText('Failed')).toBeTruthy()
+    expect(screen.getByText('Page 1')).toBeTruthy()
+    expect(screen.getByText('Kept for review')).toBeTruthy()
+    expect(screen.getByText('Page 2')).toBeTruthy()
+    expect(screen.getByText('Skipped: too blurry or unreadable')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
   })
 })
 

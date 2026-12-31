@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ScanReportSchema, SkippedPageSchema } from './scanReport'
+import { ScanReportSchema, SkipReasonSchema, SkippedPageSchema } from './scanReport'
 
 export const SseErrorCodeSchema = z.enum([
   'QUEUE_TIMEOUT',
@@ -30,12 +30,50 @@ export const SseExtractingEventSchema = z.strictObject({
   vision_pages: z.number().int().min(0).max(15),
 })
 
-export const SseTriagingPagesEventSchema = z.strictObject({
-  stage: z.literal('triaging_pages'),
-  message: z.string().min(1),
-  valid_pages: z.number().int().min(0).max(15),
-  skipped_pages: z.number().int().min(0).max(15),
-})
+export const SsePageDecisionSchema = z
+  .strictObject({
+    page_number: z.number().int().min(1).max(15),
+    outcome: z.enum(['kept', 'skipped']),
+    reason: SkipReasonSchema.nullable(),
+  })
+  .superRefine((decision, context) => {
+    if (decision.outcome === 'kept' && decision.reason !== null) {
+      context.addIssue({ code: 'custom', message: 'Kept pages cannot have a skip reason.' })
+    }
+    if (decision.outcome === 'skipped' && decision.reason === null) {
+      context.addIssue({ code: 'custom', message: 'Skipped pages need a fixed reason.' })
+    }
+  })
+
+export const SseTriagingPagesEventSchema = z
+  .strictObject({
+    stage: z.literal('triaging_pages'),
+    message: z.string().min(1),
+    valid_pages: z.number().int().min(0).max(15),
+    skipped_pages: z.number().int().min(0).max(15),
+    page_decisions: z.array(SsePageDecisionSchema).max(15),
+  })
+  .superRefine((event, context) => {
+    const pageNumbers = event.page_decisions.map((decision) => decision.page_number)
+    if (new Set(pageNumbers).size !== pageNumbers.length) {
+      context.addIssue({ code: 'custom', message: 'Page decisions must be unique.' })
+    }
+    if (
+      event.page_decisions.filter((decision) => decision.outcome === 'kept').length !==
+      event.valid_pages
+    ) {
+      context.addIssue({ code: 'custom', message: 'Kept page count does not match valid_pages.' })
+    }
+    if (
+      event.page_decisions.filter((decision) => decision.outcome === 'skipped').length !==
+      event.skipped_pages
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Skipped page count does not match skipped_pages.',
+      })
+    }
+  })
 
 export const SseAnalyzingClausesEventSchema = z.strictObject({
   stage: z.literal('analyzing_clauses'),
@@ -72,6 +110,7 @@ export type SseErrorCode = z.infer<typeof SseErrorCodeSchema>
 export type SseQueuedEvent = z.infer<typeof SseQueuedEventSchema>
 export type SseValidatingEvent = z.infer<typeof SseValidatingEventSchema>
 export type SseExtractingEvent = z.infer<typeof SseExtractingEventSchema>
+export type SsePageDecision = z.infer<typeof SsePageDecisionSchema>
 export type SseTriagingPagesEvent = z.infer<typeof SseTriagingPagesEventSchema>
 export type SseAnalyzingClausesEvent = z.infer<typeof SseAnalyzingClausesEventSchema>
 export type SseVerifyingQuotesEvent = z.infer<typeof SseVerifyingQuotesEventSchema>

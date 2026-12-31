@@ -102,7 +102,7 @@ Once edge checks pass, FastAPI returns an `EventSourceResponse` (`sse-starlette`
 | `queued`            | No        | `{"stage":"queued","message":"Scanner busy, waiting for next available slot...","wait_timeout_seconds":20}`                          | Emitted only if `asyncio.Semaphore(MAX_CONCURRENT_SCANS)` is currently saturated.           |
 | `validating`        | No        | `{"stage":"validating","message":"Checking document pages and structure...","total_pages":6}`                                        | PDF/photo integrity and page-count verification complete.                                   |
 | `extracting`        | No        | `{"stage":"extracting","message":"Reading text, tables, and visual layouts...","pages_processed":6,"text_pages":4,"vision_pages":2}` | Hybrid `pdfplumber` + `pypdfium2` + `override_page_<n>` merge & pre-LLM PII scrub complete. |
-| `triaging_pages`    | No        | `{"stage":"triaging_pages","message":"Filtering valid English lease pages...","valid_pages":5,"skipped_pages":1}`                    | Stage-1 batched triage finished; skipped pages identified.                                  |
+| `triaging_pages`    | No        | `{"stage":"triaging_pages","message":"Filtering valid English lease pages...","valid_pages":5,"skipped_pages":1,"page_decisions":[{"page_number":1,"outcome":"kept","reason":null},{"page_number":6,"outcome":"skipped","reason":"unreadable_blurry"}]}` | Stage-1 batched triage finished; every uploaded page has a safe kept/skipped outcome and fixed skip reason. Free-form model notes are never included in the activity trail. |
 | `analyzing_clauses` | No        | `{"stage":"analyzing_clauses","message":"Scanning clauses for hidden traps and missing safeguards..."}`                              | Stage-2 single-call multimodal analysis running via OpenRouter under provider/account policy; no request-level ZDR override.                          |
 | `verifying_quotes`  | No        | `{"stage":"verifying_quotes","message":"Cross-checking quoted clauses and scrubbing PII..."}`                                        | Server-side `rapidfuzz` quote check + output PII sanitizer running.                         |
 | `done`              | **Yes**   | Full canonical **`ScanReport`** JSON (Section 3.1)                                                                                   | Stream closes cleanly; FE persists to `sessionStorage` and renders report.                  |
@@ -307,8 +307,10 @@ class ScanReport(BaseModel):
 
 - `frontend/src/schemas/scanReport.ts` mirrors `ScanReport` 1:1 in `zod`.
 - On `done` event, FE validates `ScanReportSchema.parse(payload)` before saving under `sessionStorage.setItem("rrs_active_report_v1", JSON.stringify(report))`.
-- **"Clear Scan"** removes `rrs_active_report_v1`, resets React state, revokes all `ObjectURL`s, and calls `turnstileRef.current?.reset()`.
-- **"Download Report JSON"** exports `rent-scan-<scan_id-short>.json` directly from the validated object (future V1.1 Diff input).
+- The FE stores a separate, versioned, schema-validated activity record at `rrs_scan_activity_v1`. It contains only fixed phase identifiers, safe page counts/outcomes, timestamps, terminal status, and safe error codes; it never contains lease text, quotes, or free-form model rationale.
+- Successful, failed, and cancelled activity trails survive refresh in the current browser session. A stored `running` trail is restored as `interrupted` because the stream is not resumed. A new scan replaces the previous trail.
+- **"Clear Scan"** removes `rrs_active_report_v1` and `rrs_scan_activity_v1`, resets React state, revokes all `ObjectURL`s, and calls `turnstileRef.current?.reset()`.
+- **"Download Report JSON"** exports `rent-scan-<scan_id-short>.json` directly from the validated `ScanReport`; it does not include activity history (future V1.1 Diff input).
 
 ### 3.3 `in_residential_11m_v1` Rulebook Specification
 
@@ -542,5 +544,7 @@ Designed to stay well within iOS Safari's strict total Canvas memory ceiling:
 - Check `response.ok` first:
   - If `!response.ok` (e.g., `403`, `413`, `422`, `429`): parse JSON `{ error_code, message, retry_after_seconds }`, show inline error UI, and stop.
   - If `response.ok` (`200 OK`, `text/event-stream`): stream `response.body.getReader()` decoded with `new TextDecoder()` into `createParser` (`eventsource-parser`).
-- Map `event.event` (`queued`, `validating`, `extracting`, `triaging_pages`, `analyzing_clauses`, `verifying_quotes`, `done`, `error`) directly to the progress stepper state.
-- Provide an active **"Cancel Scan"** button wired to `abortController.abort()`, which cleanly triggers backend disconnect cancellation (`request.is_disconnected()`).
+- Map `event.event` (`queued`, `validating`, `extracting`, `triaging_pages`, `analyzing_clauses`, `verifying_quotes`, `done`, `error`) to both the current progress state and the curated activity trail.
+- The phase-aware Lease Lense loader uses an abstract lease page and moving reading lens; it shows an indeterminate animation and explicit phase text, never a fabricated percentage. The activity disclosure remains open while a scan is running; after successful completion it stays open briefly, then collapses and scrolls/focuses **What to review**. Failed, cancelled, and interrupted trails remain open.
+- `triaging_pages.page_decisions[]` lists every uploaded page with `outcome="kept"` or `outcome="skipped"` and a fixed `SkipReason` only for skipped pages.
+- Provide an active **"Cancel Scan"** button wired to `abortController.abort()`. The FE records a cancelled terminal activity locally because client disconnects do not produce an SSE terminal event.
