@@ -83,7 +83,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
     )
     .toBe(true)
 
-  await page.getByRole('button', { name: 'Blackout / Redact' }).first().click()
+  await page.getByRole('button', { name: 'Open page 1 to hide details' }).click()
   const editor = page.getByRole('dialog', { name: 'Blackout redaction · Page 1' })
   const drawingArea = editor.getByRole('application', { name: 'Redaction drawing area' })
   await expect(editor.getByLabel('Page 1 redaction canvas')).toBeVisible()
