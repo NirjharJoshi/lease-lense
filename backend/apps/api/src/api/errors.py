@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from api.observability.logger import log_event
+from api.observability.logger import SAFE_VALIDATION_ERROR_TYPES, log_event
 
 
 class HttpErrorCode(StrEnum):
@@ -54,22 +54,27 @@ class ApiHttpError(Exception):
         self.status_code = _HTTP_STATUS_BY_ERROR_CODE[error_code]
 
 
+_MAX_VALIDATION_LOG_ENTRIES = 10
+_MAX_VALIDATION_LOCATION_DEPTH = 8
+
+
 def sanitize_validation_errors(
     exc: RequestValidationError | ValidationError,
 ) -> list[str]:
-    """Return only validation locations and error types, never submitted values."""
+    """Summarize validation failures without serializing input-controlled field names."""
     sanitized: list[str] = []
-    for detail in exc.errors():
+    for detail in exc.errors()[:_MAX_VALIDATION_LOG_ENTRIES]:
         location = detail.get("loc", ())
-        if not isinstance(location, (tuple, list)):
-            location = ()
-        location_parts = [
-            str(part) if isinstance(part, (str, int)) else type(part).__name__ for part in location
-        ]
+        depth = len(location) if isinstance(location, (tuple, list)) else 0
+        safe_depth = min(depth, _MAX_VALIDATION_LOCATION_DEPTH)
+
         error_type = detail.get("type")
-        safe_error_type = error_type if isinstance(error_type, str) else "unknown"
-        safe_location = ".".join(location_parts) or "unknown"
-        sanitized.append(f"{safe_location}: {safe_error_type}")
+        safe_error_type = (
+            error_type
+            if isinstance(error_type, str) and error_type in SAFE_VALIDATION_ERROR_TYPES
+            else "unknown"
+        )
+        sanitized.append(f"depth_{safe_depth}: {safe_error_type}")
     return sanitized
 
 
@@ -99,6 +104,7 @@ async def _handle_api_http_error(_request: Request, exc: Exception) -> JSONRespo
         "http_error",
         error_code=exc.error_code.value,
         http_status=exc.status_code,
+        stage="http",
     )
     return _error_response(
         error_code=exc.error_code,
@@ -116,7 +122,9 @@ async def _handle_request_validation_error(_request: Request, exc: Exception) ->
         "WARNING",
         "request_validation_failed",
         error_class=type(exc).__name__,
+        error_code=HttpErrorCode.INVALID_REQUEST.value,
         http_status=400,
+        stage="http",
         validation_locs=sanitize_validation_errors(exc),
     )
     return _error_response(
@@ -134,7 +142,9 @@ async def _handle_pydantic_validation_error(_request: Request, exc: Exception) -
         "ERROR",
         "validation_failed",
         error_class=type(exc).__name__,
+        error_code=HttpErrorCode.INTERNAL_ERROR.value,
         http_status=500,
+        stage="validation",
         validation_locs=sanitize_validation_errors(exc),
     )
     return _error_response(
@@ -149,7 +159,9 @@ async def _handle_unexpected_error(_request: Request, exc: Exception) -> JSONRes
         "ERROR",
         "unhandled_exception",
         error_class=type(exc).__name__,
+        error_code=HttpErrorCode.INTERNAL_ERROR.value,
         http_status=500,
+        stage="http",
     )
     return _error_response(
         error_code=HttpErrorCode.INTERNAL_ERROR,

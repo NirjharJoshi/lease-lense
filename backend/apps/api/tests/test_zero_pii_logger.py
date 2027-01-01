@@ -26,7 +26,7 @@ def test_log_event_drops_forbidden_fields_and_emits_json(
 ) -> None:
     log_event(
         "INFO",
-        "scan_started",
+        "scan_completed",
         scan_id="00000000-0000-4000-8000-000000000001",
         stage="validating",
         ip="203.0.113.8",
@@ -39,7 +39,7 @@ def test_log_event_drops_forbidden_fields_and_emits_json(
 
     record = _parse_single_line(capsys.readouterr().out)
     assert record["level"] == "INFO"
-    assert record["event"] == "scan_started"
+    assert record["event"] == "scan_completed"
     assert record["stage"] == "validating"
     assert record["scan_id"] == "00000000-0000-4000-8000-000000000001"
     assert "ip" not in record
@@ -61,6 +61,29 @@ def test_log_event_drops_forbidden_fields_and_emits_json(
     )
 
 
+def test_log_event_drops_untrusted_allowlisted_values(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    log_event(
+        "ERROR",
+        "private-event-canary",
+        stage="private-stage-canary",
+        error_code="private-error-canary",
+        error_class="private-error-class-canary",
+        validation_locs=["depth_2: private-canary"],
+        http_status=True,
+    )
+
+    record = _parse_single_line(capsys.readouterr().out)
+    assert record["event"] == "invalid_log_event"
+    assert "stage" not in record
+    assert "error_code" not in record
+    assert "error_class" not in record
+    assert "validation_locs" not in record
+    assert "http_status" not in record
+    assert "canary" not in json.dumps(record)
+
+
 def test_formatter_omits_message_exception_and_unallowlisted_record_fields() -> None:
     record = logging.LogRecord(
         name="test",
@@ -74,7 +97,7 @@ def test_formatter_omits_message_exception_and_unallowlisted_record_fields() -> 
     record.event = "scan_failed"
     record.error_code = "INTERNAL_ERROR"
     record.error_class = "ValueError"
-    record.validation_locs = ["findings.0.severity: enum"]
+    record.validation_locs = ["depth_3: enum"]
     record.lease_text = "raw-lease-canary"
     record.traceback = "raw-traceback-canary"
     record.exc_info = (ValueError, ValueError("raw-exception-canary"), None)
@@ -85,7 +108,7 @@ def test_formatter_omits_message_exception_and_unallowlisted_record_fields() -> 
     assert payload["event"] == "scan_failed"
     assert payload["error_code"] == "INTERNAL_ERROR"
     assert payload["error_class"] == "ValueError"
-    assert payload["validation_locs"] == ["findings.0.severity: enum"]
+    assert payload["validation_locs"] == ["depth_3: enum"]
     serialized = json.dumps(payload)
     assert "raw-message-canary" not in serialized
     assert "raw-lease-canary" not in serialized
@@ -93,9 +116,25 @@ def test_formatter_omits_message_exception_and_unallowlisted_record_fields() -> 
     assert "raw-exception-canary" not in serialized
 
 
+def test_formatter_sanitizes_values_even_for_allowlisted_keys() -> None:
+    record = logging.LogRecord("test", logging.ERROR, __file__, 1, "ignored", (), None)
+    record.levelname = "private-level-canary"
+    record.event = "private-event-canary"
+    record.error_code = "private-error-canary"
+    record.validation_locs = ["depth_2: private-canary"]
+
+    payload = json.loads(AllowlistJsonFormatter().format(record))
+
+    assert payload["level"] == "ERROR"
+    assert payload["event"] == "invalid_log_event"
+    assert "error_code" not in payload
+    assert "validation_locs" not in payload
+    assert "canary" not in json.dumps(payload)
+
+
 def test_formatter_generates_iso8601_utc_timestamp() -> None:
     record = logging.LogRecord("test", logging.INFO, __file__, 1, "ignored", (), None)
-    record.event = "stage_completed"
+    record.event = "scan_completed"
 
     payload = json.loads(AllowlistJsonFormatter().format(record))
     timestamp = datetime.fromisoformat(payload["ts"].replace("Z", "+00:00"))
@@ -118,6 +157,6 @@ def test_log_event_accepts_only_supported_levels(
 
 def test_log_event_rejects_unsupported_level(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(ValueError, match="INFO, WARNING, ERROR"):
-        log_event("DEBUG", "scan_started")
+        log_event("DEBUG", "scan_completed")
 
     assert capsys.readouterr().out == ""

@@ -8,7 +8,7 @@ from api.errors import ApiHttpError, HttpErrorCode, register_error_handlers
 from api.observability.logger import ALLOWED_LOG_KEYS
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 _ERROR_CASES = [
     (HttpErrorCode.INVALID_REQUEST, 400),
@@ -98,8 +98,10 @@ def test_request_validation_response_and_logs_omit_submitted_input(
     assert canary not in logs
     records = _parse_logs(logs)
     assert records[0]["error_class"] == "RequestValidationError"
+    assert records[0]["error_code"] == "INVALID_REQUEST"
     assert records[0]["http_status"] == 400
-    assert records[0]["validation_locs"]
+    assert records[0]["stage"] == "http"
+    assert records[0]["validation_locs"] == ["depth_2: int_parsing"]
 
 
 def test_pydantic_validation_response_and_logs_omit_input_and_traceback(
@@ -130,8 +132,38 @@ def test_pydantic_validation_response_and_logs_omit_input_and_traceback(
     assert canary not in logs
     records = _parse_logs(logs)
     assert records[0]["error_class"] == "ValidationError"
+    assert records[0]["error_code"] == "INTERNAL_ERROR"
     assert records[0]["http_status"] == 500
-    assert records[0]["validation_locs"] == ["account_number: int_parsing"]
+    assert records[0]["stage"] == "validation"
+    assert records[0]["validation_locs"] == ["depth_1: int_parsing"]
+
+
+def test_validation_logs_redact_input_controlled_field_names(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class Payload(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        accepted: str
+
+    canary = "tenant-pii-canary-field-name"
+    with pytest.raises(ValidationError) as validation_error:
+        Payload.model_validate({"accepted": "ok", canary: "untrusted-value"})
+
+    app = _app_with_handlers()
+
+    @app.get("/validate")
+    async def validate_payload() -> None:
+        raise validation_error.value
+
+    response = TestClient(app).get("/validate")
+    logs = capsys.readouterr().out
+
+    assert response.status_code == 500
+    assert canary not in response.text
+    assert canary not in logs
+    records = _parse_logs(logs)
+    assert records[0]["validation_locs"] == ["depth_1: extra_forbidden"]
 
 
 def test_unhandled_exception_returns_generic_500_without_raw_exception(
@@ -155,4 +187,6 @@ def test_unhandled_exception_returns_generic_500_without_raw_exception(
     assert "unhandled-pii-canary" not in logs
     records = _parse_logs(logs)
     assert records[0]["error_class"] == "RuntimeError"
+    assert records[0]["error_code"] == "INTERNAL_ERROR"
     assert records[0]["http_status"] == 500
+    assert records[0]["stage"] == "http"
