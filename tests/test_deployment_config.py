@@ -14,10 +14,6 @@ except ModuleNotFoundError:
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TEST_SITE_KEY = "1x00000000000000000000AA"
-TEST_SECRET_KEY = "1x0000000000000000000000000000000AA"
-
-
 class DeploymentConfigTests(unittest.TestCase):
     def compose_config(self, *, redis: bool = False) -> dict:
         if shutil.which("docker") is None:
@@ -26,14 +22,7 @@ class DeploymentConfigTests(unittest.TestCase):
         if redis:
             command.extend(["--profile", "redis"])
         command.extend(["config", "--format", "json"])
-        env = {
-            **os.environ,
-            "LLM_MODE": "mock",
-            "RATE_LIMIT_BACKEND": "memory",
-            "OPENROUTER_API_KEY_LEASE_LENSE": "",
-            "UPSTASH_REDIS_REST_URL": "http://redis-rest:80",
-            "UPSTASH_REDIS_REST_TOKEN": "local-dev-token",
-        }
+        env = dict(os.environ)
         result = subprocess.run(
             command,
             cwd=ROOT,
@@ -66,15 +55,12 @@ class DeploymentConfigTests(unittest.TestCase):
         self.assertEqual(api["build"]["context"], str(ROOT / "backend"))
         self.assertEqual(api["build"]["dockerfile"], "apps/api/Dockerfile")
         self.assertEqual(frontend["build"]["dockerfile"], "Dockerfile.dev")
-        self.assertEqual(api["environment"]["APP_ENV"], "development")
-        self.assertEqual(api["environment"]["LLM_MODE"], "mock")
-        self.assertEqual(api["environment"]["RATE_LIMIT_BACKEND"], "memory")
-        self.assertEqual(api["environment"]["ALLOWED_ORIGINS"], "http://localhost:5173")
-        self.assertEqual(api["environment"]["TURNSTILE_SECRET_KEY"], TEST_SECRET_KEY)
-        self.assertEqual(frontend["environment"]["VITE_TURNSTILE_SITE_KEY"], TEST_SITE_KEY)
-        self.assertEqual(frontend["environment"]["VITE_API_BASE_URL"], "http://localhost:8000")
         self.assertEqual(frontend["ports"][0]["published"], "5173")
         self.assertEqual(api["ports"][0]["published"], "8000")
+        compose_source = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("path: ./backend/.env", compose_source)
+        self.assertIn("path: ./frontend/.env", compose_source)
+        self.assertEqual(compose_source.count("required: false"), 2)
 
     def test_optional_redis_profile_exposes_upstash_compatible_rest_proxy(self) -> None:
         services = self.compose_config(redis=True)["services"]
@@ -87,14 +73,10 @@ class DeploymentConfigTests(unittest.TestCase):
             services["redis-rest"]["environment"]["SRH_CONNECTION_STRING"],
             "redis://redis:6379",
         )
-        self.assertEqual(
-            services["redis-rest"]["environment"]["SRH_TOKEN"],
-            services["api"]["environment"]["UPSTASH_REDIS_REST_TOKEN"],
-        )
-        self.assertEqual(
-            services["api"]["environment"]["UPSTASH_REDIS_REST_URL"],
-            "http://redis-rest:80",
-        )
+        self.assertEqual(services["redis-rest"]["environment"]["SRH_TOKEN"], "local-dev-token")
+        backend_env_example = (ROOT / "backend/.env.example").read_text(encoding="utf-8")
+        self.assertIn("UPSTASH_REDIS_REST_URL=http://redis-rest:80", backend_env_example)
+        self.assertIn("UPSTASH_REDIS_REST_TOKEN=local-dev-token", backend_env_example)
 
     @unittest.skipIf(yaml is None, "Install PyYAML to parse the Render blueprint")
     def test_render_blueprint_filters_builds_and_requires_production_credentials(self) -> None:

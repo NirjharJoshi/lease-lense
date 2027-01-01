@@ -30,7 +30,7 @@ class ApiSettings(BaseSettings):
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def parse_allowed_origins(cls, value: str | list[str]) -> list[str]:
-        """Parse the comma-separated origin format used by `.env.example`."""
+        """Parse the comma-separated origin format used by `backend/.env.example`."""
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value

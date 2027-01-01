@@ -17,7 +17,7 @@ features:
   - F09
   tasks:
   - id: F01-T01
-    title: Initialize MIT monorepo root, .env.example, and Makefile DX targets
+    title: Initialize MIT monorepo root, service env examples, and Makefile DX targets
     type: infra
     depends_on: []
     blocks:
@@ -38,14 +38,16 @@ features:
     acceptance_criteria:
     - Root LICENSE contains the standard MIT License text, and .gitignore ignores
       .env, .venv, node_modules, dist, and pytest/mypy caches.
-    - .env.example ships with zero real secrets and sets APP_ENV=development, LLM_MODE=mock,
-      RATE_LIMIT_BACKEND=memory, Cloudflare always-pass Turnstile test keys (1x00000000000000000000AA
-      / 1x0000000000000000000000000000000AA), ALLOWED_ORIGINS=http://localhost:5173,
-      and IP_HASH_SALT=local-dev-salt-change-in-prod.
+    - backend/.env.example ships with zero real secrets and sets APP_ENV=development,
+      LLM_MODE=mock, RATE_LIMIT_BACKEND=memory, the Turnstile test secret, local origins,
+      and backend model-routing defaults.
+    - frontend/.env.example contains only public VITE_API_BASE_URL and Turnstile site-key
+      settings; backend credentials never enter frontend build variables.
     - Root Makefile defines setup, dev, dev-be, dev-fe, sync-contracts, test, lint,
       and stress-512m phony targets, and contracts/ directory is initialized.
-    verification_command: test -f LICENSE && test -f .env.example && test -f Makefile
-      && make -n setup dev-be dev-fe sync-contracts test lint
+    verification_command: test -f LICENSE && test -f backend/.env.example && test
+      -f frontend/.env.example && test -f Makefile && make -n setup dev-be dev-fe
+      sync-contracts test lint
     status: done
   - id: F01-T02
     title: Configure Python 3.12+ uv workspace for scanner-core and api packages
@@ -1061,7 +1063,7 @@ features:
       ALLOWED_ORIGINS, MAX_UPLOAD_BYTES (default 15_728_640), TURNSTILE_SECRET_KEY,
       OPENROUTER_API_KEY_LEASE_LENSE, IP_HASH_SALT, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN,
       RATE_LIMIT_DAILY_MAX, EMERGENCY_RATE_LIMIT_HOURLY_MAX, MAX_CONCURRENT_SCANS,
-      and QUEUE_TIMEOUT_SECONDS with safe local dev defaults matching .env.example.
+      and QUEUE_TIMEOUT_SECONDS with safe local dev defaults matching backend/.env.example.
     - 'validate_production_boot_guard(settings) raises RuntimeError when APP_ENV ==
       ''production'' and any of the following hold: LLM_MODE != ''openrouter''; TURNSTILE_SECRET_KEY
       is empty or starts with Cloudflare test prefixes (''1x0000'', ''2x0000'', ''3x0000'');
@@ -1703,8 +1705,9 @@ features:
     - frontend/package.json includes only MIT/ISC/Apache-2.0 runtime libraries for
       F06 (react-router-dom, lucide-react, react-dropzone, pdfjs-dist) and Tailwind/shadcn
       utility helper frontend/src/lib/utils.ts.
-    - frontend/src/config/env.ts resolves VITE_API_BASE_URL with a clean local development
-      default and strips trailing slashes.
+    - frontend/src/config/env.ts resolves VITE_API_BASE_URL from frontend environment
+      configuration, retains a local development fallback, strips trailing slashes,
+      and rejects missing production configuration.
     - frontend/src/types/upload.ts exports strict constants (MAX_PAGES=15, MAX_TOTAL_BYTES=15728640,
       THUMBNAIL_MAX_WIDTH=240, EDITOR_MAX_EDGE=1600, PHOTO_MAX_EDGE=1800, JPEG_QUALITY=0.85,
       THUMBNAIL_JPEG_QUALITY=0.72), RedactionBox (normalized 0.0..1.0 x,y,w,h), StagedPageItem,

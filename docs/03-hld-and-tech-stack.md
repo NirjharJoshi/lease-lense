@@ -194,10 +194,12 @@ A single MIT-licensed Git monorepo simplifies open-source onboarding, keeps docu
 ```text
 rent-redflag-scanner/
 ├── frontend/                       # React + TS + Vite SPA (Cloudflare Pages root)
+│   ├── .env.example                # Public Vite settings only
 │   ├── src/
 │   ├── package.json
 │   └── Dockerfile.dev
 ├── backend/
+│   ├── .env.example                # Backend-only settings and credentials
 │   ├── pyproject.toml              # uv workspace root
 │   ├── uv.lock                     # Single deterministic Python lockfile
 │   ├── packages/
@@ -211,7 +213,6 @@ rent-redflag-scanner/
 │           └── src/api/
 ├── docs/                           # Architecture & ops docs (01 through 06)
 ├── docker-compose.yml              # One-command local dev (FE + BE + optional local Redis/mock toggle)
-├── .env.example                    # Safe template (zero real keys)
 ├── LICENSE                         # MIT License
 └── AGENTS.md                       # AI coding agent invariants & doc map
 ```

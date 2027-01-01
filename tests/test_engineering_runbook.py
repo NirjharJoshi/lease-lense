@@ -76,6 +76,8 @@ class EngineeringRunbookTests(unittest.TestCase):
         for path in set(
             re.findall(r"(?<=`)(?:docs|backend|frontend|\.github)/[\w./-]+(?=`)", documents)
         ):
+            if path.endswith("/.env"):
+                continue  # Service-local runtime files are generated from tracked examples.
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).exists(), path)
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")

@@ -14,13 +14,13 @@ cd lease-lense
 | Workflow                                        | Install locally                                                                                                                                           |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Native (fast reload for frontend and backend)   | Python 3.12+ (`python` must be available for `make test`), [uv](https://docs.astral.sh/uv/getting-started/installation/), Node.js 22 with npm, and `make` |
-| Docker Compose (containerized API and frontend) | Docker Engine/Desktop with the Compose v2 plugin (`docker compose`)                                                                                       |
+| Docker Compose (containerized API and frontend) | Docker Engine/Desktop with Docker Compose v2.24+ (`docker compose`)                                                                                       |
 
 Git is needed for cloning. Check the relevant tools with `uv --version`, `node --version`, `npm --version`, and `python --version` for native development, or `docker compose version` for containers. The backend uses `backend/uv.lock`; the frontend uses `frontend/package-lock.json`.
 
 ## 3A. Native development
 
-1. Install the backend workspace and frontend dependencies, and create a root `.env` from `.env.example` if one does not exist:
+1. Install the backend workspace and frontend dependencies, and create `backend/.env` and `frontend/.env` from their respective examples if missing:
 
    ```sh
    make setup
@@ -36,19 +36,20 @@ Git is needed for cloning. Check the relevant tools with `uv --version`, `node -
 
 3. Try a scan with a synthetic fixture such as `backend/tests/fixtures/leases/lease_01_classic_traps.pdf`. The local defaults use `LLM_MODE=mock`, an in-memory rate limiter, and Cloudflare's public Turnstile **test** keys. An internet connection may still be needed for the Turnstile challenge/site verification.
 
-**Local `.env` behavior:** `make setup` creates root `.env` if missing. `make dev` / `make dev-be` automatically loads it for the backend via uv; if the file is absent, the backend uses its safe built-in mock defaults. For paid live calls, set `LLM_MODE=openrouter` and `OPENROUTER_API_KEY_LEASE_LENSE=your-key` in the ignored root `.env`, then restart `make dev`. Do not put real keys in `.env.example`.
+**Local environment files:** `make setup` creates `backend/.env` and `frontend/.env` if missing. `make dev` / `make dev-be` loads the backend file; Vite reads the frontend file. If either file is absent, both services retain safe local mock defaults. For paid live calls, set `LLM_MODE=openrouter`, `OPENROUTER_API_KEY_LEASE_LENSE`, and the model IDs in the ignored `backend/.env`, then restart the backend. Never put backend credentials in `frontend/.env` or either example file.
 
-The frontend's default development API URL and Turnstile site key also match the local example. To override frontend Vite settings, supply `VITE_API_BASE_URL` / `VITE_TURNSTILE_SITE_KEY` in the environment used to start Vite or in an ignored `frontend/.env.local`; the root `.env` is not automatically read by Vite.
+Set the frontend's API endpoint with `VITE_API_BASE_URL` in `frontend/.env`; Vite requires it for production builds. `VITE_API_BASE_URL` and `VITE_TURNSTILE_SITE_KEY` are public browser settings, not secrets. Restart Vite after changing them.
 
 ## 3B. Docker Compose
 
-1. Optionally copy the example configuration to edit Compose's interpolated settings later:
+1. Optional: copy the service examples to customize the API and frontend containers:
 
    ```sh
-   cp .env.example .env
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env
    ```
 
-   For the default mock/in-memory setup, Compose also works without a `.env` file; the Compose file provides fallback values. You do **not** need to run `make setup` or install Python, uv, or Node on the host.
+   Compose loads these files when present and works without them using safe local defaults. Its optional service `env_file` entries require Docker Compose v2.24 or newer. You do **not** need to run `make setup` or install Python, uv, or Node on the host.
 
 2. Build and start the API and Vite frontend:
 
@@ -60,7 +61,7 @@ The frontend's default development API URL and Turnstile site key also match the
 
 ### Optional local Redis-compatible rate limiting
 
-The Redis profile starts Redis and its REST proxy, but merely enabling the profile does **not** switch the API from the default in-memory limiter. Set `RATE_LIMIT_BACKEND=upstash` in root `.env` (or export it in the shell), then run:
+The Redis profile starts Redis and its REST proxy, but merely enabling the profile does **not** switch the API from the default in-memory limiter. Set `RATE_LIMIT_BACKEND=upstash` in `backend/.env`, then run:
 
 ```sh
 docker compose --profile redis up --build
@@ -79,10 +80,10 @@ The API has **no** volume mounts, and the optional Redis services have **no** da
 
 ## Configuration and safety
 
-- `.env.example` is configured for local use: `APP_ENV=development`, `LLM_MODE=mock`, `RATE_LIMIT_BACKEND=memory`, `ALLOWED_ORIGINS=http://localhost:5173`, and Turnstile test keys. The root `.env` is git-ignored; never commit real API keys or real leases.
-- To opt into **paid live analysis**, set `LLM_MODE=openrouter` and `OPENROUTER_API_KEY_LEASE_LENSE` in root `.env`. Native `make dev` loads it into the backend; Compose interpolates these two settings from root `.env` or the shell. Review provider privacy/ZDR and billing settings before uploading documents; local mock mode is the recommended starting point.
-- Compose only passes variables explicitly listed under `environment:` in `docker-compose.yml`. It hardcodes the development origin and Turnstile test keys; editing those entries in root `.env` alone will **not** change the Compose services. Other example settings (such as concurrency and mock latency) likewise are not forwarded unless added to Compose. Native backend runs load root `.env` automatically when it exists.
-- For hosted deployment, set `OPENROUTER_API_KEY_LEASE_LENSE` and other backend secrets in the hosting platform's secret/environment-variable settings, **not** in a committed `.env` file. `render.yaml` marks these values `sync: false` for entry on Render; the backend receives them as process environment variables. Never put backend API keys in frontend `VITE_` variables, which become visible in the browser.
+- `backend/.env.example` contains safe API defaults (`APP_ENV=development`, `LLM_MODE=mock`, `RATE_LIMIT_BACKEND=memory`, local origins, model IDs, and the Turnstile test secret). `frontend/.env.example` contains only public build settings (`VITE_API_BASE_URL` and the Turnstile site key). Local `.env` files are git-ignored; never commit real API keys or real leases.
+- To opt into **paid live analysis**, set `LLM_MODE=openrouter` and `OPENROUTER_API_KEY_LEASE_LENSE` in `backend/.env`. Native development and Compose load that service file. Review provider privacy/ZDR and billing settings before uploading documents; local mock mode is the recommended starting point.
+- `VITE_API_BASE_URL` is read from `frontend/.env` and is mandatory for production builds. It and `VITE_TURNSTILE_SITE_KEY` are intentionally public browser values. Never put backend API keys in `frontend/.env` or any `VITE_` variable.
+- For hosted deployment, set `OPENROUTER_API_KEY_LEASE_LENSE` and other backend secrets in the hosting platform's secret/environment-variable settings, **not** in a committed `.env` file. `render.yaml` marks these values `sync: false` for entry on Render; the backend receives them as process environment variables. Set the public frontend values in Cloudflare Pages build settings.
 - Production startup deliberately rejects mock mode and Turnstile test credentials. Do not use this local configuration for deployment. See `AGENTS.md` and `docs/05-engineering-ops.md` for the privacy and production requirements.
 
 ## Verify a fresh native checkout

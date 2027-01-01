@@ -17,7 +17,7 @@ features:
       - 'docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails (ADR-026)'
       - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
     key_interfaces_produced:
-      - 'Monorepo layout (frontend/, backend/packages/scanner-core/, backend/apps/api/, contracts/, Makefile, .env.example, LICENSE)'
+      - 'Monorepo layout (frontend/, backend/packages/scanner-core/, backend/apps/api/, frontend/.env.example, backend/.env.example, contracts/, Makefile, LICENSE)'
       - 'Canonical Pydantic v2 models in scanner-core/schemas.py (ScanReport v1.0.0, Finding, NegotiationEdit, OutreachDrafts, PageSummary, SkippedPage, HandwritingWarning, Severity, FindingType, QuoteStatus, ClauseCategory, SkipReason, typed SSE event models)'
       - 'Hexagonal Protocol ports in scanner-core (ExtractedPage, DocumentExtractor, PiiSanitizer, RulebookRegistry, LlmKeyResolver, ReportStore + NoOpReportStore) and apps/api (RateLimiter, RateLimitResult)'
       - 'Contract sync pipeline (backend/scripts/export_contracts.py, contracts/scan-report.v1.schema.json, contracts/sse-events.v1.schema.json, contracts/golden/*.json)'
