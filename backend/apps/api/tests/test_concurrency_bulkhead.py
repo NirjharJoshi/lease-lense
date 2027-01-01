@@ -89,11 +89,24 @@ def test_bulkhead_raises_queue_timeout_without_consuming_a_slot() -> None:
                     pytest.fail("a saturated bulkhead must not admit a scan")
 
             assert bulkhead.snapshot()["active_scans"] == 1
-            assert any(
-                call.args[:2] == ("WARNING", "scan_queue_timeout")
+            timeout_calls = [
+                call
                 for call in log_event.call_args_list
-            )
-            assert all(set(call.kwargs) <= {"duration_ms"} for call in log_event.call_args_list)
+                if call.args[:2] == ("WARNING", "scan_queue_timeout")
+            ]
+            assert len(timeout_calls) == 1
+            timeout_fields = timeout_calls[0].kwargs
+            assert set(timeout_fields) == {
+                "duration_ms",
+                "stage",
+                "error_code",
+                "error_class",
+            }
+            assert isinstance(timeout_fields["duration_ms"], int)
+            assert timeout_fields["duration_ms"] >= 0
+            assert timeout_fields["stage"] == "queued"
+            assert timeout_fields["error_code"] == "QUEUE_TIMEOUT"
+            assert timeout_fields["error_class"] == "QueueTimeoutError"
 
             release_holder.set()
             await holder
