@@ -1146,12 +1146,13 @@ features:
     - 'ApiHttpError renders JSON matching {''error_code'': ..., ''message'': ...,
       ''retry_after_seconds'': ...} (omitting retry_after_seconds when None) and sets
       the ''Retry-After'' response header when retry_after_seconds is provided.'
-    - 'Custom FastAPI handlers for RequestValidationError and pydantic.ValidationError
-      extract only exception class name and ''loc: type'' pairs via sanitize_validation_errors(),
-      strictly stripping ''input''/''input_value'' and raw tracebacks from both HTTP
-      responses and stdout JSON logs.'
+    - Custom FastAPI handlers for RequestValidationError and pydantic.ValidationError
+      emit only safe exception class, stable error code, HTTP status, stage, and bounded
+      validation-depth plus fixed error-type summaries; they omit input values, field
+      names, exception text, and raw tracebacks.
     - Fallback Exception handler returns HTTP 500 INTERNAL_ERROR with a generic message
-      and logs only error_class and http_status=500 without raw exception text.
+      and logs safe error_class, error_code, http_status, and stage without raw exception
+      text.
     - Unit tests in backend/apps/api/tests/test_error_handlers.py verify every status/error_code
       mapping, Retry-After header, and complete stripping of injected PII from ValidationError
       and unhandled Exception outputs.
@@ -1540,6 +1541,9 @@ features:
       (retryable=true).
     - Sanitizes all terminal SSE error payloads so raw stack traces, exception internals,
       and lease document text are never serialized to clients.
+    - Emits safe `scan_pipeline_failed` JSON logs with the mapped error code, safe
+      exception class when available, and last known pipeline stage; it never logs
+      exception text.
     verification_command: cd backend && uv run pytest apps/api/tests/test_sse_bridge.py
       -v
     status: done
@@ -1582,6 +1586,8 @@ features:
     - Always executes a finally block that releases the semaphore slot, clears ValidatedScanRequest
       buffers and intermediate page payloads, calls gc.collect(), and logs allowlist-only
       completion metadata.
+    - Logs queue timeouts and unexpected stream failures with stable error_code, safe
+      error_class, and current stage, while returning only fixed client-safe SSE errors.
     verification_command: cd backend && uv run pytest apps/api/tests/test_scan_sse_stream.py
       -v
     status: done

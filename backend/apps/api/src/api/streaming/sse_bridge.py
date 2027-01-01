@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Literal, cast
 
 from api.concurrency import QueueTimeoutError
+from api.observability.logger import log_event
 from api.routes.scan_admission import ValidatedScanRequest
 from pydantic import BaseModel
 from scanner_core.adapters.openrouter_llm import LlmSchemaValidationError, LlmUpstreamError
@@ -159,16 +160,28 @@ class OffloadedScanRunner:
             )
         )
         terminal_error_emitted = False
+        current_stage = "validating"
 
         async def forward_pipeline_event(payload: SseEventPayload) -> None:
-            nonlocal terminal_error_emitted
+            nonlocal terminal_error_emitted, current_stage
+            if isinstance(payload, SseErrorEvent):
+                terminal_error_emitted = True
+                log_event(
+                    "ERROR" if payload.error_code == SseErrorCode.INTERNAL_ERROR else "WARNING",
+                    "scan_pipeline_failed",
+                    error_code=payload.error_code.value,
+                    stage=current_stage,
+                )
+            else:
+                stage = getattr(payload, "stage", None)
+                if isinstance(stage, str):
+                    current_stage = stage
+
             frame = encode_sse_payload(payload)
             try:
                 await event_sink(frame)
             except Exception as error:
                 raise _SseSinkFailure(error) from None
-            if isinstance(payload, SseErrorEvent):
-                terminal_error_emitted = True
 
         try:
             if request.upload_mode == "pdf":
@@ -194,7 +207,15 @@ class OffloadedScanRunner:
             raise error.original from None
         except Exception as error:
             if not terminal_error_emitted:
-                await event_sink(encode_sse_payload(map_domain_error(error)))
+                error_event = map_domain_error(error)
+                log_event(
+                    "ERROR" if error_event.error_code == SseErrorCode.INTERNAL_ERROR else "WARNING",
+                    "scan_pipeline_failed",
+                    error_code=error_event.error_code.value,
+                    error_class=type(error).__name__,
+                    stage=current_stage,
+                )
+                await event_sink(encode_sse_payload(error_event))
             return None
         return report
 

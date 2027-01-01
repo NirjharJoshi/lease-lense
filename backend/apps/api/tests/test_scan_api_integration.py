@@ -423,7 +423,9 @@ class _SensitiveFailurePipeline:
         raise RuntimeError(f"{_CANARY}: synthetic lease clause")
 
 
-def test_bulkhead_queue_timeout_and_health_snapshot() -> None:
+def test_bulkhead_queue_timeout_and_health_snapshot(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     async def scenario() -> None:
         settings = ApiSettings(
             _env_file=None,
@@ -482,6 +484,15 @@ def test_bulkhead_queue_timeout_and_health_snapshot() -> None:
 
     asyncio.run(scenario())
 
+    records = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert any(
+        record.get("event") == "scan_queue_timeout"
+        and record.get("error_code") == "QUEUE_TIMEOUT"
+        and record.get("error_class") == "QueueTimeoutError"
+        and record.get("stage") == "queued"
+        for record in records
+    )
+
 
 def test_disconnect_cancels_pipeline_releases_slot_and_keeps_quota_consumed() -> None:
     async def scenario() -> None:
@@ -518,6 +529,38 @@ def test_disconnect_cancels_pipeline_releases_slot_and_keeps_quota_consumed() ->
     asyncio.run(scenario())
 
 
+def test_unexpected_stream_setup_error_is_sanitized_and_logged(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class BrokenBulkhead:
+        def is_saturated(self) -> bool:
+            raise RuntimeError(f"{_CANARY}: synthetic server failure")
+
+    async def scenario() -> httpx.Response:
+        async with _running_client() as (client, app):
+            app.state.scan_concurrency_bulkhead = BrokenBulkhead()
+            return await _post_photo(client)
+
+    response = asyncio.run(scenario())
+    events = _events(response)
+    assert [name for name, _payload in events] == ["error"]
+    assert events[0][1]["error_code"] == "INTERNAL_ERROR"
+    assert _CANARY not in response.text
+
+    captured = capsys.readouterr()
+    assert _CANARY not in captured.out
+    assert _CANARY not in captured.err
+    assert "Traceback" not in captured.out
+    records = [json.loads(line) for line in captured.out.splitlines()]
+    assert any(
+        record.get("event") == "scan_stream_failed"
+        and record.get("error_code") == "INTERNAL_ERROR"
+        and record.get("error_class") == "RuntimeError"
+        and record.get("stage") == "validating"
+        for record in records
+    )
+
+
 def test_sse_and_json_logs_hide_pipeline_exception_details(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -537,8 +580,14 @@ def test_sse_and_json_logs_hide_pipeline_exception_details(
     captured = capsys.readouterr()
     assert _CANARY not in captured.out
     assert _CANARY not in captured.err
-    assert "RuntimeError" not in captured.out
+    assert "RuntimeError" not in captured.err
     assert "Traceback" not in captured.out
-    for line in captured.out.splitlines():
-        record = json.loads(line)
-        assert set(record) <= ALLOWED_LOG_KEYS
+    records = [json.loads(line) for line in captured.out.splitlines()]
+    assert all(set(record) <= ALLOWED_LOG_KEYS for record in records)
+    assert any(
+        record.get("event") == "scan_pipeline_failed"
+        and record.get("error_code") == "INTERNAL_ERROR"
+        and record.get("error_class") == "RuntimeError"
+        and record.get("stage") == "validating"
+        for record in records
+    )

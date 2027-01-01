@@ -47,7 +47,14 @@ class ScanConcurrencyBulkhead:
             await asyncio.wait_for(self._semaphore.acquire(), timeout=wait_timeout)
         except TimeoutError as exc:
             duration_ms = int((perf_counter() - started_at) * 1_000)
-            log_event("WARNING", "scan_queue_timeout", duration_ms=duration_ms)
+            log_event(
+                "WARNING",
+                "scan_queue_timeout",
+                duration_ms=duration_ms,
+                stage="queued",
+                error_code="QUEUE_TIMEOUT",
+                error_class=QueueTimeoutError.__name__,
+            )
             raise QueueTimeoutError(
                 "No scan slot became available before the queue timeout."
             ) from exc

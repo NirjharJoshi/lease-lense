@@ -29,6 +29,16 @@ from api.streaming.sse_bridge import (
 
 router = APIRouter()
 _KEEPALIVE_SECONDS = 15
+_LOG_STAGES = frozenset(
+    {
+        "queued",
+        "validating",
+        "extracting",
+        "triaging_pages",
+        "analyzing_clauses",
+        "verifying_quotes",
+    }
+)
 _STREAM_HEADERS = {
     "Cache-Control": "no-cache, no-transform",
     "X-Accel-Buffering": "no",
@@ -78,6 +88,7 @@ async def _stream_scan(
     report: ScanReport | None = None
     current_frame: SseFrame | None = None
     disconnected = False
+    current_stage = "validating"
 
     async def enqueue_frame(frame: SseFrame) -> None:
         # The runner calls this for each stage boundary, including its initial
@@ -93,6 +104,7 @@ async def _stream_scan(
 
         if bulkhead.is_saturated():
             current_frame = queued_event_frame(wait_timeout_seconds)
+            current_stage = current_frame.event
             yield current_frame.as_eventsource_dict()
             current_frame = None
 
@@ -116,6 +128,8 @@ async def _stream_scan(
                     except TimeoutError:
                         continue
 
+                    if current_frame.event in _LOG_STAGES:
+                        current_stage = current_frame.event
                     yield current_frame.as_eventsource_dict()
                     current_frame = None
 
@@ -128,7 +142,15 @@ async def _stream_scan(
                     disconnected = True
                 except Exception as error:
                     # Keep unexpected runner failures inside the same sanitized SSE contract.
-                    current_frame = encode_sse_payload(map_domain_error(error))
+                    error_event = map_domain_error(error)
+                    log_event(
+                        "ERROR" if error_event.error_code.value == "INTERNAL_ERROR" else "WARNING",
+                        "scan_stream_failed",
+                        error_code=error_event.error_code.value,
+                        error_class=type(error).__name__,
+                        stage=current_stage,
+                    )
+                    current_frame = encode_sse_payload(error_event)
                     yield current_frame.as_eventsource_dict()
                     current_frame = None
         except QueueTimeoutError as error:
@@ -138,6 +160,26 @@ async def _stream_scan(
     except asyncio.CancelledError:
         disconnected = True
         raise
+    except Exception as error:
+        error_event = map_domain_error(error)
+        log_event(
+            "ERROR" if error_event.error_code.value == "INTERNAL_ERROR" else "WARNING",
+            "scan_stream_failed",
+            error_code=error_event.error_code.value,
+            error_class=type(error).__name__,
+            stage=current_stage,
+        )
+        try:
+            current_frame = encode_sse_payload(error_event)
+            yield current_frame.as_eventsource_dict()
+        except asyncio.CancelledError:
+            disconnected = True
+            raise
+        except Exception:
+            # The structured failure is already logged; the client may be gone.
+            pass
+        finally:
+            current_frame = None
     finally:
         if scan_task is not None:
             if not scan_task.done():
