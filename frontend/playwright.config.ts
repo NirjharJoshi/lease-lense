@@ -3,8 +3,24 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const frontendDirectory = dirname(fileURLToPath(import.meta.url))
-const apiBaseUrl = 'http://127.0.0.1:8000'
-const previewUrl = 'http://127.0.0.1:4173'
+
+function getPort(name: string, fallback: number): number {
+  const configuredPort = process.env[name]
+  if (configuredPort === undefined) return fallback
+
+  const port = Number(configuredPort)
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error(`${name} must be an integer between 1 and 65535.`)
+  }
+  return port
+}
+
+const apiPort = getPort('E2E_API_PORT', 8000)
+const previewPort = getPort('E2E_PREVIEW_PORT', 4173)
+if (apiPort === previewPort) throw new Error('E2E_API_PORT and E2E_PREVIEW_PORT must differ.')
+
+const apiBaseUrl = `http://127.0.0.1:${apiPort}`
+const previewUrl = `http://127.0.0.1:${previewPort}`
 const turnstileSiteKey = '1x00000000000000000000AA'
 const turnstileSecretKey = '1x0000000000000000000000000000000AA'
 
@@ -28,8 +44,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command:
-        'uv run --directory ../backend uvicorn api.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log',
+      command: `uv run --directory ../backend uvicorn api.main:app --host 127.0.0.1 --port ${apiPort} --workers 1 --no-access-log`,
       cwd: frontendDirectory,
       url: `${apiBaseUrl}/api/health`,
       timeout: 120_000,
@@ -43,7 +58,7 @@ export default defineConfig({
       },
     },
     {
-      command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
+      command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${previewPort} --strictPort`,
       cwd: frontendDirectory,
       url: previewUrl,
       timeout: 120_000,
