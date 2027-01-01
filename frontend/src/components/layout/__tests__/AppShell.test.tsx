@@ -130,6 +130,40 @@ describe('AppShell', () => {
     fetchMock.mockImplementation(() => new Promise(() => undefined))
     renderApp('/scan')
 
-    expect(screen.getByRole('status').textContent).toContain('Waking up scanner...')
+    expect(screen.getByRole('status').textContent).toContain('Starting the scanner')
+  })
+
+  it('shows the warmup notice only on the scan page', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => undefined))
+    const user = userEvent.setup()
+    renderApp()
+    const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
+
+    expect(screen.queryByRole('status')).toBeNull()
+
+    await user.click(within(navigation).getByRole('link', { name: 'Scan a lease' }))
+    await screen.findByRole('heading', { name: 'Prepare your lease for review' })
+    expect(screen.getByRole('status').textContent).toContain('Starting the scanner')
+
+    await user.click(within(navigation).getByRole('link', { name: 'Privacy' }))
+    await screen.findByRole('heading', { name: "Your scan isn't stored by Lease Lense." })
+    expect(screen.queryByRole('status')).toBeNull()
+
+    await user.click(within(navigation).getByRole('link', { name: 'Overview' }))
+    await screen.findByRole('heading', { name: 'Know what to discuss before you sign.' })
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('lets a user retry the health check after the scanner is unavailable', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Network unavailable')).mockResolvedValueOnce({
+      ok: true,
+      json: vi.fn().mockResolvedValue(healthResponse),
+    })
+    const user = userEvent.setup()
+    renderApp('/scan')
+
+    await user.click(await screen.findByRole('button', { name: 'Check connection' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })
 })

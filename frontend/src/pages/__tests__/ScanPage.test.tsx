@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ScanPage } from '../ScanPage'
+import type { BackendWarmupStatus } from '../../hooks/useBackendWarmup'
 import type { PreparedUploadPayload } from '../../types/upload'
 
 const {
@@ -192,20 +193,23 @@ function restoreBrowserMocks() {
   }
 }
 
-function TestOutlet() {
-  return <Outlet context={{ status: 'ready' }} />
+function TestOutlet({ status }: { readonly status: BackendWarmupStatus }) {
+  return <Outlet context={{ status, health: null, retryWarmup: vi.fn() }} />
 }
 
 function renderScanPage(
   props: {
     readonly onReadyToScan?: (payload: PreparedUploadPayload) => void
+    readonly backendStatus?: BackendWarmupStatus
   } = {},
 ) {
+  const { backendStatus = 'ready', ...scanPageProps } = props
+
   return render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
-        <Route element={<TestOutlet />}>
-          <Route index element={<ScanPage {...props} />} />
+        <Route element={<TestOutlet status={backendStatus} />}>
+          <Route index element={<ScanPage {...scanPageProps} />} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -250,6 +254,20 @@ afterEach(() => {
 })
 
 describe('ScanPage upload workspace', () => {
+  it('keeps scanning disabled and explains the wait while the backend is waking', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderScanPage({ backendStatus: 'waking' })
+
+    await user.upload(getFileInput(), new File(['photo'], 'page.jpg', { type: 'image/jpeg' }))
+    await screen.findByAltText('Page 1 thumbnail')
+
+    const scanButton = screen.getByRole('button', { name: 'Scan my lease' })
+    expect((scanButton as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/The scanner is starting/)).toBeTruthy()
+    expect(scanButton.getAttribute('aria-describedby')).toBe('scan-backend-wait-note')
+    expect(mockTurnstileExecute).not.toHaveBeenCalled()
+  })
+
   it('stages a PDF, lazily renders its thumbnail, and sends only the redacted page override', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const onReadyToScan = vi.fn()

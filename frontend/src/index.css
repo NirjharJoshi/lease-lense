@@ -830,6 +830,91 @@ a,
   line-height: 1.12;
 }
 
+/* Scanner availability */
+.backend-warmup-banner {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 13px;
+  margin-bottom: 28px;
+  border: 1px solid var(--amber-line);
+  border-left: 3px solid var(--amber);
+  background: var(--amber-soft);
+  padding: 13px 16px;
+  color: var(--ink);
+}
+
+.backend-warmup-banner.is-unavailable {
+  border-color: var(--red-line);
+  border-left-color: var(--red);
+  background: var(--red-soft);
+}
+
+.backend-warmup-indicator {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  color: var(--amber-deep);
+}
+
+.backend-warmup-banner.is-unavailable .backend-warmup-indicator {
+  color: var(--red-deep);
+}
+
+.backend-warmup-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.backend-warmup-copy strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.backend-warmup-copy p {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.backend-warmup-retry {
+  min-height: 38px;
+  flex: 0 0 auto;
+  border: 1px solid var(--red-line);
+  border-radius: 6px 11px 11px 11px;
+  background: var(--surface);
+  padding: 7px 11px;
+  color: var(--red-deep);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.backend-warmup-retry:hover {
+  background: var(--red-soft);
+}
+
+.scan-backend-wait-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  border-left: 2px solid var(--amber);
+  background: var(--amber-soft);
+  padding: 9px 11px;
+  color: var(--amber-darkest);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.scan-backend-wait-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--amber-deep);
+}
+
 /* Scan and report refinements */
 .scan-page > div:first-child {
   max-width: 760px;
@@ -2594,6 +2679,31 @@ a,
 
   .shell-main {
     padding-block: 30px 48px;
+  }
+
+  .backend-warmup-banner {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    align-items: start;
+    gap: 9px 11px;
+    margin-bottom: 23px;
+    padding: 12px;
+  }
+
+  .backend-warmup-indicator {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .backend-warmup-copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .backend-warmup-retry {
+    grid-column: 2;
+    justify-self: start;
+    margin-left: 0;
   }
 
   .landing-page {
