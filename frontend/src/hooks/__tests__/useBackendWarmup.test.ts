@@ -1,7 +1,8 @@
 import { createElement, StrictMode } from 'react'
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { WarmupStatusPill } from '../../components/WarmupStatusPill'
+import { WarmupStatusBanner } from '../../components/WarmupStatusBanner'
 import { useBackendWarmup } from '../useBackendWarmup'
 
 const healthResponse = {
@@ -109,13 +110,20 @@ describe('useBackendWarmup', () => {
   })
 })
 
-describe('WarmupStatusPill', () => {
-  it('announces the pending cold-start status and hides once ready', () => {
-    const { rerender } = render(createElement(WarmupStatusPill, { status: 'waking' }))
+describe('WarmupStatusBanner', () => {
+  it('announces startup, offers a retry when unavailable, and hides once ready', async () => {
+    const onRetry = vi.fn()
+    const user = userEvent.setup()
+    const { rerender } = render(createElement(WarmupStatusBanner, { onRetry, status: 'waking' }))
 
-    expect(screen.getByRole('status').textContent).toContain('Waking up scanner...')
+    expect(screen.getByRole('status').textContent).toContain('Starting the scanner')
+    expect(screen.queryByRole('button', { name: 'Check connection' })).toBeNull()
 
-    rerender(createElement(WarmupStatusPill, { status: 'ready' }))
+    rerender(createElement(WarmupStatusBanner, { onRetry, status: 'unavailable' }))
+    await user.click(screen.getByRole('button', { name: 'Check connection' }))
+    expect(onRetry).toHaveBeenCalledOnce()
+
+    rerender(createElement(WarmupStatusBanner, { onRetry, status: 'ready' }))
     expect(screen.queryByRole('status')).toBeNull()
   })
 })

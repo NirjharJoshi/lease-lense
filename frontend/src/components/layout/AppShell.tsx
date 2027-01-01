@@ -1,7 +1,8 @@
 import { useLayoutEffect, useState } from 'react'
 import { FileText, Moon, Sun } from 'lucide-react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
 import { useBackendWarmup } from '../../hooks/useBackendWarmup'
+import { WarmupStatusBanner } from '../WarmupStatusBanner'
 
 type Theme = 'light' | 'dark'
 
@@ -18,6 +19,7 @@ function getInitialTheme(): Theme {
 
 export function AppShell() {
   const warmup = useBackendWarmup()
+  const isScanPage = useMatch('/scan') !== null
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
 
   useLayoutEffect(() => {
@@ -84,6 +86,7 @@ export function AppShell() {
       </header>
 
       <main className="shell-main">
+        {isScanPage && <WarmupStatusBanner onRetry={warmup.retryWarmup} status={warmup.status} />}
         <Outlet context={warmup} />
       </main>
 

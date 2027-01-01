@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Info, Trash2, X } from 'lucide-react'
+import { Info, LoaderCircle, Trash2, X } from 'lucide-react'
 import { Link, useOutletContext } from 'react-router-dom'
 import {
   BlackoutEditorModal,
@@ -9,7 +9,6 @@ import { ScanActivityTrail } from '../components/scan/ScanActivityTrail'
 import { ScanErrorBanner } from '../components/scan/ScanErrorBanner'
 import { ScanProgressStepper } from '../components/scan/ScanProgressStepper'
 import { TurnstileShield, type TurnstileShieldHandle } from '../components/security/TurnstileShield'
-import { WarmupStatusPill } from '../components/WarmupStatusPill'
 import { ScanResultsWorkspace } from '../components/results/ScanResultsWorkspace'
 import { LeaseDropzone } from '../components/upload/LeaseDropzone'
 import { PageThumbnailStrip } from '../components/upload/PageThumbnailStrip'
@@ -219,9 +218,29 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   const builtInSubmissionSlot = (
     <div className="space-y-3">
       <TurnstileShield ref={turnstileRef} />
+      {status !== 'ready' && (
+        <p className="scan-backend-wait-note" id="scan-backend-wait-note">
+          {status === 'waking' ? (
+            <>
+              <LoaderCircle
+                aria-hidden="true"
+                className="size-4 shrink-0 motion-safe:animate-spin"
+              />
+              <span>
+                The scanner is starting. This button will be available as soon as it’s ready.
+              </span>
+            </>
+          ) : (
+            <span>The scanner isn’t connected yet. Scanning will unlock when it’s available.</span>
+          )}
+        </p>
+      )}
       <button
-        className="w-full rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-slate-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-        disabled={!staging.preparedPayload || staging.isProcessing || isScanning}
+        aria-describedby={status !== 'ready' ? 'scan-backend-wait-note' : undefined}
+        className="w-full rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+        disabled={
+          status !== 'ready' || !staging.preparedPayload || staging.isProcessing || isScanning
+        }
         onClick={handleScan}
         type="button"
       >
@@ -240,7 +259,6 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   return (
     <section aria-labelledby="scan-page-title" className="scan-page space-y-8">
       <div className="space-y-3">
-        <WarmupStatusPill status={status} />
         <p className="page-kicker">Review workspace</p>
         <h1 id="scan-page-title" className="scan-page-title">
           Prepare your lease for review
