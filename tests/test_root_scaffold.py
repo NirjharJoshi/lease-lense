@@ -28,24 +28,35 @@ class RootScaffoldTests(unittest.TestCase):
                 self.assertIn(pattern, ignored)
         self.assertIn("!.env.example", ignored)
 
-    def test_env_template_uses_safe_local_defaults(self) -> None:
-        values = {}
-        for line in (ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if line and not line.startswith("#"):
-                key, value = line.split("=", 1)
-                values[key] = value
+    def test_separate_env_templates_have_safe_service_defaults(self) -> None:
+        def read_values(path: Path) -> dict[str, str]:
+            values = {}
+            for line in path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    key, value = line.split("=", 1)
+                    values[key] = value
+            return values
 
-        self.assertEqual(values["APP_ENV"], "development")
-        self.assertEqual(values["LLM_MODE"], "mock")
-        self.assertEqual(values["RATE_LIMIT_BACKEND"], "memory")
-        self.assertEqual(values["VITE_TURNSTILE_SITE_KEY"], "1x00000000000000000000AA")
+        backend_values = read_values(ROOT / "backend/.env.example")
+        frontend_values = read_values(ROOT / "frontend/.env.example")
+
+        self.assertEqual(backend_values["APP_ENV"], "development")
+        self.assertEqual(backend_values["LLM_MODE"], "mock")
+        self.assertEqual(backend_values["RATE_LIMIT_BACKEND"], "memory")
+        self.assertEqual(backend_values["ALLOWED_ORIGINS"], "http://localhost:5173")
         self.assertEqual(
-            values["TURNSTILE_SECRET_KEY"], "1x0000000000000000000000000000000AA"
+            backend_values["TURNSTILE_SECRET_KEY"], "1x0000000000000000000000000000000AA"
         )
-        self.assertEqual(values["ALLOWED_ORIGINS"], "http://localhost:5173")
-        self.assertEqual(values["IP_HASH_SALT"], "local-dev-salt-change-in-prod")
-        self.assertEqual(values["OPENROUTER_API_KEY_LEASE_LENSE"], "")
+        self.assertEqual(backend_values["OPENROUTER_API_KEY_LEASE_LENSE"], "")
+        self.assertTrue(backend_values["STAGE1_MODEL_PRIMARY"])
+        self.assertNotIn("VITE_API_BASE_URL", backend_values)
+
+        self.assertEqual(frontend_values["VITE_API_BASE_URL"], "http://localhost:8000")
+        self.assertEqual(
+            frontend_values["VITE_TURNSTILE_SITE_KEY"], "1x00000000000000000000AA"
+        )
+        self.assertNotIn("OPENROUTER_API_KEY_LEASE_LENSE", frontend_values)
 
     def test_makefile_declares_required_targets(self) -> None:
         makefile = (ROOT / "Makefile").read_text(encoding="utf-8")

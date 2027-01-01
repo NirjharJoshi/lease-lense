@@ -1,7 +1,8 @@
 .PHONY: setup dev dev-be dev-fe sync-contracts test lint format format-check check-licenses stress-512m e2e live-eval
 
 setup:
-	test -f .env || cp .env.example .env
+	test -f backend/.env || cp backend/.env.example backend/.env
+	test -f frontend/.env || cp frontend/.env.example frontend/.env
 	uv sync --directory backend --all-packages
 	npm --prefix frontend ci
 
@@ -9,7 +10,7 @@ dev:
 	$(MAKE) --jobs=2 dev-be dev-fe
 
 dev-be:
-	uv run --directory backend $(if $(wildcard .env),--env-file ../.env) uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
+	uv run --directory backend $(if $(wildcard backend/.env),--env-file .env) uvicorn api.main:app --reload --host 127.0.0.1 --port 8000
 
 dev-fe:
 	npm --prefix frontend run dev -- --host

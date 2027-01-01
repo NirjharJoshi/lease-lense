@@ -1,10 +1,11 @@
 export const MAX_PAGES = 15
 export const MAX_TOTAL_BYTES = 15_728_640
-export const THUMBNAIL_MAX_WIDTH = 240
+export const THUMBNAIL_MAX_EDGE = 1200
+export const THUMBNAIL_RASTER_BUDGET_BYTES = 24 * 1024 * 1024
 export const EDITOR_MAX_EDGE = 1600
 export const PHOTO_MAX_EDGE = 1800
 export const JPEG_QUALITY = 0.85
-export const THUMBNAIL_JPEG_QUALITY = 0.72
+export const THUMBNAIL_JPEG_QUALITY = 0.9
 
 /** Coordinates are normalized to the inclusive 0.0–1.0 range. */
 export interface RedactionBox {
@@ -51,11 +52,7 @@ function getPdfOverrides(pages: readonly StagedPageItem[]): PdfOverride[] {
   for (const page of pages) {
     if (page.redactions.length === 0) continue
 
-    if (
-      !Number.isInteger(page.pageNumber) ||
-      page.pageNumber < 1 ||
-      page.pageNumber > MAX_PAGES
-    ) {
+    if (!Number.isInteger(page.pageNumber) || page.pageNumber < 1 || page.pageNumber > MAX_PAGES) {
       throw new RangeError('Redacted PDF page number must be between 1 and 15.')
     }
 

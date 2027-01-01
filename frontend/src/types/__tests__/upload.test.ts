@@ -8,7 +8,8 @@ import {
   MAX_TOTAL_BYTES,
   PHOTO_MAX_EDGE,
   THUMBNAIL_JPEG_QUALITY,
-  THUMBNAIL_MAX_WIDTH,
+  THUMBNAIL_MAX_EDGE,
+  THUMBNAIL_RASTER_BUDGET_BYTES,
   type PreparedUploadPayload,
   type StagedPageItem,
 } from '../upload'
@@ -19,11 +20,12 @@ describe('upload contracts', () => {
   it('exports the locked client preprocessing and upload limits', () => {
     expect(MAX_PAGES).toBe(15)
     expect(MAX_TOTAL_BYTES).toBe(15_728_640)
-    expect(THUMBNAIL_MAX_WIDTH).toBe(240)
+    expect(THUMBNAIL_MAX_EDGE).toBe(1200)
+    expect(THUMBNAIL_RASTER_BUDGET_BYTES).toBe(24 * 1024 * 1024)
     expect(EDITOR_MAX_EDGE).toBe(1600)
     expect(PHOTO_MAX_EDGE).toBe(1800)
     expect(JPEG_QUALITY).toBe(0.85)
-    expect(THUMBNAIL_JPEG_QUALITY).toBe(0.72)
+    expect(THUMBNAIL_JPEG_QUALITY).toBe(0.9)
   })
 
   it('builds PDF FormData with only redacted 1-based page overrides', () => {

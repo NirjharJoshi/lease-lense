@@ -3,9 +3,9 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
-from scanner_core.schemas import ScanReport, SkippedPage
+from scanner_core.schemas import ScanReport, SkippedPage, SkipReason
 
 
 class SseErrorCode(StrEnum):
@@ -43,6 +43,24 @@ class SseExtractingEvent(BaseModel):
     vision_pages: int = Field(ge=0, le=15)
 
 
+class SsePageDecision(BaseModel):
+    """A privacy-safe page disposition suitable for the live activity trail."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_number: int = Field(ge=1, le=15)
+    outcome: Literal["kept", "skipped"]
+    reason: SkipReason | None
+
+    @model_validator(mode="after")
+    def validate_reason_consistency(self) -> SsePageDecision:
+        if self.outcome == "kept" and self.reason is not None:
+            raise ValueError("kept pages cannot have a skip reason")
+        if self.outcome == "skipped" and self.reason is None:
+            raise ValueError("skipped pages must have a fixed skip reason")
+        return self
+
+
 class SseTriagingPagesEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -50,6 +68,21 @@ class SseTriagingPagesEvent(BaseModel):
     message: str = Field(min_length=1)
     valid_pages: int = Field(ge=0, le=15)
     skipped_pages: int = Field(ge=0, le=15)
+    page_decisions: list[SsePageDecision] = Field(max_length=15)
+
+    @model_validator(mode="after")
+    def validate_page_decisions(self) -> SseTriagingPagesEvent:
+        page_numbers = [decision.page_number for decision in self.page_decisions]
+        if len(set(page_numbers)) != len(page_numbers):
+            raise ValueError("page decisions must not repeat page numbers")
+        if sum(decision.outcome == "kept" for decision in self.page_decisions) != self.valid_pages:
+            raise ValueError("valid_pages must match the kept page decisions")
+        if (
+            sum(decision.outcome == "skipped" for decision in self.page_decisions)
+            != self.skipped_pages
+        ):
+            raise ValueError("skipped_pages must match the skipped page decisions")
+        return self
 
 
 class SseAnalyzingClausesEvent(BaseModel):

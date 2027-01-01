@@ -49,10 +49,10 @@ class RulebookSpec:
 class ModelRoutingConfig:
     """Immutable model selection and timeout policy for both analysis stages."""
 
-    stage1_model_primary: str = "openai/gpt-6-luna-20260922"
-    stage1_model_fallback: str = "openai/gpt-6-luna-20260922"
-    stage2_model_primary: str = "openai/gpt-6-luna-20260922"
-    stage2_model_fallback: str = "openai/gpt-6-luna-20260922"
+    stage1_model_primary: str
+    stage1_model_fallback: str
+    stage2_model_primary: str
+    stage2_model_fallback: str
     stage1_timeout_seconds: float = 25.0
     stage2_timeout_seconds: float = 65.0
 
@@ -71,26 +71,26 @@ class ModelRoutingConfig:
 
     @classmethod
     def from_environment(cls, environment: Mapping[str, str]) -> ModelRoutingConfig:
-        defaults = cls()
+        model_values = {
+            key: environment.get(key, "").strip()
+            for key in (
+                "STAGE1_MODEL_PRIMARY",
+                "STAGE1_MODEL_FALLBACK",
+                "STAGE2_MODEL_PRIMARY",
+                "STAGE2_MODEL_FALLBACK",
+            )
+        }
+        missing = [key for key, value in model_values.items() if not value]
+        if missing:
+            raise ValueError(
+                "Required model environment variables are missing or empty: " + ", ".join(missing)
+            )
+
         return cls(
-            stage1_model_primary=environment.get(
-                "STAGE1_MODEL_PRIMARY", defaults.stage1_model_primary
-            ).strip()
-            or defaults.stage1_model_primary,
-            stage1_model_fallback=environment.get(
-                "STAGE1_MODEL_FALLBACK", defaults.stage1_model_fallback
-            ).strip()
-            or defaults.stage1_model_fallback,
-            stage2_model_primary=environment.get(
-                "STAGE2_MODEL_PRIMARY", defaults.stage2_model_primary
-            ).strip()
-            or defaults.stage2_model_primary,
-            stage2_model_fallback=environment.get(
-                "STAGE2_MODEL_FALLBACK", defaults.stage2_model_fallback
-            ).strip()
-            or defaults.stage2_model_fallback,
-            stage1_timeout_seconds=defaults.stage1_timeout_seconds,
-            stage2_timeout_seconds=defaults.stage2_timeout_seconds,
+            stage1_model_primary=model_values["STAGE1_MODEL_PRIMARY"],
+            stage1_model_fallback=model_values["STAGE1_MODEL_FALLBACK"],
+            stage2_model_primary=model_values["STAGE2_MODEL_PRIMARY"],
+            stage2_model_fallback=model_values["STAGE2_MODEL_FALLBACK"],
         )
 
 

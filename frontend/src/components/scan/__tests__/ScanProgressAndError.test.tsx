@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NormalizedHttpError } from '../../../schemas/httpErrors'
 import type { SseErrorEvent } from '../../../schemas/sseEvents'
+import type { ScanActivityRecord } from '../../../schemas/scanActivity'
+import { ScanActivityTrail } from '../ScanActivityTrail'
 import { ScanErrorBanner } from '../ScanErrorBanner'
 import { ScanProgressStepper } from '../ScanProgressStepper'
 
@@ -55,6 +57,11 @@ describe('ScanProgressStepper', () => {
           message: 'Filtering pages.',
           valid_pages: 2,
           skipped_pages: 1,
+          page_decisions: [
+            { page_number: 1, outcome: 'kept', reason: null },
+            { page_number: 2, outcome: 'kept', reason: null },
+            { page_number: 3, outcome: 'skipped', reason: 'unreadable_blurry' },
+          ],
         }}
         onCancel={onCancel}
       />,
@@ -91,9 +98,113 @@ describe('ScanProgressStepper', () => {
     const onCancel = vi.fn()
     render(<ScanProgressStepper event={null} onCancel={onCancel} />)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel Scan' }))
+    const cancelButton = screen.getByRole('button', { name: 'Cancel Scan' })
+    expect(cancelButton.classList.contains('scan-control-button-danger')).toBe(true)
+    fireEvent.click(cancelButton)
 
     expect(onCancel).toHaveBeenCalledOnce()
+  })
+})
+
+describe('ScanActivityTrail', () => {
+  it('scrolls the newest activity event into view as the trail grows', () => {
+    const originalScrollIntoView = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      'scrollIntoView',
+    )
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+
+    try {
+      const startedAt = '2026-12-31T12:00:00.000Z'
+      const initialActivity: ScanActivityRecord = {
+        schema_version: '1.0.0',
+        status: 'running',
+        updated_at: startedAt,
+        events: [{ type: 'started', occurred_at: startedAt }],
+      }
+      const view = render(
+        <ScanActivityTrail activity={initialActivity} onOpenChange={vi.fn()} open />,
+      )
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'end' })
+
+      scrollIntoView.mockClear()
+      view.rerender(
+        <ScanActivityTrail
+          activity={{
+            ...initialActivity,
+            updated_at: '2026-12-31T12:00:01.000Z',
+            events: [
+              ...initialActivity.events,
+              {
+                type: 'queued',
+                occurred_at: '2026-12-31T12:00:01.000Z',
+                wait_timeout_seconds: 20,
+              },
+            ],
+          }}
+          onOpenChange={vi.fn()}
+          open
+        />,
+      )
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'end' })
+    } finally {
+      if (originalScrollIntoView) {
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView)
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+      }
+    }
+  })
+
+  it('shows a failed trail and exposes every safe page outcome when expanded', () => {
+    const activity: ScanActivityRecord = {
+      schema_version: '1.0.0',
+      status: 'failed',
+      updated_at: '2026-12-31T12:00:00.000Z',
+      events: [
+        { type: 'started', occurred_at: '2026-12-31T12:00:00.000Z' },
+        {
+          type: 'triaging_pages',
+          occurred_at: '2026-12-31T12:00:01.000Z',
+          valid_pages: 1,
+          skipped_pages: 1,
+          page_decisions: [
+            { page_number: 1, outcome: 'kept', reason: null },
+            { page_number: 2, outcome: 'skipped', reason: 'unreadable_blurry' },
+          ],
+        },
+        {
+          type: 'failed',
+          occurred_at: '2026-12-31T12:00:02.000Z',
+          error_code: 'INTERNAL_ERROR',
+          retryable: true,
+        },
+      ],
+    }
+    const onClear = vi.fn()
+    const onOpenChange = vi.fn()
+    render(
+      <ScanActivityTrail
+        activity={activity}
+        onClear={onClear}
+        onOpenChange={onOpenChange}
+        open
+        showClearButton
+      />,
+    )
+
+    const activityToggle = screen.getByRole('button', { name: /Scan activity/ })
+    expect(activityToggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('Failed')).toBeTruthy()
+    expect(screen.getByText('Page 1')).toBeTruthy()
+    expect(screen.getByText('Kept for review')).toBeTruthy()
+    expect(screen.getByText('Page 2')).toBeTruthy()
+    expect(screen.getByText('Skipped: too blurry or unreadable')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
   })
 })
 
@@ -106,9 +217,9 @@ describe('ScanErrorBanner', () => {
     }
     render(<ScanErrorBanner error={error} />)
 
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Please try again in 1 minute and 30 seconds.',
-    )
+    const alert = screen.getByRole('alert')
+    expect(alert.textContent).toContain('Please try again in 1 minute and 30 seconds.')
+    expect(alert.classList.contains('error-arrival')).toBe(true)
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 

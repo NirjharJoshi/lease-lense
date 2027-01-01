@@ -88,6 +88,24 @@ def test_report_accepts_multiple_red_flag_and_missing_clause_findings() -> None:
     assert report.findings[1].finding_type == FindingType.MISSING_CLAUSE
 
 
+def test_report_accepts_more_than_99_findings_and_variable_width_ids() -> None:
+    findings = [
+        make_finding(
+            f"F{index:02d}",
+            FindingType.RED_FLAG,
+            quote_status=QuoteStatus.VERIFIED,
+        )
+        for index in range(1, 102)
+    ]
+
+    report = ScanReport.model_validate(make_report_payload(findings))
+
+    assert len(report.findings) == 101
+    assert report.findings[98].finding_id == "F99"
+    assert report.findings[99].finding_id == "F100"
+    assert report.findings[100].finding_id == "F101"
+
+
 def test_clause_category_has_all_twelve_stable_values() -> None:
     assert len(ClauseCategory) == 12
     assert ClauseCategory.OTHER_UNFAIR_CLAUSE.value == "other_unfair_clause"

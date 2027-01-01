@@ -1,13 +1,9 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import {
-  EDITOR_MAX_EDGE,
-  MAX_PAGES,
-  THUMBNAIL_JPEG_QUALITY,
-  THUMBNAIL_MAX_WIDTH,
-} from '../../types/upload'
+import { EDITOR_MAX_EDGE, MAX_PAGES, THUMBNAIL_JPEG_QUALITY } from '../../types/upload'
 import { canvasToJpegBlob, releaseCanvas } from './photoNormalizer'
+import { calculateThumbnailSize } from './thumbnailSizing'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
@@ -137,10 +133,15 @@ export class PdfDocumentSession {
       }
       try {
         const baseViewport = page.getViewport({ scale: 1 })
-        const scale = Math.min(1, THUMBNAIL_MAX_WIDTH / baseViewport.width)
-        const viewport = page.getViewport({ scale })
-        this.offscreenCanvas.width = Math.max(1, Math.round(viewport.width))
-        this.offscreenCanvas.height = Math.max(1, Math.round(viewport.height))
+        const thumbnailSize = calculateThumbnailSize(
+          baseViewport.width,
+          baseViewport.height,
+          this.numPages,
+          true,
+        )
+        const viewport = page.getViewport({ scale: thumbnailSize.scale })
+        this.offscreenCanvas.width = thumbnailSize.width
+        this.offscreenCanvas.height = thumbnailSize.height
 
         await this.renderPage(page, this.offscreenCanvas, viewport)
         try {
@@ -180,7 +181,8 @@ export class PdfDocumentSession {
       }
       try {
         const baseViewport = page.getViewport({ scale: 1 })
-        const scale = Math.min(1, maxEdge / Math.max(baseViewport.width, baseViewport.height))
+        const renderEdge = Math.min(maxEdge, EDITOR_MAX_EDGE)
+        const scale = renderEdge / Math.max(baseViewport.width, baseViewport.height)
         const viewport = page.getViewport({ scale })
         targetCanvas.width = Math.max(1, Math.round(viewport.width))
         targetCanvas.height = Math.max(1, Math.round(viewport.height))

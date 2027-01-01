@@ -158,7 +158,7 @@ describe('PdfDocumentSession', () => {
     expect(destroy).toHaveBeenCalledOnce()
   })
 
-  it('serializes thumbnails on one canvas, scales to 240px, encodes JPEG, and cleans up', async () => {
+  it('serializes pixel-budgeted thumbnails on one canvas and cleans up', async () => {
     const firstRender = deferred<void>()
     const first = makePage(612, 792, firstRender.promise)
     const second = makePage(120, 180)
@@ -173,7 +173,7 @@ describe('PdfDocumentSession', () => {
     expect(getPage).toHaveBeenCalledTimes(1)
     expect(first.render).toHaveBeenCalledWith({
       canvas,
-      viewport: expect.objectContaining({ width: 240, height: expect.closeTo(310.588, 2) }),
+      viewport: expect.objectContaining({ width: expect.closeTo(927.273, 2), height: 1200 }),
     })
 
     firstRender.resolve()
@@ -184,8 +184,8 @@ describe('PdfDocumentSession', () => {
     expect(getPage).toHaveBeenNthCalledWith(2, 2)
     expect(second.render).toHaveBeenCalledOnce()
     expect(encodingCalls).toEqual([
-      { width: 240, height: 311, type: 'image/jpeg', quality: 0.72 },
-      { width: 120, height: 180, type: 'image/jpeg', quality: 0.72 },
+      { width: 927, height: 1200, type: 'image/jpeg', quality: 0.9 },
+      { width: 800, height: 1200, type: 'image/jpeg', quality: 0.9 },
     ])
     expect(first.cleanup).toHaveBeenCalledOnce()
     expect(second.cleanup).toHaveBeenCalledOnce()
@@ -222,6 +222,24 @@ describe('PdfDocumentSession', () => {
       code: 'PDF_LOAD_FAILED',
     })
     expect(failedPage.cleanup).toHaveBeenCalledOnce()
+    await session.destroy()
+  })
+
+  it('renders small PDF pages at editor resolution for sharper zoom without exceeding 1600px', async () => {
+    const page = makePage(612, 792)
+    const { canvas: offscreenCanvas } = makeCanvas()
+    vi.spyOn(document, 'createElement').mockReturnValue(offscreenCanvas)
+    const { session } = await openSession(1, [page.page])
+    const { canvas } = makeCanvas()
+
+    await session.renderFullPageToCanvas(1, canvas, 2400)
+
+    expect(canvas.width).toBe(1236)
+    expect(canvas.height).toBe(1600)
+    expect(page.render).toHaveBeenCalledWith({
+      canvas,
+      viewport: expect.objectContaining({ width: expect.closeTo(1236.364, 2), height: 1600 }),
+    })
     await session.destroy()
   })
 

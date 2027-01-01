@@ -2,11 +2,18 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUploadStaging } from '../useUploadStaging'
 
-const { mockOpenPdf, mockRenderThumbnail, mockDestroyPdf, mockNormalizePhoto } = vi.hoisted(() => ({
+const {
+  mockOpenPdf,
+  mockRenderThumbnail,
+  mockDestroyPdf,
+  mockNormalizePhoto,
+  mockCreatePhotoThumbnail,
+} = vi.hoisted(() => ({
   mockOpenPdf: vi.fn(),
   mockRenderThumbnail: vi.fn(),
   mockDestroyPdf: vi.fn(),
   mockNormalizePhoto: vi.fn(),
+  mockCreatePhotoThumbnail: vi.fn(),
 }))
 
 vi.mock('../../lib/media/pdfSession', () => ({
@@ -15,6 +22,7 @@ vi.mock('../../lib/media/pdfSession', () => ({
 }))
 
 vi.mock('../../lib/media/photoNormalizer', () => ({
+  createPhotoThumbnail: mockCreatePhotoThumbnail,
   normalizePhoto: mockNormalizePhoto,
   PhotoNormalizationError: class PhotoNormalizationError extends Error {},
 }))
@@ -65,6 +73,7 @@ beforeEach(() => {
   mockOpenPdf.mockResolvedValue(pdfSession)
   mockRenderThumbnail.mockResolvedValue(new Blob(['thumbnail'], { type: 'image/jpeg' }))
   mockDestroyPdf.mockResolvedValue(undefined)
+  mockCreatePhotoThumbnail.mockResolvedValue(new Blob(['thumbnail'], { type: 'image/jpeg' }))
   mockNormalizePhoto.mockImplementation(async () => ({
     normalizedBlob: new Blob(['normalized-photo'], { type: 'image/jpeg' }),
     thumbnailBlob: new Blob(['thumbnail'], { type: 'image/jpeg' }),
@@ -101,6 +110,54 @@ describe('useUploadStaging', () => {
     expect(mockDestroyPdf).toHaveBeenCalledOnce()
   })
 
+  it('restores the original PDF thumbnail when all saved redactions are undone', async () => {
+    const initialThumbnail = new Blob(['initial thumbnail'], { type: 'image/jpeg' })
+    const redactedThumbnail = new Blob(['redacted thumbnail'], { type: 'image/jpeg' })
+    const restoredThumbnail = new Blob(['restored PDF thumbnail'], { type: 'image/jpeg' })
+    mockRenderThumbnail.mockResolvedValueOnce(initialThumbnail)
+    const { result } = renderHook(() => useUploadStaging())
+    const file = new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' })
+
+    act(() => result.current.onFilesAccepted('pdf', [file]))
+    await waitFor(() => expect(result.current.mode).toBe('pdf'))
+    act(() => result.current.requestThumbnail(1))
+    await waitFor(() => expect(result.current.pages[0].thumbnailUrl).toBe('blob:staging-1'))
+
+    await act(async () =>
+      result.current.saveRedaction({
+        mode: 'pdf',
+        pageNumber: 1,
+        redactions: [{ x: 0.1, y: 0.2, w: 0.3, h: 0.4 }],
+        flattenedBlob: new Blob(['redacted override'], { type: 'image/jpeg' }),
+        thumbnailBlob: redactedThumbnail,
+      }),
+    )
+    expect(result.current.pages[0]).toMatchObject({
+      isRedacted: true,
+      thumbnailUrl: 'blob:staging-2',
+    })
+
+    mockRenderThumbnail.mockResolvedValueOnce(restoredThumbnail)
+    await act(async () =>
+      result.current.saveRedaction({
+        mode: 'pdf',
+        pageNumber: 1,
+        redactions: [],
+        flattenedBlob: new Blob(['unused clean override'], { type: 'image/jpeg' }),
+        thumbnailBlob: new Blob(['editor thumbnail'], { type: 'image/jpeg' }),
+      }),
+    )
+
+    expect(mockRenderThumbnail).toHaveBeenNthCalledWith(2, 1)
+    expect(createObjectUrl).toHaveBeenLastCalledWith(restoredThumbnail)
+    expect(result.current.pages[0]).toMatchObject({
+      isRedacted: false,
+      redactions: [],
+      thumbnailUrl: 'blob:staging-3',
+    })
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:staging-2')
+  })
+
   it('uses normalized photo blobs and rejects a prepared payload over 15 MB', async () => {
     const { result } = renderHook(() => useUploadStaging())
     const file = new File(['raw'], 'page.jpg', { type: 'image/jpeg' })
@@ -119,6 +176,26 @@ describe('useUploadStaging', () => {
     expect(result.current.mode).toBeNull()
     expect(result.current.preparedPayload).toBeNull()
     expect(createObjectUrl).not.toHaveBeenCalled()
+  })
+
+  it('reallocates the thumbnail budget when more photos are added', async () => {
+    const { result } = renderHook(() => useUploadStaging())
+    const firstPhoto = new File(['first'], 'first.jpg', { type: 'image/jpeg' })
+    const secondPhoto = new File(['second'], 'second.jpg', { type: 'image/jpeg' })
+
+    act(() => result.current.onFilesAccepted('images', [firstPhoto]))
+    await waitFor(() => expect(result.current.mode).toBe('images'))
+    const originalSourceBlob =
+      result.current.pages[0]?.mode === 'images' ? result.current.pages[0].sourceBlob : undefined
+
+    act(() => result.current.onFilesAccepted('images', [secondPhoto]))
+    await waitFor(() => expect(result.current.pages).toHaveLength(2))
+
+    expect(mockNormalizePhoto).toHaveBeenNthCalledWith(1, firstPhoto, 1)
+    expect(mockNormalizePhoto).toHaveBeenNthCalledWith(2, secondPhoto, 2)
+    expect(mockCreatePhotoThumbnail).toHaveBeenCalledWith(originalSourceBlob, 2)
+    expect(result.current.thumbnailBudgetPageCount).toBe(2)
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:staging-1')
   })
 
   it('does not expose an empty Photo Mode payload after removing the final page', async () => {

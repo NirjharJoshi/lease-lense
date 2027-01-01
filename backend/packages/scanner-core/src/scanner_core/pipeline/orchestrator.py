@@ -29,13 +29,14 @@ from scanner_core.ports import (
 from scanner_core.post_processor import post_process_report
 from scanner_core.quote_verifier import verify_quotes
 from scanner_core.rulebooks import InMemoryRulebookRegistry
-from scanner_core.schemas import PageSummary, ScanReport
+from scanner_core.schemas import PageSummary, ScanReport, SkippedPage
 from scanner_core.sse_events import (
     SseAnalyzingClausesEvent,
     SseDoneEvent,
     SseErrorEvent,
     SseEventPayload,
     SseExtractingEvent,
+    SsePageDecision,
     SseTriagingPagesEvent,
     SseVerifyingQuotesEvent,
 )
@@ -138,6 +139,7 @@ class ScanPipeline:
                         message="Page triage completed; no valid lease pages remain.",
                         valid_pages=0,
                         skipped_pages=len(error.skipped_pages),
+                        page_decisions=_build_page_decisions([], error.skipped_pages),
                     ),
                 )
                 await _emit(
@@ -161,6 +163,7 @@ class ScanPipeline:
                     message="Page triage completed.",
                     valid_pages=len(valid_pages),
                     skipped_pages=len(skipped_pages),
+                    page_decisions=_build_page_decisions(valid_pages, skipped_pages),
                 ),
             )
 
@@ -282,6 +285,26 @@ def build_scan_pipeline(
         llm_client=selected_llm_client,
         report_store=report_store if report_store is not None else NoOpReportStore(),
     )
+
+
+def _build_page_decisions(
+    valid_pages: Sequence[ExtractedPage],
+    skipped_pages: Sequence[SkippedPage],
+) -> list[SsePageDecision]:
+    """Build ordered page outcomes using only safe status and fixed reason enums."""
+    decisions = [
+        SsePageDecision(page_number=page.page_number, outcome="kept", reason=None)
+        for page in valid_pages
+    ]
+    decisions.extend(
+        SsePageDecision(
+            page_number=page.page_number,
+            outcome="skipped",
+            reason=page.reason,
+        )
+        for page in skipped_pages
+    )
+    return sorted(decisions, key=lambda decision: decision.page_number)
 
 
 async def _run_in_thread[**P, T](

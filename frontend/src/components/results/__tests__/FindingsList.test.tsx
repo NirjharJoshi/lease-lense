@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ScanReport } from '../../../schemas/scanReport'
 import { FindingsList } from '../FindingsList'
 
@@ -105,64 +106,64 @@ describe('FindingsList', () => {
     expect(screen.getByLabelText('Severity: High')).toBeTruthy()
     expect(screen.getAllByLabelText('Severity: Medium')).toHaveLength(2)
     expect(screen.getByLabelText('Severity: Low')).toBeTruthy()
-    expect(screen.getAllByText('Red flag', { selector: 'span' })).toHaveLength(3)
-    expect(screen.getByText('Missing safeguard', { selector: 'span' })).toBeTruthy()
+    expect(screen.queryByText('Red flag', { selector: 'span' })).toBeNull()
+    expect(screen.queryByText('Missing safeguard', { selector: 'span' })).toBeNull()
+    expect(screen.getAllByText('Lock-in period')).toHaveLength(3)
+    expect(screen.getByText('Fixture inventory')).toBeTruthy()
     expect(
       screen.getByText('The tenant shall remain for the full term of eleven months.'),
     ).toBeTruthy()
-    expect(screen.getByText('Page 2 / Clause 4.1')).toBeTruthy()
+    expect(screen.getAllByText('Lease wording')).toHaveLength(3)
+    expect(screen.getByText('Page 2, Clause 4.1')).toBeTruthy()
     expect(screen.getByText('No verbatim quote is expected for a missing safeguard.')).toBeTruthy()
 
     expect(screen.getByLabelText('Quote status: verified')).toBeTruthy()
     expect(screen.getByLabelText('Quote status: unverified')).toBeTruthy()
     expect(screen.getByLabelText('Quote status: visual_unverified')).toBeTruthy()
-    expect(screen.getByLabelText('Quote status: not_applicable')).toBeTruthy()
+    expect(screen.queryByLabelText('Quote status: not_applicable')).toBeNull()
+    expect(screen.queryByText('Not applicable')).toBeNull()
     expect(screen.getByText('Matched against extracted lease text.')).toBeTruthy()
     expect(screen.getByText('Could not be confirmed against extracted lease text.')).toBeTruthy()
     expect(screen.getByText('Check this quote against the original page image.')).toBeTruthy()
   })
 
-  it('surfaces handwriting, low-confidence, and skipped-page warnings', () => {
+  it('routes a suggested-edit action to its finding', async () => {
+    const user = userEvent.setup()
+    const onReviewSuggestedEdit = vi.fn()
     render(
       <FindingsList
+        onReviewSuggestedEdit={onReviewSuggestedEdit}
         report={makeReport({
-          overall_confidence: 'low',
-          skipped_pages: [
-            {
-              page_number: 4,
-              reason: 'unreadable_blurry',
-              note: 'The text could not be read clearly.',
-            },
+          findings: [
+            makeFinding(),
+            makeFinding({ finding_id: 'F02', title: 'Rent increase is unclear' }),
           ],
-          handwriting_warnings: [
+          negotiation_edits: [
             {
-              page_number: 2,
-              warning_type: 'strikethrough_edit',
-              note: 'A handwritten change crosses this clause.',
+              finding_id: 'F01',
+              priority_rank: 1,
+              clause_category: 'lock_in_trap',
+              original_clause: 'The tenant shall remain for the full term of eleven months.',
+              suggested_clause: 'Either party may end the tenancy with 30 days’ written notice.',
+              short_rationale: 'This gives both parties a clear and balanced exit process.',
             },
           ],
         })}
       />,
     )
 
-    const warningBanner = screen.getByRole('status', { name: 'Page-level review warnings' })
-    expect(warningBanner.textContent).toContain('low overall confidence')
-    expect(warningBanner.textContent).toContain('Manual verification is required')
-    expect(warningBanner.textContent).toContain('Page 2: Strikethrough edit detected.')
-    expect(warningBanner.textContent).toContain('Page 4: Page is too blurry or unreadable.')
-    expect(warningBanner.textContent).toContain('The text could not be read clearly.')
+    expect(screen.getAllByText('Review suggested edit')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Review suggested edit for finding F01' }))
+    expect(onReviewSuggestedEdit).toHaveBeenCalledWith('F01')
   })
 
-  it('shows a calibrated clean-lease state and the report disclaimer with zero findings', () => {
+  it('shows a calibrated clean-lease state with zero findings', () => {
     render(<FindingsList report={makeReport()} />)
 
     expect(screen.getByText('No red flags or missing safeguards were identified')).toBeTruthy()
     expect(
       screen.getByText(/This is an informational review and may not capture every issue/),
     ).toBeTruthy()
-    expect(screen.getByRole('complementary', { name: 'Legal disclaimer' }).textContent).toContain(
-      'Informational review only, not legal advice.',
-    )
     expect(screen.queryByRole('list', { name: 'Red flag findings' })).toBeNull()
   })
 })

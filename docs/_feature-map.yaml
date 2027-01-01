@@ -17,7 +17,7 @@ features:
       - 'docs/05-engineering-ops.md#4. Architectural & License Compliance Guardrails (ADR-026)'
       - 'docs/05-engineering-ops.md#6. Local Development Ergonomics & Zero-Cost Contributor DX (ADR-028)'
     key_interfaces_produced:
-      - 'Monorepo layout (frontend/, backend/packages/scanner-core/, backend/apps/api/, contracts/, Makefile, .env.example, LICENSE)'
+      - 'Monorepo layout (frontend/, backend/packages/scanner-core/, backend/apps/api/, frontend/.env.example, backend/.env.example, contracts/, Makefile, LICENSE)'
       - 'Canonical Pydantic v2 models in scanner-core/schemas.py (ScanReport v1.0.0, Finding, NegotiationEdit, OutreachDrafts, PageSummary, SkippedPage, HandwritingWarning, Severity, FindingType, QuoteStatus, ClauseCategory, SkipReason, typed SSE event models)'
       - 'Hexagonal Protocol ports in scanner-core (ExtractedPage, DocumentExtractor, PiiSanitizer, RulebookRegistry, LlmKeyResolver, ReportStore + NoOpReportStore) and apps/api (RateLimiter, RateLimitResult)'
       - 'Contract sync pipeline (backend/scripts/export_contracts.py, contracts/scan-report.v1.schema.json, contracts/sse-events.v1.schema.json, contracts/golden/*.json)'
@@ -63,7 +63,7 @@ features:
       - 'EnvOwnerKeyResolver implementing LlmKeyResolver plus an OpenRouter client with no request-level ZDR/data-collection override, transparent provider-policy disclosure, and MockLlmClient (LLM_MODE=mock)'
       - 'Stage 1 batched page triage (Stage1TriageResult, <=600-char snippets / <=512px thumbs, skipped_pages filter, zero-valid-page abort)'
       - 'Stage 2 single-call multimodal whole-doc analyzer (<untrusted_lease_document> isolation, dual-tone soft/firm outreach drafts + 3-4 redlines, max 1 fallback retry boundary)'
-      - 'Normalized rapidfuzz quote verifier (partial_ratio >= 88, cross-page digital fallback, visual_unverified) and deterministic post-processor (annotation/strikethrough warning merge, overall_confidence cap, severity sort & 12-finding cap, final PII scrub)'
+      - 'Normalized rapidfuzz quote verifier (partial_ratio >= 88, cross-page digital fallback, visual_unverified) and deterministic post-processor (annotation/strikethrough warning merge, overall_confidence cap, severity sort, uncapped findings, final PII scrub)'
       - 'Transport-agnostic ScanPipeline orchestrator emitting typed stage progress callbacks'
 
   - id: F04

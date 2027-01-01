@@ -10,6 +10,7 @@ const {
   mockRenderThumbnail,
   mockDestroyPdf,
   mockNormalizePhoto,
+  mockCreatePhotoThumbnail,
   mockTurnstileExecute,
   mockTurnstileReset,
   mockStreamLeaseScan,
@@ -18,6 +19,7 @@ const {
   mockRenderThumbnail: vi.fn(),
   mockDestroyPdf: vi.fn(),
   mockNormalizePhoto: vi.fn(),
+  mockCreatePhotoThumbnail: vi.fn(),
   mockTurnstileExecute: vi.fn(),
   mockTurnstileReset: vi.fn(),
   mockStreamLeaseScan: vi.fn(),
@@ -29,6 +31,7 @@ vi.mock('../../lib/media/pdfSession', () => ({
 }))
 
 vi.mock('../../lib/media/photoNormalizer', () => ({
+  createPhotoThumbnail: mockCreatePhotoThumbnail,
   normalizePhoto: mockNormalizePhoto,
   PhotoNormalizationError: class PhotoNormalizationError extends Error {},
 }))
@@ -117,8 +120,10 @@ const VALID_REPORT = {
 
 let createObjectUrl: ReturnType<typeof vi.fn>
 let revokeObjectUrl: ReturnType<typeof vi.fn>
+let scrollIntoView: ReturnType<typeof vi.fn>
 let originalCreateObjectUrl: PropertyDescriptor | undefined
 let originalRevokeObjectUrl: PropertyDescriptor | undefined
+let originalScrollIntoView: PropertyDescriptor | undefined
 function setBrowserMocks() {
   originalCreateObjectUrl = Object.getOwnPropertyDescriptor(URL, 'createObjectURL')
   originalRevokeObjectUrl = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL')
@@ -127,6 +132,12 @@ function setBrowserMocks() {
   revokeObjectUrl = vi.fn()
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectUrl })
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectUrl })
+  originalScrollIntoView = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView')
+  scrollIntoView = vi.fn()
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scrollIntoView,
+  })
 
   class MockIntersectionObserver implements IntersectionObserver {
     readonly root: Element | Document | null = null
@@ -174,6 +185,11 @@ function restoreBrowserMocks() {
   } else {
     Reflect.deleteProperty(URL, 'revokeObjectURL')
   }
+  if (originalScrollIntoView) {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScrollIntoView)
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView')
+  }
 }
 
 function TestOutlet() {
@@ -217,6 +233,7 @@ beforeEach(() => {
   mockDestroyPdf.mockResolvedValue(undefined)
   mockTurnstileExecute.mockResolvedValue('fresh-turnstile-token')
   mockStreamLeaseScan.mockResolvedValue(VALID_REPORT)
+  mockCreatePhotoThumbnail.mockResolvedValue(new Blob(['photo-thumbnail'], { type: 'image/jpeg' }))
   mockNormalizePhoto.mockImplementation(async () => ({
     normalizedBlob: new Blob(['normalized-photo'], { type: 'image/jpeg' }),
     thumbnailBlob: new Blob(['photo-thumbnail'], { type: 'image/jpeg' }),
@@ -244,9 +261,22 @@ describe('ScanPage upload workspace', () => {
     )
     await screen.findByAltText('Page 1 thumbnail')
     expect(mockRenderThumbnail).toHaveBeenCalledWith(1)
+    expect(screen.queryByRole('region', { name: 'Lease document upload' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Upload your lease' })).toBeNull()
+    expect(screen.queryByText(/Choose one PDF or up to 15 JPG\/PNG photos/)).toBeNull()
+    const reviewHeading = screen.getByRole('heading', { name: 'Review pages' })
+    expect(reviewHeading.className).toContain('text-lg')
+    expect(reviewHeading.className).toContain('text-slate-950')
+    expect(screen.getAllByRole('heading', { name: 'Review pages' })).toHaveLength(1)
+    const pageList = screen
+      .getByRole('region', { name: 'Staged page thumbnails' })
+      .querySelector('ol')
+    expect(pageList?.classList.contains('grid-cols-1')).toBe(true)
+    expect(pageList?.classList.contains('overflow-x-auto')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Clear Upload' })).toBeTruthy()
 
     const pageOne = screen.getByRole('article', { name: 'Page 1' })
-    await user.click(within(pageOne).getByRole('button', { name: 'Blackout / Redact' }))
+    await user.click(within(pageOne).getByRole('button', { name: 'Hide details on page 1' }))
     await user.click(screen.getByRole('button', { name: 'Save fixture redaction' }))
 
     await waitFor(() => {
@@ -257,8 +287,29 @@ describe('ScanPage upload workspace', () => {
         payload.pages.filter((page) => page.overrideBlob).map((page) => page.pageNumber),
       ).toEqual([1])
     })
-    expect(screen.getByText(/Prepared upload:/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
+    expect(screen.getByText(/Document size:/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
+  })
+
+  it('shows preparation and privacy details in an accessible dismissible popover', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderScanPage()
+
+    const infoButton = screen.getByRole('button', { name: 'Privacy details' })
+    expect(infoButton.getAttribute('aria-expanded')).toBe('false')
+    await user.click(infoButton)
+    expect(infoButton.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('region', { name: 'How your lease is handled' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Read full privacy details' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('region', { name: 'How your lease is handled' })).toBeNull()
+    expect(infoButton.getAttribute('aria-expanded')).toBe('false')
+
+    await user.click(infoButton)
+    await user.click(screen.getByRole('heading', { name: 'Prepare your lease for review' }))
+    expect(screen.queryByRole('region', { name: 'How your lease is handled' })).toBeNull()
   })
 
   it('replaces the normalized photo blob after blackout redaction', async () => {
@@ -268,12 +319,13 @@ describe('ScanPage upload workspace', () => {
 
     await user.upload(getFileInput(), new File(['raw-photo'], 'page.jpg', { type: 'image/jpeg' }))
     await screen.findByAltText('Page 1 thumbnail')
+    expect(screen.getByRole('button', { name: 'Add More Photos' })).toBeTruthy()
     const initialPayload = getLatestPayload(onReadyToScan)
     if (initialPayload.mode !== 'images') throw new Error('Expected Photo Mode.')
     const normalizedBlob = initialPayload.files[0]
 
     const pageOne = screen.getByRole('article', { name: 'Page 1' })
-    await user.click(within(pageOne).getByRole('button', { name: 'Blackout / Redact' }))
+    await user.click(within(pageOne).getByRole('button', { name: 'Hide details on page 1' }))
     await user.click(screen.getByRole('button', { name: 'Save fixture redaction' }))
 
     await waitFor(async () => {
@@ -294,11 +346,15 @@ describe('ScanPage upload workspace', () => {
       new File(['%PDF-1.7'], 'lease.pdf', { type: 'application/pdf' }),
     )
     await screen.findByAltText('Page 1 thumbnail')
+    expect(screen.queryByRole('region', { name: 'Lease document upload' })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Clear Upload' }))
     await waitFor(() => expect(mockDestroyPdf).toHaveBeenCalledTimes(1))
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:scan-page-1')
     expect(screen.queryByRole('heading', { name: 'Review pages' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Lease document upload' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Upload your lease' })).toBeTruthy()
+    expect(screen.getByText(/Choose one PDF or up to 15 JPG\/PNG photos/)).toBeTruthy()
 
     await user.upload(
       getFileInput(),
@@ -317,7 +373,7 @@ describe('ScanPage upload workspace', () => {
 
     await user.upload(getFileInput(), new File(['photo'], 'page.jpg', { type: 'image/jpeg' }))
     await screen.findByAltText('Page 1 thumbnail')
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
 
     await screen.findByRole('heading', { name: 'Your scan results' })
     expect(mockTurnstileExecute).toHaveBeenCalledOnce()
@@ -326,6 +382,18 @@ describe('ScanPage upload workspace', () => {
     )
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
     expect(window.sessionStorage.getItem('rrs_active_report_v1')).not.toBeNull()
+    expect(window.sessionStorage.getItem('rrs_scan_activity_v1')).not.toBeNull()
+    const activityRegion = screen.getByRole('region', { name: 'Scan activity history' })
+    const activityToggle = within(activityRegion).getByRole('button', { name: /Scan activity/ })
+    expect(activityToggle.getAttribute('aria-expanded')).toBe('false')
+    await waitFor(
+      () => {
+        expect(activityToggle.getAttribute('aria-expanded')).toBe('false')
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Findings' }))
+      },
+      { timeout: 2_000 },
+    )
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
     expect(screen.getByRole('button', { name: 'Download Report JSON' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
   })
@@ -342,16 +410,24 @@ describe('ScanPage upload workspace', () => {
 
     await user.upload(getFileInput(), new File(['photo'], 'page.jpg', { type: 'image/jpeg' }))
     await screen.findByAltText('Page 1 thumbnail')
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(mockStreamLeaseScan).toHaveBeenCalledOnce())
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    const liveActivityToggle = screen.getByRole('button', { name: /Scan activity/ })
+    expect(liveActivityToggle.getAttribute('aria-expanded')).toBe('true')
 
     const options = mockStreamLeaseScan.mock.calls[0]?.[0] as { signal: AbortSignal }
     await user.click(screen.getByRole('button', { name: 'Cancel Scan' }))
 
     await waitFor(() => expect(options.signal.aborted).toBe(true))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Scan progress' })).toBeNull())
+    const cancelledActivityToggle = screen.getByRole('button', { name: /Scan activity/ })
+    expect(cancelledActivityToggle.getAttribute('aria-expanded')).toBe('true')
+    expect(JSON.parse(window.sessionStorage.getItem('rrs_scan_activity_v1') ?? 'null').status).toBe(
+      'cancelled',
+    )
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
   })
 
   it('hydrates a saved report and clears storage, upload resources, state, and Turnstile together', async () => {

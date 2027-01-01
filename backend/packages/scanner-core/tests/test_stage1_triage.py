@@ -103,7 +103,14 @@ def make_openrouter_client(
 ) -> tuple[OpenRouterLlmClient, RecordingOpenAI]:
     recorder = RecordingOpenAI(response_payload)
     resolver = EnvOwnerKeyResolver(
-        {"LLM_MODE": "openrouter", "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key"}
+        {
+            "LLM_MODE": "openrouter",
+            "OPENROUTER_API_KEY_LEASE_LENSE": "test-owner-key",
+            "STAGE1_MODEL_PRIMARY": "test/stage1-primary",
+            "STAGE1_MODEL_FALLBACK": "test/stage1-fallback",
+            "STAGE2_MODEL_PRIMARY": "test/stage2-primary",
+            "STAGE2_MODEL_FALLBACK": "test/stage2-fallback",
+        }
     )
     return OpenRouterLlmClient(resolver, client=cast(AsyncOpenAI, recorder)), recorder
 

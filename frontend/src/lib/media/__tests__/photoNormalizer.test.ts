@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   canvasToJpegBlob,
+  createPhotoThumbnail,
   normalizePhoto,
   PhotoNormalizationError,
   releaseCanvas,
@@ -105,19 +106,32 @@ describe('photoNormalizer', () => {
     expect(result).toMatchObject({
       width: 1800,
       height: 900,
-      thumbnailWidth: 240,
-      thumbnailHeight: 120,
+      thumbnailWidth: 1200,
+      thumbnailHeight: 600,
     })
     expect(result.normalizedBlob.type).toBe('image/jpeg')
     expect(result.thumbnailBlob.type).toBe('image/jpeg')
     expect(encodingCalls).toEqual([
       { width: 1800, height: 900, type: 'image/jpeg', quality: 0.85 },
-      { width: 240, height: 120, type: 'image/jpeg', quality: 0.72 },
+      { width: 1200, height: 600, type: 'image/jpeg', quality: 0.9 },
     ])
     expect(context.imageSmoothingEnabled).toBe(true)
     expect(context.imageSmoothingQuality).toBe('high')
     expect(drawImage).toHaveBeenNthCalledWith(1, bitmap, 0, 0, 1800, 900)
-    expect(drawImage).toHaveBeenNthCalledWith(2, bitmap, 0, 0, 240, 120)
+    expect(drawImage).toHaveBeenNthCalledWith(2, bitmap, 0, 0, 1200, 600)
+    expect(close).toHaveBeenCalledOnce()
+    expect(canvas.width).toBe(0)
+    expect(canvas.height).toBe(0)
+  })
+
+  it('reduces photo thumbnails as the staged page count grows', async () => {
+    const { canvas, encodingCalls } = makeCanvas()
+    const { close } = makeBitmap(4000, 2000)
+
+    const thumbnail = await createPhotoThumbnail(imageBlob([0xff, 0xd8, 0xff, 0x00]), 15)
+
+    expect(thumbnail.type).toBe('image/jpeg')
+    expect(encodingCalls).toEqual([{ width: 915, height: 457, type: 'image/jpeg', quality: 0.9 }])
     expect(close).toHaveBeenCalledOnce()
     expect(canvas.width).toBe(0)
     expect(canvas.height).toBe(0)

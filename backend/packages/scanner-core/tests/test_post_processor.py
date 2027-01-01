@@ -166,7 +166,7 @@ def test_discards_invalid_page_findings_and_their_negotiation_edits() -> None:
     assert [finding.finding_id for finding in report.findings] == ["F01", "F02"]
 
 
-def test_sorts_caps_and_reindexes_findings_and_prioritizes_surviving_edits() -> None:
+def test_sorts_and_reindexes_all_findings_and_prioritizes_edits() -> None:
     source_findings = [
         _finding("F01", label="low-late", severity=Severity.LOW, page_number=8),
         _finding(
@@ -200,18 +200,14 @@ def test_sorts_caps_and_reindexes_findings_and_prioritizes_surviving_edits() -> 
         _finding("F12", label="low-red-early", severity=Severity.LOW, page_number=2),
         _finding("F13", label="low-red-middle", severity=Severity.LOW, page_number=4),
     ]
-    # ScanReport itself enforces the 12-item wire bound; model_copy here creates
-    # an over-limit internal input to exercise the post-processor's defensive cap.
-    report = _report(source_findings[:12]).model_copy(
-        update={
-            "findings": source_findings,
-            "negotiation_edits": [
-                _edit("F08", 1),  # Dropped by the finding cap.
-                _edit("F04", 2),
-                _edit("F09", 3),
-                _edit("F06", 1),  # Medium priority follows every High edit.
-            ],
-        }
+    report = _report(
+        source_findings,
+        negotiation_edits=[
+            _edit("F08", 1),
+            _edit("F04", 2),
+            _edit("F09", 3),
+            _edit("F06", 1),  # Medium priority follows every High edit.
+        ],
     )
 
     result = _post_process(report, valid_page_numbers=set(range(1, 16)))
@@ -229,16 +225,36 @@ def test_sorts_caps_and_reindexes_findings_and_prioritizes_surviving_edits() -> 
         "Finding low-red-middle review",
         "Finding low-red-late review",
         "Finding low-late review",
+        "Finding low-missing review",
     ]
     assert [finding.finding_id for finding in result.findings] == [
-        f"F{index:02d}" for index in range(1, 13)
+        f"F{index:02d}" for index in range(1, 14)
     ]
-    assert [edit.finding_id for edit in result.negotiation_edits] == ["F03", "F02", "F07"]
-    assert [edit.priority_rank for edit in result.negotiation_edits] == [1, 2, 3]
+    assert [edit.finding_id for edit in result.negotiation_edits] == [
+        "F03",
+        "F02",
+        "F07",
+        "F13",
+    ]
+    assert [edit.priority_rank for edit in result.negotiation_edits] == [1, 2, 3, 4]
     assert all(
         edit.finding_id in {item.finding_id for item in result.findings}
         for edit in result.negotiation_edits
     )
+
+
+def test_post_processor_keeps_all_findings_and_expands_ids_past_two_digits() -> None:
+    source_findings = [
+        _finding(f"F{index:02d}", label=f"synthetic-{index}") for index in range(1, 102)
+    ]
+
+    result = _post_process(_report(source_findings), valid_page_numbers={1})
+
+    assert len(result.findings) == 101
+    assert result.findings[0].finding_id == "F01"
+    assert result.findings[98].finding_id == "F99"
+    assert result.findings[99].finding_id == "F100"
+    assert result.findings[100].finding_id == "F101"
 
 
 def test_merges_page_flags_once_and_downgrades_confidence_deterministically() -> None:

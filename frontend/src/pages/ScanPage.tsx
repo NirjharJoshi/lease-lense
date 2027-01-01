@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Info, Trash2, X } from 'lucide-react'
+import { Link, useOutletContext } from 'react-router-dom'
 import {
   BlackoutEditorModal,
   type BlackoutEditorSaveResult,
 } from '../components/redaction/BlackoutEditorModal'
+import { ScanActivityTrail } from '../components/scan/ScanActivityTrail'
 import { ScanErrorBanner } from '../components/scan/ScanErrorBanner'
 import { ScanProgressStepper } from '../components/scan/ScanProgressStepper'
 import { TurnstileShield, type TurnstileShieldHandle } from '../components/security/TurnstileShield'
@@ -11,6 +13,7 @@ import { WarmupStatusPill } from '../components/WarmupStatusPill'
 import { ScanResultsWorkspace } from '../components/results/ScanResultsWorkspace'
 import { LeaseDropzone } from '../components/upload/LeaseDropzone'
 import { PageThumbnailStrip } from '../components/upload/PageThumbnailStrip'
+import type { ScanActivityStatus } from '../schemas/scanActivity'
 import { useLeaseScan } from '../hooks/useLeaseScan'
 import { useUploadStaging } from '../hooks/useUploadStaging'
 import type { BackendWarmupState } from '../hooks/useBackendWarmup'
@@ -34,22 +37,179 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
+function PreparationInfoPopover() {
+  const [isOpen, setIsOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !containerRef.current?.contains(event.target)) {
+        setIsOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setIsOpen(false)
+      triggerRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isOpen])
+
+  const closePopover = () => {
+    setIsOpen(false)
+    triggerRef.current?.focus()
+  }
+
+  return (
+    <div className="prep-info" ref={containerRef}>
+      <button
+        aria-controls="preparation-info-panel"
+        aria-expanded={isOpen}
+        className="prep-info-trigger"
+        onClick={() => setIsOpen((open) => !open)}
+        ref={triggerRef}
+        type="button"
+      >
+        <Info aria-hidden="true" className="size-4" />
+        <span>Privacy details</span>
+      </button>
+      <div
+        aria-labelledby="preparation-info-title"
+        className="prep-info-popover"
+        hidden={!isOpen}
+        id="preparation-info-panel"
+        role="region"
+      >
+        <div className="prep-info-heading">
+          <h3 id="preparation-info-title">How your lease is handled</h3>
+          <button
+            aria-label="Close privacy details"
+            className="prep-info-close"
+            onClick={closePopover}
+            type="button"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </button>
+        </div>
+        <p>
+          Photos and redactions are prepared in your browser. Blackout marks are included in the
+          upload; PDF pages you leave untouched stay in the original document.
+        </p>
+        <p>
+          When you scan, your lease is sent to Lease Lense and OpenRouter for analysis. OpenRouter
+          and the selected model’s policies and account settings govern external data handling.
+          Lease Lense does not send per-request zero-retention settings. Per-user provider and
+          privacy settings are not available yet.
+        </p>
+        <Link className="prep-info-link" to="/privacy">
+          Read full privacy details
+        </Link>
+      </div>
+    </div>
+  )
+}
+
 export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   const { status } = useOutletContext<BackendWarmupState>()
   const staging = useUploadStaging()
   const leaseScan = useLeaseScan()
   const turnstileRef = useRef<TurnstileShieldHandle>(null)
+  const scanProgressRef = useRef<HTMLDivElement>(null)
+  const previousActivityStatusRef = useRef<ScanActivityStatus | null>(null)
+  const focusResultsAfterCollapseRef = useRef(false)
   const [activePageNumber, setActivePageNumber] = useState<number | null>(null)
+  const [activityDisclosureOpen, setActivityDisclosureOpen] = useState(false)
   const activePage = staging.pages.find((page) => page.pageNumber === activePageNumber)
+  const activityStatus = leaseScan.state.activity?.status ?? null
+  const activityIsOpen =
+    activityStatus !== null && activityStatus !== 'completed' ? true : activityDisclosureOpen
   const isScanning =
     leaseScan.state.status === 'verifying_turnstile' || leaseScan.state.status === 'streaming'
+
+  useEffect(() => {
+    if (!isScanning) return
+    const progressTarget = scanProgressRef.current
+    if (!progressTarget || typeof progressTarget.scrollIntoView !== 'function') return
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    progressTarget.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }, [isScanning])
+
+  useEffect(() => {
+    const previousStatus = previousActivityStatusRef.current
+    previousActivityStatusRef.current = activityStatus
+
+    if (activityStatus === null) {
+      focusResultsAfterCollapseRef.current = false
+      setActivityDisclosureOpen(false)
+      return
+    }
+    if (activityStatus !== 'completed') {
+      focusResultsAfterCollapseRef.current = false
+      setActivityDisclosureOpen(true)
+      return
+    }
+    if (previousStatus !== 'running') {
+      focusResultsAfterCollapseRef.current = false
+      setActivityDisclosureOpen(false)
+      return
+    }
+
+    focusResultsAfterCollapseRef.current = true
+    setActivityDisclosureOpen(false)
+  }, [activityStatus])
+
+  useLayoutEffect(() => {
+    if (activityDisclosureOpen || !focusResultsAfterCollapseRef.current) return
+
+    focusResultsAfterCollapseRef.current = false
+    const resultsHeading = document.getElementById('scan-results-title')
+    const findingsHeading = document.getElementById('findings-list-title')
+    if (!(resultsHeading instanceof HTMLElement) || !(findingsHeading instanceof HTMLElement)) {
+      return
+    }
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    findingsHeading.focus({ preventScroll: true })
+    resultsHeading.scrollIntoView?.({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }, [activityDisclosureOpen])
 
   useEffect(() => {
     if (staging.preparedPayload) onReadyToScan?.(staging.preparedPayload)
   }, [onReadyToScan, staging.preparedPayload])
 
   const handleRedactionSave = (result: BlackoutEditorSaveResult) => staging.saveRedaction(result)
-  const handleScan = () => void leaseScan.startScan(staging.preparedPayload, turnstileRef.current)
+  const handleScan = () => {
+    previousActivityStatusRef.current = 'running'
+    setActivityDisclosureOpen(true)
+    void leaseScan.startScan(staging.preparedPayload, turnstileRef.current)
+  }
+  const handleActivityOpenChange = (open: boolean) => {
+    if (activityStatus !== null && activityStatus !== 'completed') {
+      setActivityDisclosureOpen(true)
+      return
+    }
+    setActivityDisclosureOpen(open)
+  }
   const handleClearScan = () => {
     setActivePageNumber(null)
     leaseScan.clearScan(turnstileRef.current)
@@ -65,7 +225,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
         onClick={handleScan}
         type="button"
       >
-        Scan Agreement
+        Scan my lease
       </button>
     </div>
   )
@@ -91,34 +251,41 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
-        <div className="upload-panel space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.7fr)]">
+        <div className="upload-panel min-w-0 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-slate-950">Upload your lease</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Choose one PDF or up to 15 JPG/PNG photos. Preparation stays in your browser.
-              </p>
+              <h2 className="text-lg font-semibold text-slate-950">
+                {staging.mode === 'pdf' ? 'Review pages' : 'Upload your lease'}
+              </h2>
+              {staging.mode !== 'pdf' && (
+                <p className="mt-1 text-sm text-slate-600">
+                  Choose one PDF or up to 15 JPG/PNG photos. Preparation stays in your browser.
+                </p>
+              )}
             </div>
             {staging.mode && (
               <button
-                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="scan-control-button scan-control-button-danger"
                 onClick={() => {
                   setActivePageNumber(null)
                   void staging.clearStaging()
                 }}
                 type="button"
               >
+                <Trash2 aria-hidden="true" className="size-4" />
                 Clear Upload
               </button>
             )}
           </div>
 
-          <LeaseDropzone
-            currentMode={staging.mode}
-            onFilesAccepted={staging.onFilesAccepted}
-            photoCount={staging.mode === 'images' ? staging.pages.length : 0}
-          />
+          {staging.mode !== 'pdf' && (
+            <LeaseDropzone
+              currentMode={staging.mode}
+              onFilesAccepted={staging.onFilesAccepted}
+              photoCount={staging.mode === 'images' ? staging.pages.length : 0}
+            />
+          )}
 
           {staging.isProcessing && (
             <p className="text-sm text-slate-600" role="status">
@@ -127,7 +294,8 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
           )}
           {staging.error && (
             <p
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+              className="error-arrival rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-900"
+              key={staging.error}
               role="alert"
             >
               {staging.error}
@@ -142,23 +310,25 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
               onRemovePage={staging.removePage}
               onRequestThumbnail={staging.requestThumbnail}
               pages={staging.pages}
+              showHeading={staging.mode !== 'pdf'}
             />
           )}
         </div>
 
         <aside className="prep-panel h-fit rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-6">
-          <h2 className="font-semibold text-emerald-950">On-device preparation</h2>
+          <div className="prep-panel-heading">
+            <h2 className="font-semibold text-emerald-950">Before you scan</h2>
+            <PreparationInfoPopover />
+          </div>
           <p className="mt-2 text-sm leading-6 text-emerald-950/80">
-            Photos are normalized locally, and PDF pages are rendered only as needed. Redactions are
-            burned into the prepared image before upload; untouched PDF pages remain in the original
-            document.
+            Review your pages and black out any personal details you don’t want included.
           </p>
           {staging.mode && (
             <p
               aria-live="polite"
               className="mt-4 rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700"
             >
-              Prepared upload: <strong>{formatBytes(staging.payloadBytes)}</strong> / 15 MB
+              Document size: <strong>{formatBytes(staging.payloadBytes)}</strong> of 15 MB
             </p>
           )}
           {submissionSlot && <div className="mt-5">{submissionSlot}</div>}
@@ -166,16 +336,52 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
       </div>
 
       {isScanning && (
-        <ScanProgressStepper
-          event={leaseScan.state.status === 'streaming' ? leaseScan.state.progress : null}
-          onCancel={leaseScan.cancelScan}
-        />
+        <div className="scan-progress-scroll-target" ref={scanProgressRef}>
+          <ScanProgressStepper
+            event={leaseScan.state.status === 'streaming' ? leaseScan.state.progress : null}
+            onCancel={leaseScan.cancelScan}
+          />
+          {leaseScan.state.activity && (
+            <ScanActivityTrail
+              activity={leaseScan.state.activity}
+              onOpenChange={handleActivityOpenChange}
+              open={activityIsOpen}
+            />
+          )}
+        </div>
       )}
       {leaseScan.state.status === 'error' && (
-        <ScanErrorBanner error={leaseScan.state.error} onRetry={handleScan} />
+        <>
+          <ScanErrorBanner error={leaseScan.state.error} onRetry={handleScan} />
+          <ScanActivityTrail
+            activity={leaseScan.state.activity}
+            onClear={handleClearScan}
+            onOpenChange={handleActivityOpenChange}
+            open={activityIsOpen}
+            showClearButton
+          />
+        </>
+      )}
+      {(leaseScan.state.status === 'cancelled' || leaseScan.state.status === 'interrupted') && (
+        <ScanActivityTrail
+          activity={leaseScan.state.activity}
+          onClear={handleClearScan}
+          onOpenChange={handleActivityOpenChange}
+          open={activityIsOpen}
+          showClearButton
+        />
       )}
       {leaseScan.state.status === 'results' && (
-        <ScanResultsWorkspace report={leaseScan.state.report} onClearScan={handleClearScan} />
+        <>
+          {leaseScan.state.activity && (
+            <ScanActivityTrail
+              activity={leaseScan.state.activity}
+              onOpenChange={handleActivityOpenChange}
+              open={activityIsOpen}
+            />
+          )}
+          <ScanResultsWorkspace report={leaseScan.state.report} onClearScan={handleClearScan} />
+        </>
       )}
 
       {activePage?.mode === 'pdf' && staging.pdfSession && (
@@ -185,6 +391,8 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
           onClose={() => setActivePageNumber(null)}
           onSave={handleRedactionSave}
           pageNumber={activePage.pageNumber}
+          pageNumbers={staging.pages.map((page) => page.pageNumber)}
+          onNavigatePage={setActivePageNumber}
           pdfSession={staging.pdfSession}
           redactions={activePage.redactions}
         />
@@ -198,6 +406,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
           pageNumber={activePage.pageNumber}
           redactions={activePage.redactions}
           sourceBlob={activePage.sourceBlob}
+          thumbnailPageCount={staging.thumbnailBudgetPageCount}
         />
       )}
     </section>

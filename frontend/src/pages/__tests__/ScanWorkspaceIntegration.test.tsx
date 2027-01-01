@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ScanPage } from '../ScanPage'
 import { ScanReportSchema } from '../../schemas/scanReport'
 
-const { mockNormalizePhoto, mockTurnstileExecute, mockTurnstileReset } = vi.hoisted(() => ({
-  mockNormalizePhoto: vi.fn(),
-  mockTurnstileExecute: vi.fn(),
-  mockTurnstileReset: vi.fn(),
-}))
+const { mockNormalizePhoto, mockCreatePhotoThumbnail, mockTurnstileExecute, mockTurnstileReset } =
+  vi.hoisted(() => ({
+    mockNormalizePhoto: vi.fn(),
+    mockCreatePhotoThumbnail: vi.fn(),
+    mockTurnstileExecute: vi.fn(),
+    mockTurnstileReset: vi.fn(),
+  }))
 
 vi.mock('../../lib/media/pdfSession', () => ({
   PdfDocumentSession: { open: vi.fn() },
@@ -19,6 +21,7 @@ vi.mock('../../lib/media/pdfSession', () => ({
 }))
 
 vi.mock('../../lib/media/photoNormalizer', () => ({
+  createPhotoThumbnail: mockCreatePhotoThumbnail,
   normalizePhoto: mockNormalizePhoto,
   PhotoNormalizationError: class PhotoNormalizationError extends Error {},
 }))
@@ -138,7 +141,7 @@ const progressEvents = [
       text_pages: 1,
       vision_pages: 0,
     },
-    visibleText: 'Extracting page content. 1 pages processed: 1 text, 0 visual.',
+    visibleText: 'Extracting page content. 1 page processed: 1 text, 0 visual.',
   },
   {
     event: 'triaging_pages',
@@ -147,6 +150,7 @@ const progressEvents = [
       message: 'Checking lease pages.',
       valid_pages: 1,
       skipped_pages: 0,
+      page_decisions: [{ page_number: 1, outcome: 'kept', reason: null }],
     },
     visibleText: 'Checking lease pages. 1 valid and 0 skipped.',
   },
@@ -240,6 +244,9 @@ beforeEach(() => {
   setBrowserMocks()
   mockTurnstileExecute.mockResolvedValue('fresh-turnstile-token')
   mockTurnstileReset.mockImplementation(() => undefined)
+  mockCreatePhotoThumbnail.mockResolvedValue(
+    new Blob(['synthetic thumbnail'], { type: 'image/jpeg' }),
+  )
   mockNormalizePhoto.mockImplementation(async () => ({
     normalizedBlob: new Blob(['normalized synthetic lease page'], { type: 'image/jpeg' }),
     thumbnailBlob: new Blob(['synthetic thumbnail'], { type: 'image/jpeg' }),
@@ -276,7 +283,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
     expect(mockTurnstileExecute).toHaveBeenCalledOnce()
 
@@ -297,6 +304,16 @@ describe('Scan workspace integration', () => {
       await screen.findByText(progress.visibleText)
     }
 
+    const savedActivityDuringScan = JSON.parse(
+      window.sessionStorage.getItem('rrs_scan_activity_v1') ?? 'null',
+    )
+    expect(savedActivityDuringScan.status).toBe('running')
+    expect(
+      savedActivityDuringScan.events.find(
+        (event: { type: string }) => event.type === 'triaging_pages',
+      ).page_decisions,
+    ).toEqual([{ page_number: 1, outcome: 'kept', reason: null }])
+
     act(() => {
       controlledStream?.push(eventFrame('done', report))
       controlledStream?.close()
@@ -305,6 +322,9 @@ describe('Scan workspace integration', () => {
     expect(JSON.parse(window.sessionStorage.getItem('rrs_active_report_v1') ?? 'null')).toEqual(
       report,
     )
+    expect(JSON.parse(window.sessionStorage.getItem('rrs_scan_activity_v1') ?? 'null').status).toBe(
+      'completed',
+    )
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
 
     await user.click(screen.getByRole('button', { name: 'Download Report JSON' }))
@@ -312,6 +332,7 @@ describe('Scan workspace integration', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear Scan' }))
     await waitFor(() => expect(window.sessionStorage.getItem('rrs_active_report_v1')).toBeNull())
+    expect(window.sessionStorage.getItem('rrs_scan_activity_v1')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Your scan results' })).toBeNull()
     expect(screen.queryByAltText('Page 1 thumbnail')).toBeNull()
     expect(mockTurnstileReset).toHaveBeenCalledTimes(2)
@@ -331,7 +352,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
 
     if (!controlledStream) throw new Error('Expected the mocked SSE response to be created.')
@@ -349,7 +370,7 @@ describe('Scan workspace integration', () => {
 
     await waitFor(() => expect(requestSignal?.aborted).toBe(true))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Scan progress' })).toBeNull())
-    expect(screen.getByRole('button', { name: 'Scan Agreement' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
   })
 
@@ -368,7 +389,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
 
     expect(await screen.findByText('You have reached the current scan limit.')).toBeTruthy()
     expect(screen.getByText('Please try again in 45 seconds.')).toBeTruthy()
@@ -398,7 +419,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan Agreement' }))
+    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
 
     expect(
       await screen.findByText(

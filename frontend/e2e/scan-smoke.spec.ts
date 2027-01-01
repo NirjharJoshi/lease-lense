@@ -83,10 +83,14 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
     )
     .toBe(true)
 
-  await page.getByRole('button', { name: 'Blackout / Redact' }).first().click()
-  const editor = page.getByRole('dialog', { name: 'Blackout redaction · Page 1' })
+  await page.getByRole('button', { name: 'Open page 1 to hide details' }).click()
+  const editor = page.getByRole('dialog', { name: 'Cover personal details' })
+  await expect(editor).toBeVisible()
   const drawingArea = editor.getByRole('application', { name: 'Redaction drawing area' })
   await expect(editor.getByLabel('Page 1 redaction canvas')).toBeVisible()
+  const hideDetailsTool = editor.getByRole('button', { name: 'Hide details tool' })
+  await hideDetailsTool.click()
+  await expect(hideDetailsTool).toHaveAttribute('aria-pressed', 'true')
 
   const bounds = await drawingArea.boundingBox()
   expect(bounds).not.toBeNull()
@@ -98,10 +102,12 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   })
   await page.mouse.up()
   await expect(drawingArea.locator('rect[fill="#000000"]')).toHaveCount(1)
-  await editor.getByRole('button', { name: 'Save Redactions' }).click()
+  await editor.getByRole('button', { name: 'Save changes' }).click()
+  await expect(editor.getByText('Changes saved for page 1.', { exact: true })).toBeVisible()
+  await editor.getByRole('button', { name: 'Close editor' }).click()
   await expect(editor).toHaveCount(0)
   const firstPageCard = page.getByRole('article', { name: 'Page 1' })
-  await expect(firstPageCard.getByText('Redacted', { exact: true })).toBeVisible()
+  await expect(firstPageCard.getByText('Details hidden', { exact: true })).toBeVisible()
 
   const scanRequestPromise = page.waitForRequest(
     (request) => request.url().endsWith('/api/scan') && request.method() === 'POST',
@@ -109,7 +115,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   const scanResponsePromise = page.waitForResponse(
     (response) => response.url().endsWith('/api/scan') && response.request().method() === 'POST',
   )
-  await page.getByRole('button', { name: 'Scan Agreement' }).click()
+  await page.getByRole('button', { name: 'Scan my lease' }).click()
 
   const scanRequest = await scanRequestPromise
   expect(scanRequest.method()).toBe('POST')
@@ -273,9 +279,10 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   await expect(page.getByLabel('Severity: Medium')).toBeVisible()
   await expect(page.getByLabel('Severity: Low')).toBeVisible()
   await expect(page.getByLabel('Quote status: unverified')).toBeVisible()
-  await expect(page.getByLabel('Quote status: not_applicable')).toBeVisible()
+  await expect(page.getByLabel('Quote status: not_applicable')).toHaveCount(0)
   await expect(page.getByLabel('Quote status: visual_unverified')).toBeVisible()
 
+  await page.getByRole('tab', { name: 'Negotiation options' }).click()
   await expect(page.getByRole('tab', { name: 'WhatsApp Message' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Formal Email' })).toBeVisible()
   await expect(page.getByRole('tab', { name: 'Original → Suggested Redlines' })).toBeVisible()

@@ -22,6 +22,24 @@ describe('ScanReport contract parity', () => {
     expect(() => ScanReportSchema.parse(readGoldenReport(fileName))).not.toThrow()
   })
 
+  it('accepts more than 99 findings with variable-width IDs', () => {
+    const report = ScanReportSchema.parse(readGoldenReport('multi_findings.json'))
+    const sampleFinding = report.findings[0]
+    if (!sampleFinding) throw new Error('multi_findings.json must include a finding')
+    const findings = Array.from({ length: 101 }, (_, index) => ({
+      ...sampleFinding,
+      finding_id: `F${String(index + 1).padStart(2, '0')}`,
+    }))
+    const negotiation_edits = report.negotiation_edits.map((edit) => ({
+      ...edit,
+      finding_id: 'F100',
+    }))
+
+    expect(ScanReportSchema.safeParse({ ...report, findings, negotiation_edits }).success).toBe(
+      true,
+    )
+  })
+
   it('rejects unknown fields at the report and nested-object levels', () => {
     const report = readGoldenReport('multi_findings.json') as Record<string, unknown>
     const findings = report.findings as Array<Record<string, unknown>>
@@ -98,6 +116,10 @@ describe('SSE event contract parity', () => {
         message: 'Checking lease pages.',
         valid_pages: 1,
         skipped_pages: 1,
+        page_decisions: [
+          { page_number: 1, outcome: 'kept', reason: null },
+          { page_number: 2, outcome: 'skipped', reason: 'unreadable_blurry' },
+        ],
       },
     },
     {
@@ -131,6 +153,30 @@ describe('SSE event contract parity', () => {
         message: 'Checking the upload.',
         total_pages: 2,
         unexpected_field: true,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('rejects inconsistent triage totals and free-form skip reasons', () => {
+    expect(
+      SseEventSchema.safeParse({
+        stage: 'triaging_pages',
+        message: 'Checking lease pages.',
+        valid_pages: 1,
+        skipped_pages: 1,
+        page_decisions: [
+          { page_number: 1, outcome: 'kept', reason: null },
+          { page_number: 2, outcome: 'skipped', reason: 'private model explanation' },
+        ],
+      }).success,
+    ).toBe(false)
+    expect(
+      SseEventSchema.safeParse({
+        stage: 'triaging_pages',
+        message: 'Checking lease pages.',
+        valid_pages: 2,
+        skipped_pages: 0,
+        page_decisions: [{ page_number: 1, outcome: 'kept', reason: null }],
       }).success,
     ).toBe(false)
   })

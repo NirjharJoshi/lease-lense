@@ -74,7 +74,7 @@ class SourceReference(BaseModel):
 class Finding(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    finding_id: str = Field(pattern=r"^F\d{2}$")
+    finding_id: str = Field(pattern=r"^F\d{2,}$")
     finding_type: FindingType
     clause_category: ClauseCategory
     severity: Severity
@@ -97,7 +97,7 @@ class Finding(BaseModel):
 class NegotiationEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    finding_id: str = Field(pattern=r"^F\d{2}$")
+    finding_id: str = Field(pattern=r"^F\d{2,}$")
     priority_rank: int = Field(ge=1, le=4)
     clause_category: ClauseCategory
     original_clause: str = Field(min_length=3, max_length=600)
@@ -156,7 +156,7 @@ class ScanReport(BaseModel):
     page_summary: PageSummary
     skipped_pages: list[SkippedPage] = Field(default_factory=list)
     handwriting_warnings: list[HandwritingWarning] = Field(default_factory=list)
-    findings: list[Finding] = Field(default_factory=list, max_length=12)
+    findings: list[Finding] = Field(default_factory=list)
     negotiation_edits: list[NegotiationEdit] = Field(default_factory=list, max_length=4)
     outreach_drafts: OutreachDrafts | None = None
     pii_redactions_applied: int = Field(ge=0)

@@ -108,6 +108,9 @@ def test_encode_sse_payload_validates_and_serializes_all_progress_and_terminal_e
             message="Page triage completed.",
             valid_pages=1,
             skipped_pages=0,
+            page_decisions=[
+                {"page_number": 1, "outcome": "kept", "reason": None},
+            ],
         ),
         SseAnalyzingClausesEvent(stage="analyzing_clauses", message="Analyzing clauses."),
         SseVerifyingQuotesEvent(stage="verifying_quotes", message="Verifying quotes."),

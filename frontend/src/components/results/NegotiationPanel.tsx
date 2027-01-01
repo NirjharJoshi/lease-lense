@@ -8,6 +8,7 @@ type Tone = 'soft' | 'firm'
 
 interface NegotiationPanelProps {
   readonly report: NegotiationPanelReport
+  readonly focusFindingId?: string | null
 }
 
 interface CopyButtonProps {
@@ -72,7 +73,7 @@ function CopyButton({ label, copyId, copiedId, copySucceeded, onCopy, text }: Co
   )
 }
 
-export function NegotiationPanel({ report }: NegotiationPanelProps) {
+export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelProps) {
   const [activeChannel, setActiveChannel] = useState<ChannelId>('whatsapp')
   const [tone, setTone] = useState<Tone>('soft')
   const [copyFeedback, setCopyFeedback] = useState<{ id: string; succeeded: boolean } | null>(null)
@@ -88,6 +89,32 @@ export function NegotiationPanel({ report }: NegotiationPanelProps) {
     },
     [],
   )
+
+  useEffect(() => {
+    if (focusFindingId) setActiveChannel('redlines')
+  }, [focusFindingId])
+
+  useEffect(() => {
+    if (!focusFindingId || activeChannel !== 'redlines') return
+
+    const edit = report.negotiation_edits.find(
+      (candidate) => candidate.finding_id === focusFindingId,
+    )
+    if (!edit) return
+
+    const editId = `negotiation-edit-${edit.priority_rank}-${edit.finding_id}`
+    const editElement = document.getElementById(editId)
+    if (typeof editElement?.scrollIntoView === 'function') {
+      const prefersReducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      editElement.scrollIntoView({
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      })
+    }
+    document.getElementById(`${editId}-title`)?.focus({ preventScroll: true })
+  }, [activeChannel, focusFindingId, report.negotiation_edits])
 
   async function copyText(copyId: string, text: string) {
     let succeeded = false
@@ -134,7 +161,7 @@ export function NegotiationPanel({ report }: NegotiationPanelProps) {
           className="text-xl font-semibold tracking-tight text-slate-950"
           id="negotiation-panel-title"
         >
-          Negotiation options
+          Suggested edits and messages
         </h2>
         <div
           className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700"
@@ -154,7 +181,7 @@ export function NegotiationPanel({ report }: NegotiationPanelProps) {
           className="text-xl font-semibold tracking-tight text-slate-950"
           id="negotiation-panel-title"
         >
-          Negotiation options
+          Suggested edits and messages
         </h2>
         <p className="text-sm leading-6 text-slate-600">
           Review the suggested wording and choose the message format that works for you.
@@ -306,16 +333,26 @@ export function NegotiationPanel({ report }: NegotiationPanelProps) {
                   <ol aria-label="Prioritized negotiation edits" className="space-y-3">
                     {prioritizedEdits.map((edit) => {
                       const editId = `negotiation-edit-${edit.priority_rank}-${edit.finding_id}`
+                      const isRequestedEdit = edit.finding_id === focusFindingId
                       const redlineText = `Original: ${edit.original_clause}\nSuggested: ${edit.suggested_clause}`
 
                       return (
                         <li key={editId}>
                           <article
                             aria-labelledby={`${editId}-title`}
-                            className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4"
+                            className={`negotiation-edit-target space-y-3 rounded-lg border p-3 sm:p-4 ${
+                              isRequestedEdit
+                                ? 'negotiation-edit-target-highlight'
+                                : 'border-slate-200 bg-slate-50'
+                            }`}
+                            id={editId}
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <h4 className="font-semibold text-slate-950" id={`${editId}-title`}>
+                              <h4
+                                className="font-semibold text-slate-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                                id={`${editId}-title`}
+                                tabIndex={-1}
+                              >
                                 Priority {edit.priority_rank} · {edit.finding_id}
                               </h4>
                               <span className="text-xs font-medium text-slate-600">

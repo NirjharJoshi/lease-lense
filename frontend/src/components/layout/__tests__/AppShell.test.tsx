@@ -30,6 +30,8 @@ function renderApp(initialEntry = '/') {
 }
 
 beforeEach(() => {
+  window.localStorage.removeItem('lease-lense-theme')
+  document.documentElement.dataset.theme = 'light'
   fetchMock.mockReset()
   fetchMock.mockResolvedValue({
     ok: true,
@@ -40,6 +42,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  window.localStorage.removeItem('lease-lense-theme')
+  document.documentElement.dataset.theme = 'light'
   vi.unstubAllGlobals()
 })
 
@@ -60,6 +64,25 @@ describe('AppShell', () => {
     expect(
       screen.getByRole('heading', { name: 'Know what to discuss before you sign.' }),
     ).toBeTruthy()
+  })
+
+  it('switches between light and dark themes and remembers the selection', async () => {
+    const user = userEvent.setup()
+    const app = renderApp()
+
+    expect(document.documentElement.dataset.theme).toBe('light')
+    await user.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(window.localStorage.getItem('lease-lense-theme')).toBe('dark')
+    expect(
+      screen.getByRole('button', { name: 'Switch to light mode' }).getAttribute('aria-pressed'),
+    ).toBe('true')
+
+    app.unmount()
+    renderApp()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeTruthy()
   })
 
   it('silently dispatches one health request on initial mount', async () => {
