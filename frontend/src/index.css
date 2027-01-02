@@ -1262,6 +1262,7 @@ a,
   align-items: flex-start;
   gap: 12px;
   margin-top: 12px;
+  scroll-margin-top: 1.5rem;
   scroll-margin-bottom: 1.5rem;
 }
 

@@ -192,9 +192,16 @@ export function ScanActivityTrail({
 }: ScanActivityTrailProps) {
   const lastPhaseIndex = getLastPhaseIndex(activity.events)
   const activityShellRef = useRef<HTMLElement>(null)
+  const wasOpenRef = useRef(false)
+  const previousEventCountRef = useRef(activity.events.length)
 
   useEffect(() => {
-    if (!open) return
+    const justOpened = open && !wasOpenRef.current
+    const hasNewEvents = activity.events.length > previousEventCountRef.current
+    wasOpenRef.current = open
+    previousEventCountRef.current = activity.events.length
+
+    if (!open || (!justOpened && !hasNewEvents)) return
 
     const activityShell = activityShellRef.current
     if (!activityShell || typeof activityShell.scrollIntoView !== 'function') return
@@ -204,7 +211,7 @@ export function ScanActivityTrail({
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     activityShell.scrollIntoView({
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      block: 'end',
+      block: justOpened ? 'start' : 'end',
     })
   }, [activity.events.length, open])
 
