@@ -22,7 +22,7 @@ export function FindingsList({ report, onReviewSuggestedEdit }: FindingsListProp
         id="findings-list-title"
         tabIndex={-1}
       >
-        Findings
+        Points to review
       </h2>
 
       {report.findings.length === 0 ? (
@@ -31,11 +31,11 @@ export function FindingsList({ report, onReviewSuggestedEdit }: FindingsListProp
           role="status"
         >
           <h3 className="font-semibold text-emerald-950">
-            No red flags or missing safeguards were identified
+            No potential problems or missing protections were found in the pages reviewed.
           </h3>
           <p className="mt-1 text-sm leading-6 text-emerald-950/80">
-            This is an informational review and may not capture every issue. Check the original
-            agreement carefully.
+            This is an informational review and may not capture every issue. Check your lease
+            carefully.
           </p>
         </div>
       ) : (
@@ -44,10 +44,10 @@ export function FindingsList({ report, onReviewSuggestedEdit }: FindingsListProp
             <section aria-labelledby="red-flag-findings-title" className="space-y-3">
               <h3 className="text-lg font-semibold text-slate-950" id="red-flag-findings-title">
                 {redFlags.length === 1
-                  ? 'One potentially unfair clause'
-                  : `${redFlags.length} potentially unfair clauses`}
+                  ? 'One term that may be unfair'
+                  : `${redFlags.length} terms that may be unfair`}
               </h3>
-              <ul aria-label="Red flag findings" className="space-y-4">
+              <ul aria-label="Potentially unfair terms" className="space-y-4">
                 {redFlags.map((finding) => (
                   <li key={finding.finding_id}>
                     <FindingCard
@@ -67,9 +67,9 @@ export function FindingsList({ report, onReviewSuggestedEdit }: FindingsListProp
                 className="text-lg font-semibold text-slate-950"
                 id="missing-clause-findings-title"
               >
-                Missing safeguards
+                Protections that may be missing
               </h3>
-              <ul aria-label="Missing safeguard findings" className="space-y-4">
+              <ul aria-label="Protections that may be missing" className="space-y-4">
                 {missingClauses.map((finding) => (
                   <li key={finding.finding_id}>
                     <FindingCard

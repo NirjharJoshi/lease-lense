@@ -100,14 +100,14 @@ function PreparationInfoPopover() {
           </button>
         </div>
         <p>
-          Photos and redactions are prepared in your browser. Blackout marks are included in the
-          upload; PDF pages you leave untouched stay in the original document.
+          Photos are prepared in your browser. Any black boxes you add are included on the pages
+          sent for review. PDF pages you leave unchanged are sent as they are.
         </p>
         <p>
-          When you scan, your lease is sent to Lease Lense and OpenRouter for analysis. OpenRouter
-          and the selected model’s policies and account settings govern external data handling.
-          Lease Lense does not send per-request zero-retention settings. Per-user provider and
-          privacy settings are not available yet.
+          When you start a review, the lease pages you submit are sent to Lease Lense and an
+          external AI service. The AI service and the model it uses follow their own privacy
+          policies and account settings. Lease Lense can’t guarantee how long they keep your
+          information. You can’t choose another AI service or set your own privacy options yet.
         </p>
         <Link className="prep-info-link" to="/privacy">
           Read full privacy details
@@ -227,11 +227,11 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
                 className="size-4 shrink-0 motion-safe:animate-spin"
               />
               <span>
-                The scanner is starting. This button will be available as soon as it’s ready.
+                Your review is getting ready. This button will be available when it’s ready.
               </span>
             </>
           ) : (
-            <span>The scanner isn’t connected yet. Scanning will unlock when it’s available.</span>
+            <span>The review service isn’t ready yet. You can start when it’s available.</span>
           )}
         </p>
       )}
@@ -244,7 +244,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
         onClick={handleScan}
         type="button"
       >
-        Scan my lease
+        Review my lease
       </button>
     </div>
   )
@@ -259,13 +259,13 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
   return (
     <section aria-labelledby="scan-page-title" className="scan-page space-y-8">
       <div className="space-y-3">
-        <p className="page-kicker">Review workspace</p>
+        <p className="page-kicker">Lease review</p>
         <h1 id="scan-page-title" className="scan-page-title">
           Prepare your lease for review
         </h1>
         <p className="max-w-2xl text-base leading-7 text-slate-600">
-          Upload an English residential lease, review each page, and optionally cover private
-          details with solid black redaction before anything is sent for analysis.
+          Upload an English residential lease, review each page, and use a solid black box to cover
+          personal details before your lease is sent for review.
         </p>
       </div>
 
@@ -278,7 +278,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
               </h2>
               {staging.mode !== 'pdf' && (
                 <p className="mt-1 text-sm text-slate-600">
-                  Choose one PDF or up to 15 JPG/PNG photos. Preparation stays in your browser.
+                  Choose one PDF or up to 15 JPG/PNG photos. Page preparation stays in your browser.
                 </p>
               )}
             </div>
@@ -292,7 +292,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
                 type="button"
               >
                 <Trash2 aria-hidden="true" className="size-4" />
-                Clear Upload
+                Clear upload
               </button>
             )}
           </div>
@@ -307,7 +307,7 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
 
           {staging.isProcessing && (
             <p className="text-sm text-slate-600" role="status">
-              Preparing pages in this browser…
+              Getting your pages ready…
             </p>
           )}
           {staging.error && (
@@ -335,18 +335,19 @@ export function ScanPage({ renderSubmitSlot, onReadyToScan }: ScanPageProps) {
 
         <aside className="prep-panel h-fit rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-6">
           <div className="prep-panel-heading">
-            <h2 className="font-semibold text-emerald-950">Before you scan</h2>
+            <h2 className="font-semibold text-emerald-950">Before you start your review</h2>
             <PreparationInfoPopover />
           </div>
           <p className="mt-2 text-sm leading-6 text-emerald-950/80">
-            Review your pages and black out any personal details you don’t want included.
+            Review your pages and use a solid black box to cover any personal details you don’t want
+            included.
           </p>
           {staging.mode && (
             <p
               aria-live="polite"
               className="mt-4 rounded-lg bg-white/80 px-3 py-2 text-sm text-slate-700"
             >
-              Document size: <strong>{formatBytes(staging.payloadBytes)}</strong> of 15 MB
+              Upload size: <strong>{formatBytes(staging.payloadBytes)}</strong> of 15 MB
             </p>
           )}
           {submissionSlot && <div className="mt-5">{submissionSlot}</div>}

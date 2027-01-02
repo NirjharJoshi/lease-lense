@@ -18,24 +18,25 @@ type ActivityMark = 'complete' | 'active' | 'failed' | 'cancelled' | 'interrupte
 
 const SKIP_REASON_COPY = {
   non_english: 'not in English',
-  irrelevant_junk: 'not identified as a lease page',
-  unreadable_blurry: 'too blurry or unreadable',
+  irrelevant_junk: 'does not appear to be part of the lease',
+  unreadable_blurry: 'too blurry or hard to read',
 } as const
 
 const ERROR_COPY: Record<ScanActivityErrorCode, string> = {
-  QUEUE_TIMEOUT: 'The scanner could not start in time.',
-  PDF_CORRUPT_OR_ENCRYPTED: 'The PDF could not be read.',
-  NO_VALID_ENGLISH_LEASE_PAGES: 'No readable English lease pages were identified.',
-  LLM_PROVIDER_UNAVAILABLE: 'The analysis service was unavailable.',
-  ANALYSIS_SCHEMA_ERROR: 'The analysis could not be validated.',
-  INTERNAL_ERROR: 'An unexpected scan error occurred.',
-  INVALID_REQUEST: 'The scan request was not valid.',
-  TURNSTILE_FAILED: 'The security check did not complete.',
-  PAYLOAD_TOO_LARGE: 'The upload exceeded the size limit.',
-  UNSUPPORTED_MEDIA_TYPE: 'The uploaded file type is not supported.',
-  PAGE_LIMIT_EXCEEDED: 'The upload exceeded the page limit or contains a protected PDF.',
-  RATE_LIMIT_EXCEEDED: 'The current scan limit was reached.',
-  UNKNOWN_HTTP_ERROR: 'The scan request could not be completed.',
+  QUEUE_TIMEOUT: 'Your review could not start in time. Please try again.',
+  PDF_CORRUPT_OR_ENCRYPTED:
+    'We could not open the PDF. Check that it is not damaged or password-protected.',
+  NO_VALID_ENGLISH_LEASE_PAGES: 'We could not find readable English pages from your lease.',
+  LLM_PROVIDER_UNAVAILABLE: 'The AI service is temporarily unavailable.',
+  ANALYSIS_SCHEMA_ERROR: 'We could not finish reviewing your lease. Please try again.',
+  INTERNAL_ERROR: 'Something went wrong while reviewing your lease.',
+  INVALID_REQUEST: 'Please check your files and try again.',
+  TURNSTILE_FAILED: 'The security check did not finish. Please try again.',
+  PAYLOAD_TOO_LARGE: 'Your upload is larger than the size limit.',
+  UNSUPPORTED_MEDIA_TYPE: 'This file type is not supported.',
+  PAGE_LIMIT_EXCEEDED: 'Your upload has too many pages, or the PDF is password-protected.',
+  RATE_LIMIT_EXCEEDED: 'You have reached the review limit for now.',
+  UNKNOWN_HTTP_ERROR: 'We could not complete your review. Please try again.',
 }
 
 function isTerminalEvent(event: ScanActivityEvent): boolean {
@@ -76,54 +77,56 @@ function getEventMark(
 function eventTitle(event: ScanActivityEvent): string {
   switch (event.type) {
     case 'started':
-      return 'Preparing the scan'
+      return 'Getting your lease ready'
     case 'queued':
-      return 'Waiting for a scan slot'
+      return 'Waiting to start'
     case 'validating':
-      return 'Checking the upload'
+      return 'Checking your file'
     case 'extracting':
-      return 'Preparing pages for review'
+      return 'Getting pages ready'
     case 'triaging_pages':
-      return 'Reviewing each page'
+      return 'Checking each page'
     case 'analyzing_clauses':
-      return 'Checking lease clauses'
+      return 'Reviewing lease terms'
     case 'verifying_quotes':
-      return 'Checking quoted text'
+      return 'Checking quoted wording'
     case 'completed':
-      return 'Scan complete'
+      return 'Review complete'
     case 'failed':
-      return 'Scan stopped with an error'
+      return 'Review could not be completed'
     case 'cancelled':
-      return 'Scan cancelled'
+      return 'Review stopped'
     case 'interrupted':
-      return 'Scan interrupted'
+      return 'Review interrupted'
   }
 }
 
 function eventDetails(event: ScanActivityEvent): string {
   switch (event.type) {
     case 'started':
-      return 'Preparing a secure review of the uploaded lease.'
+      return 'Getting your lease ready for review.'
     case 'queued':
-      return `Waiting up to ${event.wait_timeout_seconds} seconds for an available scanner.`
+      return 'Your review is waiting to begin.'
     case 'validating':
-      return `${event.total_pages} ${event.total_pages === 1 ? 'page' : 'pages'} accepted for review.`
+      return `${event.total_pages} ${event.total_pages === 1 ? 'page' : 'pages'} ready for review.`
     case 'extracting':
-      return `${event.pages_processed} pages prepared: ${event.text_pages} with extractable text and ${event.vision_pages} for visual review.`
+      return `${event.pages_processed} pages prepared: ${event.text_pages} with readable text and ${event.vision_pages} checked as images.`
     case 'triaging_pages':
-      return `${event.valid_pages} kept for review; ${event.skipped_pages} skipped.`
+      return `Pages included: ${event.valid_pages}. Pages left out: ${event.skipped_pages}.`
     case 'analyzing_clauses':
-      return 'Reviewing the lease for potential traps and missing safeguards.'
+      return 'Checking your lease for terms that may be unfair or protections that may be missing.'
     case 'verifying_quotes':
-      return 'Cross-checking quoted text against the extracted pages.'
+      return 'Reviewing each quote on the original page.'
     case 'completed':
-      return `Review finished with ${event.findings_count} ${event.findings_count === 1 ? 'finding' : 'findings'}.`
+      return event.findings_count === 0
+        ? 'Review complete. No points to review were found.'
+        : `Review complete. ${event.findings_count} ${event.findings_count === 1 ? 'point' : 'points'} to review.`
     case 'failed':
       return ERROR_COPY[event.error_code]
     case 'cancelled':
-      return 'The scan was stopped at your request. Its activity remains available until you clear it or start another scan.'
+      return 'You stopped the review. Its activity stays here until you clear it or start another review.'
     case 'interrupted':
-      return 'The page was refreshed while the scan was active. The scan did not resume; start a new scan to continue.'
+      return 'This page was refreshed while the review was running. It could not continue; start a new review to try again.'
   }
 }
 
@@ -134,9 +137,9 @@ function statusCopy(activity: ScanActivityRecord): string {
     case 'completed':
       return 'Completed'
     case 'failed':
-      return 'Failed'
+      return 'Could not finish'
     case 'cancelled':
-      return 'Cancelled'
+      return 'Stopped'
     case 'interrupted':
       return 'Interrupted'
   }
@@ -207,7 +210,7 @@ export function ScanActivityTrail({
 
   return (
     <section
-      aria-label="Scan activity history"
+      aria-label="Lease review activity"
       className="scan-activity-shell"
       ref={activityShellRef}
     >
@@ -220,7 +223,7 @@ export function ScanActivityTrail({
           type="button"
         >
           <span className="scan-activity-summary-copy">
-            <span className="scan-activity-summary-title">Scan activity</span>
+            <span className="scan-activity-summary-title">Review activity</span>
             <span className={`scan-activity-status scan-activity-status-${activity.status}`}>
               {statusCopy(activity)}
             </span>
@@ -229,7 +232,7 @@ export function ScanActivityTrail({
         </button>
         <div aria-hidden={!open} className="scan-activity-content" id="scan-activity-entries">
           <div className="scan-activity-content-inner">
-            <ol aria-label="Scan process steps" className="scan-activity-list">
+            <ol aria-label="Review progress steps" className="scan-activity-list">
               {activity.events.map((event, index) => {
                 const mark = getEventMark(activity, event, index, lastPhaseIndex)
                 const details = eventDetails(event)

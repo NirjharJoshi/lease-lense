@@ -54,7 +54,7 @@ describe('LeaseDropzone', () => {
 
     expect(onFilesAccepted).not.toHaveBeenCalled()
     const firstAlert = screen.getByRole('alert')
-    expect(firstAlert.textContent).toMatch(/cannot be mixed/i)
+    expect(firstAlert.textContent).toMatch(/not both at once/i)
     expect(firstAlert.classList.contains('error-arrival')).toBe(true)
 
     await user.upload(getFileInput(), [
@@ -116,6 +116,6 @@ describe('LeaseDropzone', () => {
 
     expect(onFilesAccepted).not.toHaveBeenCalled()
     expect(screen.getByText('2 of 15 photos selected')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toMatch(/cannot be added to Photo Mode/i)
+    expect(screen.getByRole('alert').textContent).toMatch(/already added photos/i)
   })
 })

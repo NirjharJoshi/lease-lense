@@ -28,16 +28,16 @@ type QuoteStatus = Exclude<Finding['quote_status'], 'not_applicable'>
 
 const QUOTE_STATUS_COPY: Record<QuoteStatus, { label: string; explanation: string }> = {
   verified: {
-    label: 'Verified',
-    explanation: 'Matched against extracted lease text.',
+    label: 'Matches the lease wording',
+    explanation: 'This wording appears on the cited page.',
   },
   unverified: {
-    label: 'Unverified',
-    explanation: 'Could not be confirmed against extracted lease text.',
+    label: 'Could not confirm this wording',
+    explanation: 'Check the wording against the original page.',
   },
   visual_unverified: {
-    label: 'Visual unverified',
-    explanation: 'Check this quote against the original page image.',
+    label: 'Check the original page',
+    explanation: 'This page needs a visual check.',
   },
 }
 
@@ -65,7 +65,7 @@ export function FindingCard({
       <header className="finding-card-topline">
         <p className="finding-card-category">{CLAUSE_CATEGORY_LABELS[finding.clause_category]}</p>
         <span
-          aria-label={`Severity: ${finding.severity}`}
+          aria-label={`Priority: ${finding.severity}`}
           className={`severity-badge inline-flex shrink-0 items-center gap-1.5 border px-2.5 py-1 text-xs font-semibold ${SEVERITY_BADGE_STYLES[finding.severity]}`}
         >
           <SeverityIcon aria-hidden="true" className="size-3.5" />
@@ -92,14 +92,15 @@ export function FindingCard({
         </figure>
       ) : finding.finding_type === 'missing_clause' ? (
         <p className="finding-card-no-quote">
-          No verbatim quote is expected for a missing safeguard.
+          There is no quoted wording for this point because the lease may not include this
+          protection.
         </p>
       ) : null}
 
       {quoteStatus && (
         <div className="finding-card-status">
           <span
-            aria-label={`Quote status: ${finding.quote_status}`}
+            aria-label={`How the wording was checked: ${quoteStatus.label}`}
             className={`finding-card-status-tag finding-card-status-${finding.quote_status}`}
           >
             <QuoteStatusIcon aria-hidden="true" className="size-4" />
@@ -111,12 +112,12 @@ export function FindingCard({
 
       {hasSuggestedEdit && onReviewSuggestedEdit && (
         <button
-          aria-label={`Review suggested edit for finding ${finding.finding_id}`}
+          aria-label="Review suggested wording"
           className="finding-card-action"
           onClick={() => onReviewSuggestedEdit(finding.finding_id)}
           type="button"
         >
-          <span>Review suggested edit</span>
+          <span>Review suggested wording</span>
           <MessageSquareText aria-hidden="true" className="size-4" />
         </button>
       )}

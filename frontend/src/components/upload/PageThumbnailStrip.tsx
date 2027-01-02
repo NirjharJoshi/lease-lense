@@ -30,11 +30,11 @@ export function PageThumbnailStrip({
       : [...pages]
 
   return (
-    <section aria-label="Staged page thumbnails" className="min-w-0 space-y-3">
+    <section aria-label="Uploaded lease pages" className="min-w-0 space-y-3">
       {showHeading && <h2 className="text-base font-semibold text-slate-900">Review pages</h2>}
       {orderedPages.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-600">
-          No pages staged.
+          No pages added yet.
         </p>
       ) : (
         <ol

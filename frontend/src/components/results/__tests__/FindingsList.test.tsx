@@ -90,7 +90,7 @@ describe('FindingsList', () => {
               finding_type: 'missing_clause',
               clause_category: 'fixture_inventory_gap',
               severity: 'Medium',
-              title: 'Fixture inventory is missing',
+              title: 'List of items included in the home is missing',
               plain_english_impact:
                 'Without an inventory, it may be difficult to agree on the condition of fixtures at move-out.',
               source_ref: { page_number: null, clause_label: null, verbatim_quote: null },
@@ -101,30 +101,40 @@ describe('FindingsList', () => {
       />,
     )
 
-    expect(screen.getByRole('heading', { name: '3 potentially unfair clauses' })).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Missing safeguards' })).toBeTruthy()
-    expect(screen.getByLabelText('Severity: High')).toBeTruthy()
-    expect(screen.getAllByLabelText('Severity: Medium')).toHaveLength(2)
-    expect(screen.getByLabelText('Severity: Low')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: '3 terms that may be unfair' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Protections that may be missing' })).toBeTruthy()
+    expect(screen.getByLabelText('Priority: High')).toBeTruthy()
+    expect(screen.getAllByLabelText('Priority: Medium')).toHaveLength(2)
+    expect(screen.getByLabelText('Priority: Low')).toBeTruthy()
     expect(screen.queryByText('Red flag', { selector: 'span' })).toBeNull()
     expect(screen.queryByText('Missing safeguard', { selector: 'span' })).toBeNull()
-    expect(screen.getAllByText('Lock-in period')).toHaveLength(3)
-    expect(screen.getByText('Fixture inventory')).toBeTruthy()
+    expect(screen.getAllByText('Minimum stay and notice period')).toHaveLength(3)
+    expect(screen.getByText('List of items included in the home')).toBeTruthy()
     expect(
       screen.getByText('The tenant shall remain for the full term of eleven months.'),
     ).toBeTruthy()
     expect(screen.getAllByText('Lease wording')).toHaveLength(3)
     expect(screen.getByText('Page 2, Clause 4.1')).toBeTruthy()
-    expect(screen.getByText('No verbatim quote is expected for a missing safeguard.')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'There is no quoted wording for this point because the lease may not include this protection.',
+      ),
+    ).toBeTruthy()
 
-    expect(screen.getByLabelText('Quote status: verified')).toBeTruthy()
-    expect(screen.getByLabelText('Quote status: unverified')).toBeTruthy()
-    expect(screen.getByLabelText('Quote status: visual_unverified')).toBeTruthy()
-    expect(screen.queryByLabelText('Quote status: not_applicable')).toBeNull()
+    expect(
+      screen.getByLabelText('How the wording was checked: Matches the lease wording'),
+    ).toBeTruthy()
+    expect(
+      screen.getByLabelText('How the wording was checked: Could not confirm this wording'),
+    ).toBeTruthy()
+    expect(
+      screen.getByLabelText('How the wording was checked: Check the original page'),
+    ).toBeTruthy()
+    expect(screen.queryByLabelText('How the wording was checked: not applicable')).toBeNull()
     expect(screen.queryByText('Not applicable')).toBeNull()
-    expect(screen.getByText('Matched against extracted lease text.')).toBeTruthy()
-    expect(screen.getByText('Could not be confirmed against extracted lease text.')).toBeTruthy()
-    expect(screen.getByText('Check this quote against the original page image.')).toBeTruthy()
+    expect(screen.getByText('This wording appears on the cited page.')).toBeTruthy()
+    expect(screen.getByText('Check the wording against the original page.')).toBeTruthy()
+    expect(screen.getByText('This page needs a visual check.')).toBeTruthy()
   })
 
   it('routes a suggested-edit action to its finding', async () => {
@@ -152,18 +162,22 @@ describe('FindingsList', () => {
       />,
     )
 
-    expect(screen.getAllByText('Review suggested edit')).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Review suggested edit for finding F01' }))
+    expect(screen.getAllByText('Review suggested wording')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Review suggested wording' }))
     expect(onReviewSuggestedEdit).toHaveBeenCalledWith('F01')
   })
 
   it('shows a calibrated clean-lease state with zero findings', () => {
     render(<FindingsList report={makeReport()} />)
 
-    expect(screen.getByText('No red flags or missing safeguards were identified')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'No potential problems or missing protections were found in the pages reviewed.',
+      ),
+    ).toBeTruthy()
     expect(
       screen.getByText(/This is an informational review and may not capture every issue/),
     ).toBeTruthy()
-    expect(screen.queryByRole('list', { name: 'Red flag findings' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Potentially unfair terms' })).toBeNull()
   })
 })

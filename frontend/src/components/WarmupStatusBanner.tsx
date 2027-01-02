@@ -24,16 +24,18 @@ export function WarmupStatusBanner({ status, onRetry }: WarmupStatusBannerProps)
         className={`backend-warmup-indicator${isWaking ? ' motion-safe:animate-spin' : ''}`}
       />
       <div className="backend-warmup-copy">
-        <strong>{isWaking ? 'Starting the scanner' : 'The scanner is not connected yet'}</strong>
+        <strong>
+          {isWaking ? 'Getting the review ready' : 'The review service isn’t ready yet'}
+        </strong>
         <p>
           {isWaking
-            ? 'This can take a little while when the scanner has not been used recently. You can prepare your lease while it starts.'
-            : 'Scanning will be available as soon as the connection is ready. Check again in a moment.'}
+            ? 'This may take a little while. You can prepare your lease while it gets ready.'
+            : 'You can start your review when the service is available. Check again in a moment.'}
         </p>
       </div>
       {!isWaking && (
         <button className="backend-warmup-retry" onClick={onRetry} type="button">
-          Check connection
+          Check again
         </button>
       )}
     </div>

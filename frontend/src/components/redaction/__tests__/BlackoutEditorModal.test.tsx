@@ -75,7 +75,7 @@ function openPdfEditor(
 
 async function waitForEditorReady() {
   await waitFor(() => {
-    const tool = screen.getByRole('button', { name: 'Hide details tool' }) as HTMLButtonElement
+    const tool = screen.getByRole('button', { name: 'Cover details tool' }) as HTMLButtonElement
     expect(tool.disabled).toBe(false)
   })
 }
@@ -206,12 +206,12 @@ describe('BlackoutEditorModal', () => {
     const { onSave, renderFullPageToCanvas } = openPdfEditor()
     const dialog = screen.getByRole('dialog')
     const svg = within(dialog).getByRole('application')
-    for (const name of ['Undo', 'Reset Page', 'Cancel', 'Save changes']) {
+    for (const name of ['Undo', 'Remove all covers', 'Cancel', 'Save changes']) {
       expect(within(dialog).getByRole('button', { name }).querySelector('svg')).toBeTruthy()
     }
 
     await waitFor(() =>
-      expect(screen.getByLabelText('Page 2 redaction canvas')).toHaveProperty('width', 100),
+      expect(screen.getByLabelText('Page 2 preview')).toHaveProperty('width', 100),
     )
     await waitForEditorReady()
     expect(renderFullPageToCanvas).toHaveBeenCalledExactlyOnceWith(
@@ -221,7 +221,7 @@ describe('BlackoutEditorModal', () => {
     )
     expect(dialog.querySelectorAll('canvas')).toHaveLength(1)
 
-    await userClick(within(dialog).getByRole('button', { name: 'Hide details tool' }))
+    await userClick(within(dialog).getByRole('button', { name: 'Cover details tool' }))
     setEditorBounds(svg)
     fireEvent.pointerDown(svg, { button: 0, clientX: 20, clientY: 25, pointerId: 4 })
     fireEvent.pointerMove(svg, { button: 0, clientX: 80, clientY: 45, pointerId: 4 })
@@ -235,7 +235,7 @@ describe('BlackoutEditorModal', () => {
     fireEvent.pointerUp(svg, { button: 0, clientX: 80, clientY: 45, pointerId: 5 })
     expect(svg.querySelectorAll('rect')).toHaveLength(1)
 
-    await userClick(within(dialog).getByRole('button', { name: 'Reset Page' }))
+    await userClick(within(dialog).getByRole('button', { name: 'Remove all covers' }))
     expect(svg.querySelectorAll('rect')).toHaveLength(0)
     await userClick(within(dialog).getByRole('button', { name: 'Save changes' }))
 
@@ -243,12 +243,12 @@ describe('BlackoutEditorModal', () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ mode: 'pdf', pageNumber: 2, redactions: [] }),
     )
-    expect((screen.getByLabelText('Page 2 redaction canvas') as HTMLCanvasElement).width).toBe(0)
+    expect((screen.getByLabelText('Page 2 preview') as HTMLCanvasElement).width).toBe(0)
   })
 
   it('zooms the page and locks background scrolling until the editor closes', async () => {
     const view = openPdfEditor()
-    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    const canvas = (await screen.findByLabelText('Page 2 preview')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(100))
     await waitForEditorReady()
 
@@ -278,7 +278,7 @@ describe('BlackoutEditorModal', () => {
 
   it('zooms with the mouse wheel only while Hide details is inactive', async () => {
     const { unmount } = openPdfEditor()
-    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    const canvas = (await screen.findByLabelText('Page 2 preview')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(100))
     await waitForEditorReady()
 
@@ -300,7 +300,7 @@ describe('BlackoutEditorModal', () => {
       ).toBe(100),
     )
 
-    await userClick(within(dialog).getByRole('button', { name: 'Hide details tool' }))
+    await userClick(within(dialog).getByRole('button', { name: 'Cover details tool' }))
     fireEvent.wheel(viewport, { clientX: 60, clientY: 45, deltaY: -100 })
     expect(document.querySelector('.editor-zoom-value')?.textContent).toBe('100%')
     unmount()
@@ -308,7 +308,7 @@ describe('BlackoutEditorModal', () => {
 
   it('pans by default, supports pinch zoom, and draws only when Hide details is active', async () => {
     const { unmount } = openPdfEditor()
-    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    const canvas = (await screen.findByLabelText('Page 2 preview')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(100))
     await waitForEditorReady()
     const drawingArea = screen.getByRole('application')
@@ -341,7 +341,7 @@ describe('BlackoutEditorModal', () => {
     expect(drawingArea.querySelectorAll('rect')).toHaveLength(0)
     await waitFor(() =>
       expect(
-        screen.getByLabelText('Page 2 redaction canvas').parentElement?.getAttribute('style'),
+        screen.getByLabelText('Page 2 preview').parentElement?.getAttribute('style'),
       ).toContain('translate3d(20px, 10px, 0)'),
     )
 
@@ -384,7 +384,7 @@ describe('BlackoutEditorModal', () => {
       pointerType: 'touch',
     })
 
-    await userClick(screen.getByRole('button', { name: 'Hide details tool' }))
+    await userClick(screen.getByRole('button', { name: 'Cover details tool' }))
     fireEvent.pointerDown(drawingArea, { button: 0, clientX: 20, clientY: 25, pointerId: 13 })
     fireEvent.pointerUp(drawingArea, { button: 0, clientX: 80, clientY: 45, pointerId: 13 })
     expect(drawingArea.querySelectorAll('rect')).toHaveLength(1)
@@ -394,14 +394,14 @@ describe('BlackoutEditorModal', () => {
   it('supports desktop shortcuts for hide mode, zoom, page changes, undo, and close', async () => {
     const onNavigatePage = vi.fn()
     const { onClose } = openPdfEditor({ pageNumbers: [1, 2, 3], onNavigatePage })
-    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    const canvas = (await screen.findByLabelText('Page 2 preview')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(100))
     await waitForEditorReady()
     allowZoomForTest(
       screen.getByRole('dialog').querySelector('.editor-canvas-stage') as HTMLDivElement,
     )
 
-    const hideTool = screen.getByRole('button', { name: 'Hide details tool' })
+    const hideTool = screen.getByRole('button', { name: 'Cover details tool' })
     expect(hideTool.parentElement?.className).toContain('editor-page-tools')
     expect(hideTool.getAttribute('aria-pressed')).toBe('false')
     fireEvent.keyDown(document, { key: 'h' })
@@ -502,9 +502,7 @@ describe('BlackoutEditorModal', () => {
     }
 
     render(<PdfCarouselHarness />)
-    const pageOneCanvas = (await screen.findByLabelText(
-      'Page 1 redaction canvas',
-    )) as HTMLCanvasElement
+    const pageOneCanvas = (await screen.findByLabelText('Page 1 preview')) as HTMLCanvasElement
     await waitFor(() => expect(pageOneCanvas.width).toBe(100))
     await waitForEditorReady()
     expect(screen.getByLabelText('Page 1 of 3')).toBeTruthy()
@@ -513,14 +511,14 @@ describe('BlackoutEditorModal', () => {
     ).toBe(true)
 
     const firstPageDrawing = screen.getByRole('application')
-    await userClick(screen.getByRole('button', { name: 'Hide details tool' }))
+    await userClick(screen.getByRole('button', { name: 'Cover details tool' }))
     setEditorBounds(firstPageDrawing)
     fireEvent.pointerDown(firstPageDrawing, { button: 0, clientX: 20, clientY: 25, pointerId: 9 })
     fireEvent.pointerUp(firstPageDrawing, { button: 0, clientX: 80, clientY: 45, pointerId: 9 })
 
     await userClick(screen.getByRole('button', { name: 'Next Page' }))
     await waitFor(() =>
-      expect(screen.getByLabelText('Page 2 redaction canvas')).toHaveProperty('width', 100),
+      expect(screen.getByLabelText('Page 2 preview')).toHaveProperty('width', 100),
     )
     expect(onSave).toHaveBeenCalledOnce()
     expect(onSave.mock.calls[0]?.[0]).toMatchObject({ pageNumber: 1 })
@@ -529,7 +527,7 @@ describe('BlackoutEditorModal', () => {
 
     await userClick(screen.getByRole('button', { name: 'Previous Page' }))
     await waitFor(() =>
-      expect(screen.getByLabelText('Page 1 redaction canvas')).toHaveProperty('width', 100),
+      expect(screen.getByLabelText('Page 1 preview')).toHaveProperty('width', 100),
     )
     await waitFor(() =>
       expect(screen.getByRole('application').querySelectorAll('rect')).toHaveLength(1),
@@ -537,11 +535,11 @@ describe('BlackoutEditorModal', () => {
 
     await userClick(screen.getByRole('button', { name: 'Next Page' }))
     await waitFor(() =>
-      expect(screen.getByLabelText('Page 2 redaction canvas')).toHaveProperty('width', 100),
+      expect(screen.getByLabelText('Page 2 preview')).toHaveProperty('width', 100),
     )
     await userClick(screen.getByRole('button', { name: 'Next Page' }))
     await waitFor(() =>
-      expect(screen.getByLabelText('Page 3 redaction canvas')).toHaveProperty('width', 100),
+      expect(screen.getByLabelText('Page 3 preview')).toHaveProperty('width', 100),
     )
     expect((screen.getByRole('button', { name: 'Next Page' }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -559,7 +557,7 @@ describe('BlackoutEditorModal', () => {
       throw new Error('save failed')
     })
     openPdfEditor({ onSave })
-    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    const canvas = (await screen.findByLabelText('Page 2 preview')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(100))
 
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -588,7 +586,7 @@ describe('BlackoutEditorModal', () => {
       />,
     )
 
-    const canvas = (await screen.findByLabelText('Page 1 redaction canvas')) as HTMLCanvasElement
+    const canvas = (await screen.findByLabelText('Page 1 preview')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(1600))
     expect(canvas.height).toBe(800)
     expect(createImageBitmapMock).toHaveBeenCalledWith(expect.any(Blob), {
@@ -606,7 +604,7 @@ describe('BlackoutEditorModal', () => {
 
   it('zeros the editor canvas when the modal unmounts', async () => {
     const { unmount } = openPdfEditor()
-    const canvas = (await screen.findByLabelText('Page 2 redaction canvas')) as HTMLCanvasElement
+    const canvas = (await screen.findByLabelText('Page 2 preview')) as HTMLCanvasElement
     await waitFor(() => expect(canvas.width).toBe(100))
 
     unmount()

@@ -116,11 +116,11 @@ describe('WarmupStatusBanner', () => {
     const user = userEvent.setup()
     const { rerender } = render(createElement(WarmupStatusBanner, { onRetry, status: 'waking' }))
 
-    expect(screen.getByRole('status').textContent).toContain('Starting the scanner')
-    expect(screen.queryByRole('button', { name: 'Check connection' })).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain('Getting the review ready')
+    expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull()
 
     rerender(createElement(WarmupStatusBanner, { onRetry, status: 'unavailable' }))
-    await user.click(screen.getByRole('button', { name: 'Check connection' }))
+    await user.click(screen.getByRole('button', { name: 'Check again' }))
     expect(onRetry).toHaveBeenCalledOnce()
 
     rerender(createElement(WarmupStatusBanner, { onRetry, status: 'ready' }))
