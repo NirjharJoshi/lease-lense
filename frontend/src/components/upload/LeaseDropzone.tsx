@@ -54,7 +54,7 @@ export function LeaseDropzone({
         : 'Choose a PDF or photos'
 
   return (
-    <section aria-label="Lease document upload" className="space-y-3">
+    <section aria-label="Lease upload" className="space-y-3">
       <div
         {...getRootProps({
           'aria-describedby': 'lease-upload-limits',

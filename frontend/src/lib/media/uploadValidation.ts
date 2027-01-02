@@ -67,7 +67,7 @@ export function validateUploadSelection(
   if (pdfFiles.length > 0 && imageFiles.length > 0) {
     return {
       valid: false,
-      error: 'PDF and photo uploads cannot be mixed. Choose one upload mode.',
+      error: 'Choose a PDF or photos for each review, not both at once.',
     }
   }
 
@@ -78,7 +78,7 @@ export function validateUploadSelection(
     if (options.currentMode === 'images') {
       return {
         valid: false,
-        error: 'A PDF cannot be added to Photo Mode. Clear the current upload to switch modes.',
+        error: 'You already added photos. Clear this upload before choosing a PDF.',
       }
     }
     if (options.currentMode === 'pdf') {
@@ -100,7 +100,7 @@ export function validateUploadSelection(
   if (options.currentMode === 'pdf') {
     return {
       valid: false,
-      error: 'Photos cannot be added to PDF Mode. Clear the current upload to switch modes.',
+      error: 'You already chose a PDF. Clear this upload before choosing photos.',
     }
   }
 

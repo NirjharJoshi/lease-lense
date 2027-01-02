@@ -93,23 +93,23 @@ describe('NegotiationPanel', () => {
       />,
     )
 
-    const whatsappTab = screen.getByRole('tab', { name: 'WhatsApp Message' })
-    expect(screen.getByRole('tablist', { name: 'Negotiation channels' })).toBeTruthy()
+    const whatsappTab = screen.getByRole('tab', { name: 'WhatsApp message' })
+    expect(screen.getByRole('tablist', { name: 'Message formats' })).toBeTruthy()
     expect(whatsappTab.getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tabpanel', { name: 'WhatsApp Message' })).toBeTruthy()
+    expect(screen.getByRole('tabpanel', { name: 'WhatsApp message' })).toBeTruthy()
 
-    const emailTab = screen.getByRole('tab', { name: 'Formal Email' })
+    const emailTab = screen.getByRole('tab', { name: 'Email' })
     await user.click(emailTab)
     expect(emailTab.getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByRole('tabpanel', { name: 'Formal Email' })).toBeTruthy()
+    expect(screen.getByRole('tabpanel', { name: 'Email' })).toBeTruthy()
     expect(document.getElementById('negotiation-panel-whatsapp')?.hidden).toBe(true)
 
-    const redlinesTab = screen.getByRole('tab', { name: 'Original → Suggested Redlines' })
+    const redlinesTab = screen.getByRole('tab', { name: 'Suggested changes' })
     await user.click(redlinesTab)
-    const redlineList = screen.getByRole('list', { name: 'Prioritized negotiation edits' })
+    const redlineList = screen.getByRole('list', { name: 'Suggested changes' })
     const redlineHeadings = within(redlineList).getAllByRole('heading')
-    expect(redlineHeadings[0].textContent).toBe('Priority 1 · F01')
-    expect(redlineHeadings[1].textContent).toBe('Priority 2 · F02')
+    expect(redlineHeadings[0].textContent).toBe('Suggested change 1')
+    expect(redlineHeadings[1].textContent).toBe('Suggested change 2')
 
     whatsappTab.focus()
     await user.keyboard('{ArrowRight}')
@@ -133,7 +133,7 @@ describe('NegotiationPanel', () => {
       const view = render(<NegotiationPanel report={report} />)
       view.rerender(<NegotiationPanel focusFindingId="F01" report={report} />)
 
-      const redlineHeading = await screen.findByRole('heading', { name: 'Priority 1 · F01' })
+      const redlineHeading = await screen.findByRole('heading', { name: 'Suggested change 1' })
       await waitFor(() =>
         expect(scrollIntoView).toHaveBeenCalledWith({
           behavior: 'smooth',
@@ -158,15 +158,15 @@ describe('NegotiationPanel', () => {
     render(<NegotiationPanel report={makeReport()} />)
 
     expect(screen.getByText(softWhatsApp)).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Firm / Professional' }))
+    await user.click(screen.getByRole('button', { name: 'More direct' }))
     expect(screen.getByText(firmWhatsApp)).toBeTruthy()
 
-    await user.click(screen.getByRole('tab', { name: 'Formal Email' }))
+    await user.click(screen.getByRole('tab', { name: 'Email' }))
     expect(screen.getByText('Required lease term clarifications')).toBeTruthy()
     expect(screen.getByText(firmEmailBody)).toBeTruthy()
-    expect(
-      screen.getByRole('button', { name: 'Firm / Professional' }).getAttribute('aria-pressed'),
-    ).toBe('true')
+    expect(screen.getByRole('button', { name: 'More direct' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    )
   })
 
   it('copies WhatsApp, email subject/body, and individual redlines with feedback', async () => {
@@ -185,7 +185,7 @@ describe('NegotiationPanel', () => {
     )
     expect(screen.getByRole('status').textContent).toBe('Copied to clipboard.')
 
-    await user.click(screen.getByRole('tab', { name: 'Formal Email' }))
+    await user.click(screen.getByRole('tab', { name: 'Email' }))
     await user.click(screen.getByRole('button', { name: 'Copy email subject' }))
     await waitFor(() =>
       expect(writeText).toHaveBeenLastCalledWith('Request to clarify lease terms'),
@@ -193,14 +193,14 @@ describe('NegotiationPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Copy email body' }))
     await waitFor(() => expect(writeText).toHaveBeenLastCalledWith(softEmailBody))
 
-    await user.click(screen.getByRole('tab', { name: 'Original → Suggested Redlines' }))
-    await user.click(screen.getByRole('button', { name: 'Copy redline for F01' }))
+    await user.click(screen.getByRole('tab', { name: 'Suggested changes' }))
+    await user.click(screen.getByRole('button', { name: 'Copy suggested change 1' }))
     await waitFor(() =>
       expect(writeText).toHaveBeenLastCalledWith(
-        `Original: ${makeEdit().original_clause}\nSuggested: ${makeEdit().suggested_clause}`,
+        `Original wording: ${makeEdit().original_clause}\nSuggested wording: ${makeEdit().suggested_clause}`,
       ),
     )
-    expect(screen.getByRole('button', { name: 'Copy redline for F01' }).textContent).toContain(
+    expect(screen.getByRole('button', { name: 'Copy suggested change 1' }).textContent).toContain(
       'Copied',
     )
   })
@@ -224,7 +224,7 @@ describe('NegotiationPanel', () => {
       <NegotiationPanel report={makeReport({ negotiation_edits: [], outreach_drafts: null })} />,
     )
 
-    expect(screen.getByRole('status').textContent).toContain('No negotiation edits are available')
+    expect(screen.getByRole('status').textContent).toContain('No suggested changes are available')
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.queryByRole('tabpanel', { hidden: true })).toBeNull()
     expect(screen.queryByRole('button', { name: /Copy/ })).toBeNull()

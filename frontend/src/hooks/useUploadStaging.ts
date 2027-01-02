@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BlackoutEditorSaveResult } from '../components/redaction/BlackoutEditorModal'
 import type { PageThumbnailItem } from '../components/upload/PageThumbnailCard'
-import { PdfDocumentSession } from '../lib/media/pdfSession'
-import { createPhotoThumbnail, normalizePhoto } from '../lib/media/photoNormalizer'
+import { PdfDocumentSession, PdfSessionError } from '../lib/media/pdfSession'
+import {
+  createPhotoThumbnail,
+  normalizePhoto,
+  PhotoNormalizationError,
+} from '../lib/media/photoNormalizer'
 import type { UploadMode } from '../lib/media/uploadValidation'
-import { calculatePreparedPayloadBytes, MAX_TOTAL_BYTES } from '../types/upload'
+import { calculatePreparedPayloadBytes, MAX_PAGES, MAX_TOTAL_BYTES } from '../types/upload'
 import type { PreparedUploadPayload, RedactionBox, StagedPageItem } from '../types/upload'
 
 export type StagedUploadPage = PageThumbnailItem & {
@@ -38,8 +42,32 @@ export interface UseUploadStagingResult {
 }
 
 function getSafeErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message
-  return 'The selected pages could not be prepared. Please try again.'
+  if (error instanceof PdfSessionError) {
+    if (error.code === 'PASSWORD_PROTECTED') {
+      return 'Password-protected PDFs are not supported. Remove the password and try again.'
+    }
+    if (error.code === 'INVALID_PDF_FORMAT') {
+      return 'This file does not appear to be a readable PDF.'
+    }
+    if (error.code === 'INVALID_PAGE_COUNT') {
+      return `PDFs must have between 1 and ${MAX_PAGES} pages.`
+    }
+    return 'We could not open this PDF. Check that it is not damaged, then try again.'
+  }
+
+  if (error instanceof PhotoNormalizationError) {
+    return 'We could not prepare this photo. Try another JPG or PNG photo.'
+  }
+
+  if (
+    error instanceof Error &&
+    (error.message.startsWith('Your PDF is larger than') ||
+      error.message.startsWith('These photos are larger than'))
+  ) {
+    return error.message
+  }
+
+  return 'We could not prepare your pages. Check the files and try again.'
 }
 
 function getPreparedPayload(
@@ -182,7 +210,7 @@ export function useUploadStaging(): UseUploadStagingResult {
             if (!file || modeRef.current !== null) return
             if (file.size > MAX_TOTAL_BYTES) {
               throw new Error(
-                'The prepared upload is larger than 15 MB. Clear the upload or choose smaller files.',
+                'Your PDF is larger than 15 MB. Clear the upload or choose a smaller file.',
               )
             }
 
@@ -231,7 +259,7 @@ export function useUploadStaging(): UseUploadStagingResult {
             ) + normalizedPhotos.reduce((total, photo) => total + photo.normalizedBlob.size, 0)
           if (projectedBytes > MAX_TOTAL_BYTES) {
             throw new Error(
-              'The prepared upload is larger than 15 MB. Remove pages or choose smaller photos.',
+              'These photos are larger than 15 MB combined. Remove pages or choose smaller photos.',
             )
           }
 

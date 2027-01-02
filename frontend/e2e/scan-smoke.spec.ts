@@ -30,7 +30,9 @@ function parseSseFrames(source: string): Array<{ event: string; data: string }> 
     .filter((frame): frame is { event: string; data: string } => frame !== null)
 }
 
-test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
+test('uploads a lease, covers personal details, reviews it, and clears the result', async ({
+  page,
+}) => {
   await page.addInitScript(() => {
     type ScanWindow = Window & {
       __leaseLenseScanFormFields?: string[]
@@ -72,7 +74,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
 
   await page.getByLabel('Choose lease PDF or JPG/PNG photos').setInputFiles(leaseFixturePath)
 
-  const thumbnail = page.getByRole('img', { name: 'Page 1 thumbnail' })
+  const thumbnail = page.getByRole('img', { name: 'Preview of page 1' })
   await expect(thumbnail).toBeVisible()
   await expect
     .poll(() =>
@@ -83,12 +85,12 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
     )
     .toBe(true)
 
-  await page.getByRole('button', { name: 'Open page 1 to hide details' }).click()
+  await page.getByRole('button', { name: 'Open page 1 to cover personal details' }).click()
   const editor = page.getByRole('dialog', { name: 'Cover personal details' })
   await expect(editor).toBeVisible()
-  const drawingArea = editor.getByRole('application', { name: 'Redaction drawing area' })
-  await expect(editor.getByLabel('Page 1 redaction canvas')).toBeVisible()
-  const hideDetailsTool = editor.getByRole('button', { name: 'Hide details tool' })
+  const drawingArea = editor.getByRole('application', { name: 'Area to draw a black box' })
+  await expect(editor.getByLabel('Page 1 preview')).toBeVisible()
+  const hideDetailsTool = editor.getByRole('button', { name: 'Cover details tool' })
   await hideDetailsTool.click()
   await expect(hideDetailsTool).toHaveAttribute('aria-pressed', 'true')
 
@@ -107,7 +109,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   await editor.getByRole('button', { name: 'Close editor' }).click()
   await expect(editor).toHaveCount(0)
   const firstPageCard = page.getByRole('article', { name: 'Page 1' })
-  await expect(firstPageCard.getByText('Details hidden', { exact: true })).toBeVisible()
+  await expect(firstPageCard.getByText('Personal details covered', { exact: true })).toBeVisible()
 
   const scanRequestPromise = page.waitForRequest(
     (request) => request.url().endsWith('/api/scan') && request.method() === 'POST',
@@ -115,7 +117,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   const scanResponsePromise = page.waitForResponse(
     (response) => response.url().endsWith('/api/scan') && response.request().method() === 'POST',
   )
-  await page.getByRole('button', { name: 'Scan my lease' }).click()
+  await page.getByRole('button', { name: 'Review my lease' }).click()
 
   const scanRequest = await scanRequestPromise
   expect(scanRequest.method()).toBe('POST')
@@ -158,9 +160,9 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
     apiReport.scan_id,
   )
 
-  await expect(page.getByRole('heading', { name: 'Your scan results' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your review results' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Your scan results' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your review results' })).toBeVisible()
 
   // The real mock scan intentionally returns a clean zero-finding report. Hydrate a separate
   // synthetic, schema-validated report to exercise result-card and negotiation rendering without
@@ -190,7 +192,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
         severity: 'High',
         title: 'Deposit return timing is unclear',
         plain_english_impact:
-          'The agreement leaves the return deadline unclear, which could delay resolving the deposit.',
+          'The lease leaves the return deadline unclear, which could delay resolving the deposit.',
         source_ref: {
           page_number: 2,
           clause_label: 'Synthetic deposit section',
@@ -266,7 +268,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
     },
     pii_redactions_applied: 0,
     legal_disclaimer:
-      'Informational review only, not legal advice. Verify flagged clauses against your original signed agreement.',
+      'Informational review only, not legal advice. Verify flagged clauses against your original signed lease.',
   })
 
   await page.evaluate(({ key, report }) => sessionStorage.setItem(key, JSON.stringify(report)), {
@@ -275,35 +277,39 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   })
   await page.reload()
 
-  await expect(page.getByLabel('Severity: High')).toBeVisible()
-  await expect(page.getByLabel('Severity: Medium')).toBeVisible()
-  await expect(page.getByLabel('Severity: Low')).toBeVisible()
-  await expect(page.getByLabel('Quote status: unverified')).toBeVisible()
-  await expect(page.getByLabel('Quote status: not_applicable')).toHaveCount(0)
-  await expect(page.getByLabel('Quote status: visual_unverified')).toBeVisible()
+  await expect(page.getByLabel('Priority: High')).toBeVisible()
+  await expect(page.getByLabel('Priority: Medium')).toBeVisible()
+  await expect(page.getByLabel('Priority: Low')).toBeVisible()
+  await expect(
+    page.getByLabel('How the wording was checked: Could not confirm this wording'),
+  ).toBeVisible()
+  await expect(page.getByLabel('How the wording was checked: not applicable')).toHaveCount(0)
+  await expect(
+    page.getByLabel('How the wording was checked: Check the original page'),
+  ).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Negotiation options' }).click()
-  await expect(page.getByRole('tab', { name: 'WhatsApp Message' })).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Formal Email' })).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Original → Suggested Redlines' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Suggested wording and messages' }).click()
+  await expect(page.getByRole('tab', { name: 'WhatsApp message' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Email' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Suggested changes' })).toBeVisible()
   await expect(
     page.getByText(renderReport.outreach_drafts.whatsapp.soft, { exact: true }),
   ).toBeVisible()
-  await page.getByRole('button', { name: 'Firm / Professional' }).click()
+  await page.getByRole('button', { name: 'More direct' }).click()
   await expect(
     page.getByText(renderReport.outreach_drafts.whatsapp.firm, { exact: true }),
   ).toBeVisible()
 
-  await page.getByRole('tab', { name: 'Formal Email' }).click()
+  await page.getByRole('tab', { name: 'Email' }).click()
   await expect(
     page.getByText(renderReport.outreach_drafts.email.firm.subject, { exact: true }),
   ).toBeVisible()
   await expect(
     page.getByText(renderReport.outreach_drafts.email.firm.body, { exact: true }),
   ).toBeVisible()
-  await page.getByRole('tab', { name: 'Original → Suggested Redlines' }).click()
-  await expect(page.getByRole('list', { name: 'Prioritized negotiation edits' })).toBeVisible()
-  const redlineList = page.getByRole('list', { name: 'Prioritized negotiation edits' })
+  await page.getByRole('tab', { name: 'Suggested changes' }).click()
+  await expect(page.getByRole('list', { name: 'Suggested changes' })).toBeVisible()
+  const redlineList = page.getByRole('list', { name: 'Suggested changes' })
   await expect(
     redlineList.getByText(renderReport.negotiation_edits[0].original_clause, { exact: true }),
   ).toBeVisible()
@@ -317,7 +323,7 @@ test('uploads, redacts, scans, and clears a lease', async ({ page }) => {
   expect(
     await page.evaluate((key) => sessionStorage.getItem(key), SESSION_STORAGE_REPORT_KEY),
   ).toBeNull()
-  await expect(page.getByRole('region', { name: 'Scan results workspace' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Lease review results' })).toHaveCount(0)
 })
 
 test('explains the product and opens the scan workspace', async ({ page }) => {
@@ -329,7 +335,24 @@ test('explains the product and opens the scan workspace', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'From a dense document to a clearer conversation.' }),
   ).toBeVisible()
-  await expect(page.getByText(/cannot promise provider-side zero retention/)).toBeVisible()
+  const homePrivacySection = page.getByRole('region', {
+    name: 'You decide when to start a review.',
+  })
+  await expect(homePrivacySection).toContainText('external AI service')
+  await expect(homePrivacySection).toContainText(
+    "Lease Lense can't guarantee how long those services keep your information.",
+  )
+
+  await page.getByRole('link', { name: 'Privacy & AI handling' }).click()
+  await expect(
+    page.getByRole('heading', { name: "Your lease review isn't saved by Lease Lense." }),
+  ).toBeVisible()
+  const privacyPage = page.locator('article')
+  await expect(privacyPage).toContainText('external AI service')
+  await expect(privacyPage).toContainText('privacy terms and account settings')
+  await expect(privacyPage).not.toContainText(/OpenRouter|backend|server|AI model|provider/i)
+
+  await page.goto('/')
   await page.getByRole('link', { name: 'Start a lease review' }).first().click()
   await expect(page).toHaveURL(/\/scan$/)
   await expect(page.getByRole('heading', { name: 'Prepare your lease for review' })).toBeVisible()

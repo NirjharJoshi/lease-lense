@@ -150,8 +150,10 @@ async function renderSource(
 }
 
 function getPageRenderError(error: unknown): string {
-  if (error instanceof Error && error.name === 'PdfSessionError') return error.message
-  return 'This page could not be opened for redaction. Close the editor and try again.'
+  if (error instanceof Error && error.name === 'PdfSessionError') {
+    return 'We couldn’t open this PDF page. Close the editor and try again.'
+  }
+  return 'We couldn’t open this page. Check the photo and try again.'
 }
 
 function getEditorPoint(event: ReactPointerEvent<SVGSVGElement>) {
@@ -825,7 +827,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
             <p>
               {isHideToolActive
                 ? 'Drag over the details you want to cover.'
-                : 'Drag to move the page. Select Hide details to draw a cover.'}
+                : 'Drag the page to move it. Choose Cover details, then draw a black box.'}
             </p>
           </div>
           <div className="editor-dialog-header-actions">
@@ -903,7 +905,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
             </div>
           </div>
           <p className="editor-keyboard-hints">
-            H toggles hide · scroll to zoom · +/− zoom · 0 fit page
+            H toggles the cover tool · scroll to zoom · +/− zoom · 0 fit page
             {hasMultiplePages && ' · ←/→ pages'} · Ctrl/Cmd+Z undo · Esc close
           </p>
 
@@ -948,12 +950,12 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
             >
               <canvas
                 ref={canvasRef}
-                aria-label={`Page ${pageNumber} redaction canvas`}
+                aria-label={`Page ${pageNumber} preview`}
                 className="block max-h-[65vh] max-w-full"
                 style={{ height: 'auto', width: 'auto' }}
               />
               <svg
-                aria-label="Redaction drawing area"
+                aria-label="Area to draw a black box"
                 className="absolute inset-0 h-full w-full touch-none"
                 onPointerCancel={handlePointerCancel}
                 onPointerDown={handlePointerDown}
@@ -1022,7 +1024,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
         <div className="editor-dialog-footer">
           <div className="editor-page-tools">
             <button
-              aria-label="Hide details tool"
+              aria-label="Cover details tool"
               aria-pressed={isHideToolActive}
               className={`editor-hide-tool${isHideToolActive ? ' is-active' : ''}`}
               disabled={!isPageReady || isBusy}
@@ -1030,7 +1032,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
               type="button"
             >
               <EyeOff aria-hidden="true" size={16} />
-              <span>Hide details</span>
+              <span>Cover details</span>
               <kbd aria-hidden="true">H</kbd>
             </button>
             <button
@@ -1049,7 +1051,7 @@ export function BlackoutEditorModal(props: BlackoutEditorModalProps) {
               type="button"
             >
               <RotateCcw aria-hidden="true" size={16} />
-              Reset Page
+              Remove all covers
             </button>
           </div>
           <div className="editor-save-tools">

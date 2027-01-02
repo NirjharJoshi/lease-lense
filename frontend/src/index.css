@@ -281,24 +281,23 @@ a,
 .primary-nav {
   display: flex;
   min-width: 0;
+  margin-left: auto;
   align-items: center;
   gap: 7px;
 }
 
 .theme-toggle {
   display: inline-flex;
+  width: 40px;
   min-height: 40px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--surface);
-  padding: 7px 12px;
+  padding: 0;
   color: var(--ink-soft);
-  font-size: 14px;
-  font-weight: 650;
   cursor: pointer;
   transition:
     background-color 140ms ease,
@@ -315,6 +314,7 @@ a,
 .nav-link {
   display: inline-flex;
   min-height: 42px;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   border-radius: 8px;
@@ -354,22 +354,94 @@ a,
 }
 
 .site-footer-inner {
-  display: flex;
   width: min(100% - 32px, 1200px);
   margin-inline: auto;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  padding-block: 18px;
+  padding-block: 22px 18px;
   color: var(--muted);
   font-size: 14px;
 }
 
-.site-footer a {
+.site-footer-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+}
+
+.site-footer-brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  text-decoration: none;
+}
+
+.site-footer-brand-mark {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 10px 10px 10px 4px;
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.site-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 18px;
+}
+
+.site-footer-socials {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.site-footer-links a {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 7px;
   color: var(--teal-text);
   text-decoration-color: var(--teal-line);
   text-underline-offset: 4px;
+  white-space: nowrap;
+}
+
+.site-footer-links a:hover {
+  color: var(--ink);
+}
+
+.site-footer-external-mark {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.site-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site-footer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 
 /* Tailwind utilities use the same small, semantic palette as the custom page surfaces. */
@@ -2653,6 +2725,42 @@ a,
 }
 
 @media (max-width: 720px) {
+  .site-footer-inner {
+    padding-block: 20px 16px;
+  }
+
+  .site-footer-top {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .site-footer-links {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: start;
+    column-gap: 12px;
+  }
+
+  .site-footer-links .site-footer-privacy-link {
+    white-space: normal;
+  }
+
+  .site-footer-socials {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  .site-footer-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+
   .site-header-inner {
     min-height: auto;
     flex-wrap: wrap;
@@ -2663,6 +2771,8 @@ a,
   .primary-nav {
     order: 3;
     width: 100%;
+    margin-left: 0;
+    flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
   }

@@ -123,14 +123,14 @@ async function stageSyntheticPhoto(user: UserEvent): Promise<void> {
   const input = screen.getByLabelText('Choose lease PDF or JPG/PNG photos')
   if (!(input instanceof HTMLInputElement)) throw new Error('Expected a file input.')
   await user.upload(input, new File(['synthetic lease page'], 'page.jpg', { type: 'image/jpeg' }))
-  await screen.findByAltText('Page 1 thumbnail')
+  await screen.findByAltText('Preview of page 1')
 }
 
 const progressEvents = [
   {
     event: 'validating',
     payload: { stage: 'validating', message: 'Checking the upload.', total_pages: 1 },
-    visibleText: 'Checking the upload. 1 page found.',
+    visibleText: 'Checking your file. 1 page ready for review.',
   },
   {
     event: 'extracting',
@@ -141,7 +141,7 @@ const progressEvents = [
       text_pages: 1,
       vision_pages: 0,
     },
-    visibleText: 'Extracting page content. 1 page processed: 1 text, 0 visual.',
+    visibleText: 'Getting 1 page ready for review.',
   },
   {
     event: 'triaging_pages',
@@ -152,17 +152,17 @@ const progressEvents = [
       skipped_pages: 0,
       page_decisions: [{ page_number: 1, outcome: 'kept', reason: null }],
     },
-    visibleText: 'Checking lease pages. 1 valid and 0 skipped.',
+    visibleText: '1 page will be reviewed; 0 will not be included.',
   },
   {
     event: 'analyzing_clauses',
     payload: { stage: 'analyzing_clauses', message: 'Analyzing clauses.' },
-    visibleText: 'Analyzing clauses.',
+    visibleText: 'Reviewing lease terms for points to discuss.',
   },
   {
     event: 'verifying_quotes',
     payload: { stage: 'verifying_quotes', message: 'Verifying quoted clauses.' },
-    visibleText: 'Verifying quoted clauses.',
+    visibleText: 'Checking quoted wording against the original pages.',
   },
 ] as const
 
@@ -283,7 +283,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
+    await user.click(screen.getByRole('button', { name: 'Review my lease' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
     expect(mockTurnstileExecute).toHaveBeenCalledOnce()
 
@@ -297,7 +297,7 @@ describe('Scan workspace integration', () => {
         })}`,
       )
     })
-    await screen.findByText('The scanner is busy. Waiting up to 20 seconds for an available slot.')
+    await screen.findByText('Your review will start soon. There may be a short wait.')
 
     for (const progress of progressEvents) {
       act(() => controlledStream?.push(eventFrame(progress.event, progress.payload)))
@@ -318,7 +318,7 @@ describe('Scan workspace integration', () => {
       controlledStream?.push(eventFrame('done', report))
       controlledStream?.close()
     })
-    await screen.findByRole('heading', { name: 'Your scan results' })
+    await screen.findByRole('heading', { name: 'Your review results' })
     expect(JSON.parse(window.sessionStorage.getItem('rrs_active_report_v1') ?? 'null')).toEqual(
       report,
     )
@@ -333,7 +333,7 @@ describe('Scan workspace integration', () => {
     await user.click(screen.getByRole('button', { name: 'Clear Scan' }))
     await waitFor(() => expect(window.sessionStorage.getItem('rrs_active_report_v1')).toBeNull())
     expect(window.sessionStorage.getItem('rrs_scan_activity_v1')).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Your scan results' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Your review results' })).toBeNull()
     expect(screen.queryByAltText('Page 1 thumbnail')).toBeNull()
     expect(mockTurnstileReset).toHaveBeenCalledTimes(2)
     expect(new Set(revokedObjectUrls)).toEqual(new Set(createdObjectUrls))
@@ -352,7 +352,7 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
+    await user.click(screen.getByRole('button', { name: 'Review my lease' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
 
     if (!controlledStream) throw new Error('Expected the mocked SSE response to be created.')
@@ -365,12 +365,14 @@ describe('Scan workspace integration', () => {
         }),
       )
     })
-    await screen.findByRole('button', { name: 'Cancel Scan' })
-    await user.click(screen.getByRole('button', { name: 'Cancel Scan' }))
+    await screen.findByRole('button', { name: 'Cancel review' })
+    await user.click(screen.getByRole('button', { name: 'Cancel review' }))
 
     await waitFor(() => expect(requestSignal?.aborted).toBe(true))
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Scan progress' })).toBeNull())
-    expect(screen.getByRole('button', { name: 'Scan my lease' })).toBeTruthy()
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Lease review progress' })).toBeNull(),
+    )
+    expect(screen.getByRole('button', { name: 'Review my lease' })).toBeTruthy()
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
   })
 
@@ -389,9 +391,10 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
+    await user.click(screen.getByRole('button', { name: 'Review my lease' }))
 
-    expect(await screen.findByText('You have reached the current scan limit.')).toBeTruthy()
+    const rateLimitAlert = await screen.findByRole('alert')
+    expect(rateLimitAlert.textContent).toContain('You have reached the review limit for now.')
     expect(screen.getByText('Please try again in 45 seconds.')).toBeTruthy()
     expect(mockTurnstileReset).toHaveBeenCalledOnce()
   })
@@ -419,14 +422,14 @@ describe('Scan workspace integration', () => {
 
     renderScanPage()
     await stageSyntheticPhoto(user)
-    await user.click(screen.getByRole('button', { name: 'Scan my lease' }))
+    await user.click(screen.getByRole('button', { name: 'Review my lease' }))
 
     expect(
       await screen.findByText(
-        'We could not identify any readable English lease pages. Review the pages below or upload clearer pages from your lease.',
+        'We could not find readable English lease pages. Review the page previews or add clearer pages.',
       ),
     ).toBeTruthy()
-    const skippedPage = within(screen.getByRole('list', { name: 'Skipped pages' })).getByRole(
+    const skippedPage = within(screen.getByRole('list', { name: 'Pages not included' })).getByRole(
       'listitem',
     )
     expect(skippedPage.textContent).toContain('Page does not appear to be part of a lease.')

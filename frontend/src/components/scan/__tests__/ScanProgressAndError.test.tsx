@@ -20,7 +20,7 @@ describe('ScanProgressStepper', () => {
       />,
     )
 
-    expect(screen.getByRole('status').textContent).toContain('up to 20 seconds')
+    expect(screen.getByRole('status').textContent).toContain('Your review will start soon')
 
     view.rerender(
       <ScanProgressStepper
@@ -28,10 +28,10 @@ describe('ScanProgressStepper', () => {
         onCancel={onCancel}
       />,
     )
-    expect(screen.getByRole('status').textContent).toContain('6 pages found')
-    expect(
-      screen.getByText('Validating document').closest('li')?.getAttribute('aria-current'),
-    ).toBe('step')
+    expect(screen.getByRole('status').textContent).toContain('6 pages ready for review')
+    expect(screen.getByText('Checking your file').closest('li')?.getAttribute('aria-current')).toBe(
+      'step',
+    )
 
     view.rerender(
       <ScanProgressStepper
@@ -45,10 +45,10 @@ describe('ScanProgressStepper', () => {
         onCancel={onCancel}
       />,
     )
-    expect(screen.getByRole('status').textContent).toContain('2 text, 1 visual')
-    expect(screen.getByText('Extracting pages').closest('li')?.getAttribute('aria-current')).toBe(
-      'step',
-    )
+    expect(screen.getByRole('status').textContent).toContain('Getting 3 pages ready for review')
+    expect(
+      screen.getByText('Getting pages ready').closest('li')?.getAttribute('aria-current'),
+    ).toBe('step')
 
     view.rerender(
       <ScanProgressStepper
@@ -66,10 +66,12 @@ describe('ScanProgressStepper', () => {
         onCancel={onCancel}
       />,
     )
-    expect(screen.getByRole('status').textContent).toContain('2 valid and 1 skipped')
-    expect(screen.getByText('Filtering pages').closest('li')?.getAttribute('aria-current')).toBe(
-      'step',
+    expect(screen.getByRole('status').textContent).toContain(
+      '2 pages will be reviewed; 1 will not be included',
     )
+    expect(
+      screen.getByText('Checking lease pages').closest('li')?.getAttribute('aria-current'),
+    ).toBe('step')
 
     view.rerender(
       <ScanProgressStepper
@@ -77,10 +79,12 @@ describe('ScanProgressStepper', () => {
         onCancel={onCancel}
       />,
     )
-    expect(screen.getByRole('status').textContent).toBe('Scanning clauses.')
-    expect(screen.getByText('Analyzing clauses').closest('li')?.getAttribute('aria-current')).toBe(
-      'step',
+    expect(screen.getByRole('status').textContent).toBe(
+      'Reviewing lease terms for points to discuss.',
     )
+    expect(
+      screen.getByText('Reviewing lease terms').closest('li')?.getAttribute('aria-current'),
+    ).toBe('step')
 
     view.rerender(
       <ScanProgressStepper
@@ -88,17 +92,19 @@ describe('ScanProgressStepper', () => {
         onCancel={onCancel}
       />,
     )
-    expect(screen.getByRole('status').textContent).toBe('Checking quoted clauses.')
-    expect(screen.getByText('Verifying quotes').closest('li')?.getAttribute('aria-current')).toBe(
-      'step',
+    expect(screen.getByRole('status').textContent).toBe(
+      'Checking quoted wording against the original pages.',
     )
+    expect(
+      screen.getByText('Checking quoted wording').closest('li')?.getAttribute('aria-current'),
+    ).toBe('step')
   })
 
-  it('calls onCancel when Cancel Scan is clicked', () => {
+  it('calls onCancel when Cancel review is clicked', () => {
     const onCancel = vi.fn()
     render(<ScanProgressStepper event={null} onCancel={onCancel} />)
 
-    const cancelButton = screen.getByRole('button', { name: 'Cancel Scan' })
+    const cancelButton = screen.getByRole('button', { name: 'Cancel review' })
     expect(cancelButton.classList.contains('scan-control-button-danger')).toBe(true)
     fireEvent.click(cancelButton)
 
@@ -197,13 +203,13 @@ describe('ScanActivityTrail', () => {
       />,
     )
 
-    const activityToggle = screen.getByRole('button', { name: /Scan activity/ })
+    const activityToggle = screen.getByRole('button', { name: /Review activity/ })
     expect(activityToggle.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByText('Failed')).toBeTruthy()
+    expect(screen.getByText('Could not finish')).toBeTruthy()
     expect(screen.getByText('Page 1')).toBeTruthy()
     expect(screen.getByText('Kept for review')).toBeTruthy()
     expect(screen.getByText('Page 2')).toBeTruthy()
-    expect(screen.getByText('Skipped: too blurry or unreadable')).toBeTruthy()
+    expect(screen.getByText('Skipped: too blurry or hard to read')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
   })
 })
@@ -240,9 +246,9 @@ describe('ScanErrorBanner', () => {
     }
     render(<ScanErrorBanner error={error} onRetry={vi.fn()} />)
 
-    const skippedPages = screen.getByRole('list', { name: 'Skipped pages' })
+    const skippedPages = screen.getByRole('list', { name: 'Pages not included' })
     expect(skippedPages.textContent).toContain('Page 1: Page is not in English.')
-    expect(skippedPages.textContent).toContain('Page 2: Page is too blurry or unreadable.')
+    expect(skippedPages.textContent).toContain('Page 2: Page is too blurry or hard to read.')
     expect(skippedPages.textContent).toContain(
       'Page 3: Page does not appear to be part of a lease.',
     )

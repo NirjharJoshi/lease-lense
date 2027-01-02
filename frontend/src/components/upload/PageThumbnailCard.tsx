@@ -62,36 +62,38 @@ export function PageThumbnailCard({
           className={`page-thumbnail-preview${mode === 'pdf' ? ' page-thumbnail-preview-pdf' : ''}`}
         >
           <button
-            aria-label={`Open page ${pageNumber} to hide details`}
+            aria-label={`Open page ${pageNumber} to cover personal details`}
             className="page-thumbnail-open"
             onClick={() => onOpenRedaction(pageNumber)}
             type="button"
           >
             {page.thumbnailUrl ? (
               <img
-                alt={`Page ${pageNumber} thumbnail`}
+                alt={`Preview of page ${pageNumber}`}
                 className="page-thumbnail-image"
                 src={page.thumbnailUrl}
               />
             ) : (
               <span
-                aria-label={`Loading thumbnail for page ${pageNumber}`}
+                aria-label={`Loading page preview for page ${pageNumber}`}
                 className="page-thumbnail-placeholder animate-pulse"
                 role="status"
               />
             )}
           </button>
-          {page.isRedacted && <span className="page-thumbnail-badge">Details hidden</span>}
+          {page.isRedacted && (
+            <span className="page-thumbnail-badge">Personal details covered</span>
+          )}
           <div className="page-thumbnail-overlay">
             <span className="page-thumbnail-number">Page {pageNumber}</span>
             <button
-              aria-label={`Hide details on page ${pageNumber}`}
+              aria-label={`Cover personal details on page ${pageNumber}`}
               className="page-thumbnail-action"
               onClick={() => onOpenRedaction(pageNumber)}
               type="button"
             >
               <EyeOff aria-hidden="true" size={16} />
-              <span>Hide details</span>
+              <span>Cover details</span>
             </button>
           </div>
         </div>

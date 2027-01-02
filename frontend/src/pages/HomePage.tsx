@@ -10,11 +10,11 @@ import {
 import { Link } from 'react-router-dom'
 
 const REVIEW_EXAMPLES = [
-  'Lock-in and notice terms',
+  'Minimum stay and notice period',
   'Deposit return and deductions',
-  'Rent escalation',
+  'How and when rent can increase',
   'Repairs and maintenance',
-  'Missing fixture inventory',
+  'List of items included in the home',
 ]
 
 export function HomePage() {
@@ -50,21 +50,21 @@ export function HomePage() {
 
         <aside aria-label="Illustrative report view" className="review-preview">
           <div className="preview-topline">
-            <strong>Illustrative report view</strong>
+            <strong>Example review</strong>
             <span>Example only</span>
           </div>
           <div className="preview-source">
             <FileText aria-hidden="true" className="size-4" />
-            <span>Page reference and source wording</span>
+            <span>Page number and original wording</span>
           </div>
           <h2 className="preview-heading">Deposit return timing</h2>
           <p className="preview-copy">
-            A finding keeps the clause reference, quote status, and plain-language explanation
-            together so you can check the original agreement.
+            Each point shows the page number, the wording that raised a concern, and a simple
+            explanation so you can compare it with your lease.
           </p>
           <div className="preview-status">
             <span>
-              <ShieldCheck aria-hidden="true" className="size-4" /> Quote status is shown
+              <ShieldCheck aria-hidden="true" className="size-4" /> Check the original wording
             </span>
           </div>
           <div className="preview-action">
@@ -81,7 +81,7 @@ export function HomePage() {
             From a dense document to a clearer conversation.
           </h2>
           <p className="section-deck">
-            The review is designed to show its work. You keep the original agreement close and
+            The review explains why a term may deserve a closer look. Keep your lease nearby and
             decide what, if anything, you want to discuss.
           </p>
         </div>
@@ -92,8 +92,8 @@ export function HomePage() {
             </span>
             <h3>Prepare your lease</h3>
             <p>
-              Upload one PDF or a set of JPG/PNG photos. Review the pages and cover sensitive
-              details with solid black redaction before scanning.
+              Upload one PDF or 1–15 photos. Review the pages and use a solid black box to cover
+              personal details before starting your review.
             </p>
           </article>
           <article className="step-item">
@@ -102,8 +102,8 @@ export function HomePage() {
             </span>
             <h3>Review potential issues</h3>
             <p>
-              The scanner checks readable English lease pages for potential red flags and missing
-              safeguards, then shows source references and confidence information.
+              The review looks for terms that may need a closer look and important protections that
+              may be missing. Where available, it points you to the page and original wording.
             </p>
           </article>
           <article className="step-item">
@@ -112,8 +112,8 @@ export function HomePage() {
             </span>
             <h3>Choose what to raise</h3>
             <p>
-              Read suggested wording and optional soft or firm WhatsApp and email drafts. Edit them
-              to fit your situation before sending anything.
+              Review suggested wording and optional polite or more direct WhatsApp and email drafts.
+              Edit them to fit your situation before sending anything.
             </p>
           </article>
         </div>
@@ -126,11 +126,11 @@ export function HomePage() {
             Focus on the terms that shape everyday renting.
           </h2>
           <p className="section-deck">
-            Lease Lense follows a residential 11-month rulebook. These are examples from that
-            review, not a promise that every issue will be found.
+            Lease Lense is made for 11-month residential leases. These are examples of what it may
+            look for, not a promise that it will catch every issue.
           </p>
           <div className="category-panel">
-            <h3>Examples of clauses and safeguards</h3>
+            <h3>Examples of lease terms and protections</h3>
             <ul className="category-list">
               {REVIEW_EXAMPLES.map((example) => (
                 <li key={example}>{example}</li>
@@ -144,11 +144,10 @@ export function HomePage() {
               <FileText className="size-5" />
             </span>
             <div>
-              <h3>Findings tied to the document</h3>
+              <h3>Points linked to your lease</h3>
               <p>
-                Red flags include a page reference and source wording where available. Quote status
-                tells you whether the wording was verified against extracted text or needs a visual
-                check.
+                When available, each point shows the page and original wording so you can compare it
+                with your lease.
               </p>
             </div>
           </article>
@@ -157,10 +156,10 @@ export function HomePage() {
               <ScanLine className="size-5" />
             </span>
             <div>
-              <h3>Missing safeguards called out</h3>
+              <h3>Important protections to look for</h3>
               <p>
-                The report can identify important protections that appear to be absent, such as
-                clear deposit-return timing or a fixture inventory.
+                The review may point out protections that don't seem to be included, such as when
+                the deposit should be returned or a list of items included in the home.
               </p>
             </div>
           </article>
@@ -181,10 +180,10 @@ export function HomePage() {
               <EyeOff className="size-5" />
             </span>
             <div>
-              <h3>Page-by-page preparation</h3>
+              <h3>Cover personal details first</h3>
               <p>
-                Prepare photos in your browser, preview PDF pages as needed, and apply solid black
-                redactions before submitting the scan.
+                Review your pages and use a solid black box to cover personal details before you
+                start.
               </p>
             </div>
           </article>
@@ -198,9 +197,9 @@ export function HomePage() {
             Know what this tool can review.
           </h2>
           <p className="section-deck">
-            The current version is for English 11-month residential lease agreements in India. It is
-            an informational review, not legal advice or a substitute for checking the signed
-            document with a qualified professional.
+            This version reviews English 11-month residential leases in India. It is for information
+            only, not legal advice. Check your lease and speak with a qualified professional if you
+            need legal guidance.
           </p>
         </div>
         <ul className="scope-list">
@@ -223,19 +222,21 @@ export function HomePage() {
         <div>
           <p className="section-kicker">Privacy, plainly</p>
           <h2 className="section-heading" id="privacy-title">
-            You choose when a scan starts.
+            You decide when to start a review.
           </h2>
         </div>
         <div className="privacy-copy">
           <p className="section-deck">
-            Photo preparation and blackout redaction happen in your browser. When you start a scan,
-            processed lease text and page images are sent to the service backend and OpenRouter for
-            analysis. The active report stays in this browser session until you clear it.
+            You can review your pages and cover personal details before starting. When you choose to
+            review your lease, the text and page images you submit are sent to Lease Lense and an
+            external AI service for analysis. Your results stay in this browser tab until you clear
+            them.
           </p>
           <p className="privacy-note">
-            OpenRouter and the selected model’s policies and account settings govern external data
-            handling. Lease Lense does not send request-level Zero Data Retention settings and
-            cannot promise provider-side zero retention.
+            The AI service and selected model handle submitted information under their own policies
+            and account settings. You can't choose a different AI service or set your own provider
+            privacy options yet. Lease Lense can't guarantee how long those services keep your
+            information.
           </p>
           <Link className="privacy-link" to="/privacy">
             Read the full privacy details <ArrowRight aria-hidden="true" className="size-4" />
@@ -254,30 +255,29 @@ export function HomePage() {
           <details>
             <summary>Is Lease Lense legal advice?</summary>
             <p>
-              No. It provides an informational review and suggested discussion wording. Check the
-              original agreement and consult a qualified professional for legal guidance.
+              No. It provides an informational review and suggested wording for discussion. Check
+              your lease and speak with a qualified professional for legal guidance.
             </p>
           </details>
           <details>
             <summary>Which documents can I review?</summary>
             <p>
-              One English residential lease PDF, up to 15 pages, or 1–15 JPG/PNG photos of the
-              lease. The total upload limit is 15 MB. PDF and photo uploads cannot be mixed in one
-              scan.
+              One PDF of an English residential lease, up to 15 pages, or 1–15 photos of it (JPG or
+              PNG). You can upload up to 15 MB total. A review can use a PDF or photos, but not
+              both.
             </p>
           </details>
           <details>
             <summary>Can I hide personal details first?</summary>
             <p>
-              Yes. Use the page-by-page editor to cover details with a solid black rectangle before
-              scanning. Redactions are burned into the prepared image; there is no blur tool.
+              Yes. Before you start, cover personal details on each page with a solid black box.
             </p>
           </details>
           <details>
             <summary>Will it find every issue?</summary>
             <p>
-              No. It can miss issues or flag wording that needs context. Review the original pages,
-              check quote status and confidence, and get qualified advice when needed.
+              No. It may miss something or flag wording that needs context. Check each point against
+              your lease and speak with a qualified professional if you need legal advice.
             </p>
           </details>
         </div>

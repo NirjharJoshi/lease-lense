@@ -9,9 +9,9 @@ type HandwritingWarning = ScanReport['handwriting_warnings'][number]
 type SkippedPage = ScanReport['skipped_pages'][number]
 
 const HANDWRITING_WARNING_LABEL: Record<HandwritingWarning['warning_type'], string> = {
-  handwritten_margin_note: 'Handwritten note detected',
-  strikethrough_edit: 'Strikethrough edit detected',
-  pdf_annotation: 'PDF annotation detected',
+  handwritten_margin_note: 'Handwritten note',
+  strikethrough_edit: 'Crossed-out wording',
+  pdf_annotation: 'Note added to the PDF',
 }
 
 const SKIPPED_PAGE_REASON: Record<SkippedPage['reason'], string> = {
@@ -38,16 +38,15 @@ export function ReportWarningsBanner({
       role="status"
     >
       <div className="space-y-1">
-        <h2 className="font-semibold">Review these pages manually</h2>
+        <h2 className="font-semibold">Check these pages carefully</h2>
         {hasLowConfidence && (
           <p className="text-sm leading-6">
-            This scan has low overall confidence. Check the original lease pages carefully before
-            relying on the findings.
+            This review may be less certain. Check the original lease pages before relying on it.
           </p>
         )}
         {handwriting_warnings.length > 0 && (
           <p className="text-sm leading-6">
-            Handwriting or edits may not be fully captured. Manual verification is required.
+            Handwriting or changes may be hard to read. Check the original pages carefully.
           </p>
         )}
       </div>

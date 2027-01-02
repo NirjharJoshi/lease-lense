@@ -56,11 +56,26 @@ describe('AppShell', () => {
     expect(header.firstElementChild?.className).toContain('site-header-inner')
     const navigation = screen.getByRole('navigation', { name: 'Primary navigation' })
     expect(navigation).toBeTruthy()
+    const themeToggle = screen.getByRole('button', { name: 'Switch to dark mode' })
+    expect(themeToggle.textContent).toBe('')
     expect(within(navigation).getByRole('link', { name: 'Overview' })).toBeTruthy()
     expect(within(navigation).getByRole('link', { name: 'Scan a lease' })).toBeTruthy()
     expect(screen.getByRole('main')).toBeTruthy()
+    const footer = screen.getByRole('contentinfo')
+    expect(footer.querySelector('.site-footer-top')).toBeTruthy()
+    expect(footer.querySelector('.site-footer-bottom')).toBeTruthy()
+    expect(footer.querySelector('.site-footer-socials')).toBeTruthy()
+    expect(within(footer).getByRole('link', { name: 'Lease Lense' })).toBeTruthy()
+    expect(within(footer).getByRole('link', { name: 'Privacy & AI handling' })).toBeTruthy()
     expect(screen.getByText('Informational review only. Not legal advice.')).toBeTruthy()
     expect(screen.getByRole('navigation', { name: 'Footer navigation' })).toBeTruthy()
+    const repositoryLink = screen.getByRole('link', { name: 'GitHub' })
+    expect(repositoryLink.getAttribute('href')).toMatch(/^https:\/\/github\.com\//)
+    expect(repositoryLink.getAttribute('target')).toBe('_blank')
+    expect(repositoryLink.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(screen.queryByRole('link', { name: 'LinkedIn' })).toBeNull()
+    expect(screen.getByRole('img', { name: 'love' })).toBeTruthy()
+    expect(screen.getByText('by Nirjhar Joshi')).toBeTruthy()
     expect(
       screen.getByRole('heading', { name: 'Know what to discuss before you sign.' }),
     ).toBeTruthy()
@@ -112,12 +127,16 @@ describe('AppShell', () => {
 
     await user.click(within(navigation).getByRole('link', { name: 'Privacy' }))
     expect(
-      await screen.findByRole('heading', { name: "Your scan isn't stored by Lease Lense." }),
+      await screen.findByRole('heading', { name: "Your lease review isn't saved by Lease Lense." }),
     ).toBeTruthy()
     expect(screen.getByText(/Preparation happens in your browser/)).toBeTruthy()
-    expect(screen.getByText(/processes each submission in memory/)).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Analysis uses OpenRouter' })).toBeTruthy()
-    expect(screen.getByText(/does not send request-level Zero Data Retention/)).toBeTruthy()
+    expect(screen.getByText(/doesn’t save your lease or results to an account/)).toBeTruthy()
+    expect(
+      screen.getByRole('heading', { name: 'How the external AI service handles your information' }),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(/does not ask the service to delete your information after processing/),
+    ).toBeTruthy()
 
     await user.click(within(navigation).getByRole('link', { name: 'Overview' }))
     expect(
@@ -130,7 +149,7 @@ describe('AppShell', () => {
     fetchMock.mockImplementation(() => new Promise(() => undefined))
     renderApp('/scan')
 
-    expect(screen.getByRole('status').textContent).toContain('Starting the scanner')
+    expect(screen.getByRole('status').textContent).toContain('Getting the review ready')
   })
 
   it('shows the warmup notice only on the scan page', async () => {
@@ -143,10 +162,10 @@ describe('AppShell', () => {
 
     await user.click(within(navigation).getByRole('link', { name: 'Scan a lease' }))
     await screen.findByRole('heading', { name: 'Prepare your lease for review' })
-    expect(screen.getByRole('status').textContent).toContain('Starting the scanner')
+    expect(screen.getByRole('status').textContent).toContain('Getting the review ready')
 
     await user.click(within(navigation).getByRole('link', { name: 'Privacy' }))
-    await screen.findByRole('heading', { name: "Your scan isn't stored by Lease Lense." })
+    await screen.findByRole('heading', { name: "Your lease review isn't saved by Lease Lense." })
     expect(screen.queryByRole('status')).toBeNull()
 
     await user.click(within(navigation).getByRole('link', { name: 'Overview' }))
@@ -162,7 +181,7 @@ describe('AppShell', () => {
     const user = userEvent.setup()
     renderApp('/scan')
 
-    await user.click(await screen.findByRole('button', { name: 'Check connection' }))
+    await user.click(await screen.findByRole('button', { name: 'Check again' }))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
   })

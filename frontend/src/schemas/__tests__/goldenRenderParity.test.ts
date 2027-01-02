@@ -120,12 +120,12 @@ describe('golden report streaming and render parity', () => {
         onClearScan: vi.fn(),
       }),
     )
-    expect(screen.getByRole('heading', { name: 'Your scan results' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Your review results' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Download Report JSON' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Clear Scan' })).toBeTruthy()
 
     const renderedFindings = streamedReport.findings
-    const severitySummary = screen.getByRole('region', { name: 'Findings by severity' })
+    const severitySummary = screen.getByRole('region', { name: 'Points by priority' })
     const redFlagCount = renderedFindings.filter(
       (finding) => finding.finding_type === 'red_flag',
     ).length
@@ -134,28 +134,30 @@ describe('golden report streaming and render parity', () => {
     ).length
     expect(severitySummary).toBeTruthy()
     expect(
-      screen.getByRole('listitem', { name: `Potentially unfair clauses: ${redFlagCount}` }),
+      screen.getByRole('listitem', { name: `Potentially unfair terms: ${redFlagCount}` }),
     ).toBeTruthy()
     expect(
-      screen.getByRole('listitem', { name: `Missing safeguards: ${missingClauseCount}` }),
+      screen.getByRole('listitem', {
+        name: `Protections that may be missing: ${missingClauseCount}`,
+      }),
     ).toBeTruthy()
     for (const severity of ['High', 'Medium', 'Low'] as const) {
       const count = renderedFindings.filter((finding) => finding.severity === severity).length
-      expect(screen.getByRole('listitem', { name: `${severity} severity: ${count}` })).toBeTruthy()
+      expect(screen.getByRole('listitem', { name: `${severity} priority: ${count}` })).toBeTruthy()
     }
-    expect(screen.getByRole('region', { name: 'Findings by lease topic' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Points by lease topic' })).toBeTruthy()
     if (fileName === 'multi_findings.json') {
-      expect(screen.getByRole('listitem', { name: 'Deposit refund: 1' })).toBeTruthy()
+      expect(screen.getByRole('listitem', { name: 'Deposit return: 1' })).toBeTruthy()
       expect(screen.getByRole('listitem', { name: 'Major repairs: 1' })).toBeTruthy()
     }
     if (renderedFindings.length === 0) {
-      expect(screen.getByText('No topics flagged')).toBeTruthy()
+      expect(screen.getByText('No topics to review')).toBeTruthy()
     }
 
     const user = userEvent.setup()
     const reviewTab = screen.getByRole('tab', { name: /What to review/ })
-    const negotiationTab = screen.getByRole('tab', { name: /Negotiation options/ })
-    expect(screen.getByRole('tablist', { name: 'Scan result sections' })).toBeTruthy()
+    const negotiationTab = screen.getByRole('tab', { name: /Suggested wording and messages/ })
+    expect(screen.getByRole('tablist', { name: 'Lease review sections' })).toBeTruthy()
     expect(reviewTab.getAttribute('aria-selected')).toBe('true')
     expect(screen.getByRole('complementary', { name: 'Legal disclaimer' }).textContent).toContain(
       'Informational review only, not legal advice.',
@@ -173,18 +175,14 @@ describe('golden report streaming and render parity', () => {
     expect(document.getElementById('results-panel-review')?.hidden).toBe(false)
 
     if (fileName === 'multi_findings.json') {
-      await user.click(
-        screen.getByRole('button', { name: 'Review suggested edit for finding F01' }),
-      )
+      await user.click(screen.getByRole('button', { name: 'Review suggested wording' }))
       expect(negotiationTab.getAttribute('aria-selected')).toBe('true')
       expect(
-        screen
-          .getByRole('tab', { name: 'Original → Suggested Redlines' })
-          .getAttribute('aria-selected'),
+        screen.getByRole('tab', { name: 'Suggested changes' }).getAttribute('aria-selected'),
       ).toBe('true')
       await waitFor(() =>
         expect(document.activeElement).toBe(
-          screen.getByRole('heading', { name: 'Priority 1 · F01' }),
+          screen.getByRole('heading', { name: 'Suggested change 1' }),
         ),
       )
     }

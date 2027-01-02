@@ -75,7 +75,7 @@ describe('PageThumbnailStrip', () => {
     const cards = screen.getAllByRole('article')
     expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['Page 1', 'Page 2'])
     expect(onRequestThumbnail).not.toHaveBeenCalled()
-    expect(screen.getByRole('status', { name: 'Loading thumbnail for page 1' })).toBeTruthy()
+    expect(screen.getByRole('status', { name: 'Loading page preview for page 1' })).toBeTruthy()
 
     getObserverFor(cards[1]).intersect(cards[1])
 
@@ -112,7 +112,7 @@ describe('PageThumbnailStrip', () => {
     }
     const { rerender } = render(<PageThumbnailStrip {...props} />)
 
-    expect(screen.getByRole('status', { name: 'Loading thumbnail for page 1' })).toBeTruthy()
+    expect(screen.getByRole('status', { name: 'Loading page preview for page 1' })).toBeTruthy()
 
     rerender(
       <PageThumbnailStrip
@@ -121,10 +121,10 @@ describe('PageThumbnailStrip', () => {
       />,
     )
 
-    expect(screen.getByRole('img', { name: 'Page 1 thumbnail' }).getAttribute('src')).toBe(
+    expect(screen.getByRole('img', { name: 'Preview of page 1' }).getAttribute('src')).toBe(
       'blob:page-one',
     )
-    expect(screen.queryByRole('status', { name: 'Loading thumbnail for page 1' })).toBeNull()
+    expect(screen.queryByRole('status', { name: 'Loading page preview for page 1' })).toBeNull()
   })
 
   it('opens redaction from the rendered page area but not the page label', async () => {
@@ -143,7 +143,9 @@ describe('PageThumbnailStrip', () => {
     await user.click(within(pageTwo).getByText('Page 2'))
     expect(onOpenRedaction).not.toHaveBeenCalled()
 
-    await user.click(within(pageTwo).getByRole('button', { name: 'Open page 2 to hide details' }))
+    await user.click(
+      within(pageTwo).getByRole('button', { name: 'Open page 2 to cover personal details' }),
+    )
     expect(onOpenRedaction).toHaveBeenCalledExactlyOnceWith(2)
   })
 
@@ -160,15 +162,15 @@ describe('PageThumbnailStrip', () => {
     )
 
     expect(
-      within(screen.getByRole('article', { name: 'Page 1' })).getByText('Details hidden'),
+      within(screen.getByRole('article', { name: 'Page 1' })).getByText('Personal details covered'),
     ).toBeTruthy()
     const pageTwo = screen.getByRole('article', { name: 'Page 2' })
-    expect(within(pageTwo).queryByText('Details hidden')).toBeNull()
+    expect(within(pageTwo).queryByText('Personal details covered')).toBeNull()
     const pageLabel = within(pageTwo).getByText('Page 2')
     const hideDetailsButton = within(pageTwo).getByRole('button', {
-      name: 'Hide details on page 2',
+      name: 'Cover personal details on page 2',
     })
-    expect(hideDetailsButton.textContent).toContain('Hide details')
+    expect(hideDetailsButton.textContent).toContain('Cover details')
     expect(hideDetailsButton.textContent).not.toMatch(/blackout|redact/i)
     expect(pageLabel.parentElement).toBe(hideDetailsButton.parentElement)
 
@@ -201,7 +203,7 @@ describe('PageThumbnailStrip', () => {
       'Page 1',
       'Page 2',
     ])
-    expect(within(secondCard).getByText('Details hidden')).toBeTruthy()
+    expect(within(secondCard).getByText('Personal details covered')).toBeTruthy()
     expect(
       (within(firstCard).getByRole('button', { name: 'Move page 1 up' }) as HTMLButtonElement)
         .disabled,

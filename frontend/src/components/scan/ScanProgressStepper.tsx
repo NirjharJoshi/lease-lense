@@ -22,11 +22,11 @@ interface ScanProgressStepperProps {
 }
 
 const PROGRESS_STAGES = [
-  { id: 'validating', label: 'Validating document' },
-  { id: 'extracting', label: 'Extracting pages' },
-  { id: 'triaging_pages', label: 'Filtering pages' },
-  { id: 'analyzing_clauses', label: 'Analyzing clauses' },
-  { id: 'verifying_quotes', label: 'Verifying quotes' },
+  { id: 'validating', label: 'Checking your file' },
+  { id: 'extracting', label: 'Getting pages ready' },
+  { id: 'triaging_pages', label: 'Checking lease pages' },
+  { id: 'analyzing_clauses', label: 'Reviewing lease terms' },
+  { id: 'verifying_quotes', label: 'Checking quoted wording' },
 ] as const
 
 type ProgressStage = (typeof PROGRESS_STAGES)[number]['id']
@@ -34,20 +34,21 @@ type ProgressStage = (typeof PROGRESS_STAGES)[number]['id']
 type IllustrationStage = ProgressStage | 'queued' | 'preparing'
 
 function getProgressDetails(event: ScanProgressEvent | null): string {
-  if (!event) return 'Preparing your secure lease review…'
+  if (!event) return 'Getting your lease ready…'
 
   switch (event.stage) {
     case 'queued':
-      return `The scanner is busy. Waiting up to ${event.wait_timeout_seconds} seconds for an available slot.`
+      return 'Your review will start soon. There may be a short wait.'
     case 'validating':
-      return `${event.message} ${event.total_pages} ${event.total_pages === 1 ? 'page' : 'pages'} found.`
+      return `Checking your file. ${event.total_pages} ${event.total_pages === 1 ? 'page' : 'pages'} ready for review.`
     case 'extracting':
-      return `${event.message} ${event.pages_processed} ${event.pages_processed === 1 ? 'page' : 'pages'} processed: ${event.text_pages} text, ${event.vision_pages} visual.`
+      return `Getting ${event.pages_processed} ${event.pages_processed === 1 ? 'page' : 'pages'} ready for review.`
     case 'triaging_pages':
-      return `${event.message} ${event.valid_pages} valid and ${event.skipped_pages} skipped.`
+      return `${event.valid_pages} ${event.valid_pages === 1 ? 'page' : 'pages'} will be reviewed; ${event.skipped_pages} will not be included.`
     case 'analyzing_clauses':
+      return 'Reviewing lease terms for points to discuss.'
     case 'verifying_quotes':
-      return event.message
+      return 'Checking quoted wording against the original pages.'
   }
 }
 
@@ -98,7 +99,7 @@ export function ScanProgressStepper({ event, onCancel }: ScanProgressStepperProp
 
   return (
     <section
-      aria-label="Scan progress"
+      aria-label="Lease review progress"
       className="scan-progress-panel"
       data-stage={illustrationStage}
     >
@@ -108,7 +109,7 @@ export function ScanProgressStepper({ event, onCancel }: ScanProgressStepperProp
           <div className="scan-progress-heading-row">
             <div>
               <p className="scan-progress-kicker">Lease Lense review</p>
-              <h2>Scanning your lease</h2>
+              <h2>Reviewing your lease</h2>
             </div>
             <button
               className="scan-control-button scan-control-button-danger scan-control-button-cancel"
@@ -116,7 +117,7 @@ export function ScanProgressStepper({ event, onCancel }: ScanProgressStepperProp
               type="button"
             >
               <CircleStop aria-hidden="true" className="size-4" />
-              Cancel Scan
+              Cancel review
             </button>
           </div>
           <p aria-atomic="true" aria-live="polite" className="scan-progress-status" role="status">
@@ -125,7 +126,7 @@ export function ScanProgressStepper({ event, onCancel }: ScanProgressStepperProp
         </div>
       </div>
 
-      <ol aria-label="Scan stages" className="scan-progress-stages">
+      <ol aria-label="Review steps" className="scan-progress-stages">
         {PROGRESS_STAGES.map((stage, index) => {
           const isCurrent = stage.id === currentStage
           const isComplete = currentIndex >= 0 && index < currentIndex

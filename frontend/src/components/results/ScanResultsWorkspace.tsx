@@ -18,8 +18,8 @@ type Finding = ScanReport['findings'][number]
 const SEVERITIES = ['High', 'Medium', 'Low'] as const satisfies readonly Finding['severity'][]
 
 const FINDING_TYPES = [
-  { type: 'red_flag', label: 'Potentially unfair clauses' },
-  { type: 'missing_clause', label: 'Missing safeguards' },
+  { type: 'red_flag', label: 'Potentially unfair terms' },
+  { type: 'missing_clause', label: 'Protections that may be missing' },
 ] as const satisfies readonly { type: Finding['finding_type']; label: string }[]
 
 const RESULT_TAB_IDS = ['review', 'negotiation'] as const
@@ -34,7 +34,7 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
   const [activeResultTab, setActiveResultTab] = useState<ResultTabId>('review')
   const [focusFindingId, setFocusFindingId] = useState<string | null>(null)
   const resultTabRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const findingLabel = report.findings.length === 1 ? 'finding' : 'findings'
+  const findingLabel = report.findings.length === 1 ? 'point to review' : 'points to review'
   const negotiationEditLabel =
     report.negotiation_edits.length === 0
       ? 'No edits'
@@ -93,16 +93,16 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
   )
 
   return (
-    <section aria-label="Scan results workspace" className="space-y-6">
+    <section aria-label="Lease review results" className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <p className="text-sm font-semibold text-emerald-800">Agreement review complete</p>
+          <p className="text-sm font-semibold text-emerald-800">Lease review complete</p>
           <h2
             className="editorial-title text-2xl text-slate-950"
             id="scan-results-title"
             tabIndex={-1}
           >
-            Your scan results
+            Your review results
           </h2>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -136,21 +136,21 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
               {report.page_summary.analyzed_lease_pages} {pageLabel}
             </p>
             <p className="report-overview-meta">
-              Confidence: <strong>{capitalize(report.overall_confidence)}</strong>
+              How clear the review is: <strong>{capitalize(report.overall_confidence)}</strong>
             </p>
           </div>
         </div>
 
         <div className="report-breakdown-grid">
-          <section aria-label="Findings by severity" className="report-breakdown-group">
-            <h3 className="report-breakdown-title">Severity</h3>
+          <section aria-label="Points by priority" className="report-breakdown-group">
+            <h3 className="report-breakdown-title">Priority</h3>
             <ul className="report-breakdown-list">
               {SEVERITIES.map((severity) => {
                 const count = severityCounts[severity]
                 const severityClass = severity.toLowerCase()
                 return (
                   <li
-                    aria-label={`${severity} severity: ${count}`}
+                    aria-label={`${severity} priority: ${count}`}
                     className="report-breakdown-row"
                     key={severity}
                   >
@@ -166,8 +166,8 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
             </ul>
           </section>
 
-          <section aria-label="Findings by type" className="report-breakdown-group">
-            <h3 className="report-breakdown-title">Finding type</h3>
+          <section aria-label="Points by type" className="report-breakdown-group">
+            <h3 className="report-breakdown-title">What we found</h3>
             <ul className="report-breakdown-list">
               {FINDING_TYPES.map(({ type, label }) => {
                 const count = findingTypeCounts[type]
@@ -181,7 +181,7 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
             </ul>
           </section>
 
-          <section aria-label="Findings by lease topic" className="report-breakdown-group">
+          <section aria-label="Points by lease topic" className="report-breakdown-group">
             <h3 className="report-breakdown-title">Lease topics</h3>
             {topicBreakdown.length > 0 ? (
               <ul className="report-topic-list">
@@ -193,7 +193,7 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
                 ))}
               </ul>
             ) : (
-              <p className="report-breakdown-empty">No topics flagged</p>
+              <p className="report-breakdown-empty">No topics to review</p>
             )}
           </section>
         </div>
@@ -205,7 +205,7 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
         skipped_pages={report.skipped_pages}
       />
 
-      <div aria-label="Scan result sections" className="results-section-tabs" role="tablist">
+      <div aria-label="Lease review sections" className="results-section-tabs" role="tablist">
         {RESULT_TAB_IDS.map((tab, index) => {
           const isActive = activeResultTab === tab
           const tabId = `results-tab-${tab}`
@@ -234,7 +234,9 @@ export function ScanResultsWorkspace({ report, onClearScan }: ScanResultsWorkspa
                 ) : (
                   <MessageSquareText aria-hidden="true" className="size-4" />
                 )}
-                <span>{tab === 'review' ? 'What to review' : 'Negotiation options'}</span>
+                <span>
+                  {tab === 'review' ? 'What to review' : 'Suggested wording and messages'}
+                </span>
               </span>
               <span className="results-section-tab-count">{countLabel}</span>
             </button>

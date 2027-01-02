@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import type { ScanReport } from '../../schemas/scanReport'
+import { CLAUSE_CATEGORY_LABELS } from './findingLabels'
 
 type NegotiationPanelReport = Pick<ScanReport, 'negotiation_edits' | 'outreach_drafts'>
 type ChannelId = 'whatsapp' | 'email' | 'redlines'
@@ -21,14 +22,14 @@ interface CopyButtonProps {
 }
 
 const CHANNELS: ReadonlyArray<{ id: ChannelId; label: string }> = [
-  { id: 'whatsapp', label: 'WhatsApp Message' },
-  { id: 'email', label: 'Formal Email' },
-  { id: 'redlines', label: 'Original → Suggested Redlines' },
+  { id: 'whatsapp', label: 'WhatsApp message' },
+  { id: 'email', label: 'Email' },
+  { id: 'redlines', label: 'Suggested changes' },
 ]
 
 const TONES: ReadonlyArray<{ id: Tone; label: string }> = [
-  { id: 'soft', label: 'Soft / Friendly' },
-  { id: 'firm', label: 'Firm / Professional' },
+  { id: 'soft', label: 'Polite' },
+  { id: 'firm', label: 'More direct' },
 ]
 
 function copyWithFallback(text: string): boolean {
@@ -161,14 +162,14 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
           className="text-xl font-semibold tracking-tight text-slate-950"
           id="negotiation-panel-title"
         >
-          Suggested edits and messages
+          Suggested wording and messages
         </h2>
         <div
           className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700"
           role="status"
         >
-          No negotiation edits are available for this scan. Review the findings above and check the
-          original agreement before making decisions.
+          No suggested changes are available for this review. Check the points above and your lease
+          before deciding what to discuss.
         </div>
       </section>
     )
@@ -181,7 +182,7 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
           className="text-xl font-semibold tracking-tight text-slate-950"
           id="negotiation-panel-title"
         >
-          Suggested edits and messages
+          Suggested wording and messages
         </h2>
         <p className="text-sm leading-6 text-slate-600">
           Review the suggested wording and choose the message format that works for you.
@@ -190,7 +191,7 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
 
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div
-          aria-label="Negotiation channels"
+          aria-label="Message formats"
           className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-3"
           role="tablist"
         >
@@ -226,7 +227,7 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
 
         {report.outreach_drafts && activeChannel !== 'redlines' && (
           <fieldset className="mt-4 space-y-2">
-            <legend className="text-sm font-semibold text-slate-900">Message tone</legend>
+            <legend className="text-sm font-semibold text-slate-900">Choose the tone</legend>
             <div className="flex flex-wrap gap-2">
               {TONES.map((option) => (
                 <button
@@ -278,14 +279,14 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
                   </div>
                 ) : (
                   <p className="text-sm leading-6 text-slate-700">
-                    A WhatsApp draft is not available for this report.
+                    No WhatsApp message is available for this review.
                   </p>
                 ))}
 
               {channel.id === 'email' &&
                 (report.outreach_drafts ? (
                   <div className="space-y-4">
-                    <h3 className="text-base font-semibold text-slate-950">Formal email</h3>
+                    <h3 className="text-base font-semibold text-slate-950">Email</h3>
                     <div className="space-y-3 rounded-lg bg-slate-50 p-3">
                       <div className="space-y-1">
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -323,18 +324,20 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
                   </div>
                 ) : (
                   <p className="text-sm leading-6 text-slate-700">
-                    An email draft is not available for this report.
+                    No email message is available for this review.
                   </p>
                 ))}
 
               {channel.id === 'redlines' && (
                 <div className="space-y-3">
-                  <h3 className="text-base font-semibold text-slate-950">Prioritized redlines</h3>
-                  <ol aria-label="Prioritized negotiation edits" className="space-y-3">
+                  <h3 className="text-base font-semibold text-slate-950">
+                    Suggested changes to consider
+                  </h3>
+                  <ol aria-label="Suggested changes" className="space-y-3">
                     {prioritizedEdits.map((edit) => {
                       const editId = `negotiation-edit-${edit.priority_rank}-${edit.finding_id}`
                       const isRequestedEdit = edit.finding_id === focusFindingId
-                      const redlineText = `Original: ${edit.original_clause}\nSuggested: ${edit.suggested_clause}`
+                      const redlineText = `Original wording: ${edit.original_clause}\nSuggested wording: ${edit.suggested_clause}`
 
                       return (
                         <li key={editId}>
@@ -353,10 +356,10 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
                                 id={`${editId}-title`}
                                 tabIndex={-1}
                               >
-                                Priority {edit.priority_rank} · {edit.finding_id}
+                                Suggested change {edit.priority_rank}
                               </h4>
                               <span className="text-xs font-medium text-slate-600">
-                                {edit.clause_category.replaceAll('_', ' ')}
+                                {CLAUSE_CATEGORY_LABELS[edit.clause_category]}
                               </span>
                             </div>
                             <p className="text-sm leading-6 text-slate-700">
@@ -365,7 +368,7 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
                             <div className="grid gap-3 sm:grid-cols-2">
                               <div className="space-y-1 rounded-lg border border-slate-200 bg-white p-3">
                                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                                  Original
+                                  Original wording
                                 </p>
                                 <p className="whitespace-pre-wrap text-sm leading-6 text-slate-800">
                                   {edit.original_clause}
@@ -373,7 +376,7 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
                               </div>
                               <div className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
                                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
-                                  Suggested
+                                  Suggested wording
                                 </p>
                                 <p className="whitespace-pre-wrap text-sm leading-6 text-slate-800">
                                   {edit.suggested_clause}
@@ -384,7 +387,7 @@ export function NegotiationPanel({ report, focusFindingId }: NegotiationPanelPro
                               copyId={`redline-${edit.priority_rank}-${edit.finding_id}`}
                               copiedId={copyFeedback?.id ?? null}
                               copySucceeded={copyFeedback?.succeeded ?? false}
-                              label={`Copy redline for ${edit.finding_id}`}
+                              label={`Copy suggested change ${edit.priority_rank}`}
                               onCopy={copyText}
                               text={redlineText}
                             />
