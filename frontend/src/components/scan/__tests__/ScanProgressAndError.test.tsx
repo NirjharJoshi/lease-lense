@@ -113,7 +113,7 @@ describe('ScanProgressStepper', () => {
 })
 
 describe('ScanActivityTrail', () => {
-  it('scrolls the newest activity event into view as the trail grows', () => {
+  it('scrolls the trail into view when opened and follows new events', () => {
     const originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
       'scrollIntoView',
@@ -133,9 +133,12 @@ describe('ScanActivityTrail', () => {
         events: [{ type: 'started', occurred_at: startedAt }],
       }
       const view = render(
-        <ScanActivityTrail activity={initialActivity} onOpenChange={vi.fn()} open />,
+        <ScanActivityTrail activity={initialActivity} onOpenChange={vi.fn()} open={false} />,
       )
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'end' })
+      expect(scrollIntoView).not.toHaveBeenCalled()
+
+      view.rerender(<ScanActivityTrail activity={initialActivity} onOpenChange={vi.fn()} open />)
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
 
       scrollIntoView.mockClear()
       view.rerender(
